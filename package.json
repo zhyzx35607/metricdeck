@@ -1,6 +1,6 @@
 {
   "name": "metricdeck",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Zero-bloat Vue 3 + TypeScript executive telemetry & spatial operations dashboard studio with custom SVG/Canvas chart primitives",
   "type": "module",
   "license": "MIT",
@@ -25,12 +25,14 @@
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "vue": "^3.5.13"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^22.10.2",
     "@vitejs/plugin-vue": "^5.2.1",
     "@vue/test-utils": "^2.4.6",

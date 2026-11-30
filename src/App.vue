@@ -1,7 +1,6 @@
 <template>
-  <div class="metricdeck-root" :data-theme="themeMode">
+  <div class="metricdeck-root" :data-theme="themeMode"><slot name="compat" />
     <AutoScaleStage
-      ref="stageComponentRef"
       :mode="scaleMode"
       :design-width="1920"
       :design-height="1080"
@@ -18,7 +17,7 @@
               </div>
             </div>
 
-            <div class="topbar-center-pills">
+            <div class="topbar-center-pills" data-snapshot-exclude>
               <button
                 v-for="preset in quickScenarios"
                 :key="preset.id"
@@ -31,20 +30,20 @@
               </button>
             </div>
 
-            <div class="topbar-controls">
+            <div class="topbar-controls" data-snapshot-exclude>
               <div class="status-readout">
                 <span class="live-indicator" :class="{ 'is-live': liveStreamEnabled }" />
-                <span>{{ liveStreamEnabled ? 'LIVE STREAM' : 'SNAPSHOT' }} · {{ liveClock }}</span>
+                <span>{{ liveStreamEnabled ? streamStatus.toUpperCase() : 'SNAPSHOT' }} · {{ liveClock }}</span>
               </div>
 
               <button
                 type="button"
                 class="ctrl-btn"
-                title="Switch Cyber Dark / Clean Light Theme"
+                title="Cycle dashboard theme"
                 data-testid="topbar-theme-toggle"
                 @click="toggleTheme"
               >
-                {{ themeMode === 'cyber-dark' ? '☀ Light' : '☾ Dark' }}
+                {{ themes[themeMode] }}
               </button>
 
               <button
@@ -66,6 +65,8 @@
                 ⛶ Fullscreen
               </button>
 
+              <button type="button" class="ctrl-btn" aria-label="Keyboard shortcuts" @click="help?.showModal()">?</button>
+              <button type="button" class="ctrl-btn" data-testid="edit-mode-toggle" @click="editMode = !editMode">{{ editMode ? 'Done editing' : 'Edit layout' }}</button>
               <button
                 type="button"
                 class="ctrl-btn studio-trigger"
@@ -86,49 +87,31 @@
             />
           </section>
 
-          <!-- Row 2: Main Analytical Cockpit Grid -->
-          <section class="cockpit-main-grid">
-            <!-- Left Column: Polar Nightingale Rose + Live Alert Stream -->
-            <div class="col-left">
-              <div class="slot-rose">
-                <DonutRoseChart
-                  :title="dataset.roseTitle"
-                  :subtitle="dataset.roseSubtitle"
-                  :sectors="dataset.roseSectors"
-                />
-              </div>
-              <div class="slot-alerts">
-                <AlertFeedTicker
-                  :title="dataset.alertsTitle"
-                  :alerts="dataset.alerts"
-                />
-              </div>
-            </div>
-
-            <!-- Right Column: Spatial Heatmap Matrix + Dual-Axis Trend Chart -->
-            <div class="col-right">
-              <div class="slot-spatial">
-                <SpatialGridMap
-                  :title="dataset.spatialTitle"
-                  :subtitle="dataset.spatialSubtitle"
-                  :columns="dataset.spatialColumns"
-                  :cells="dataset.spatialCells"
-                />
-              </div>
-              <div class="slot-trend">
-                <SparkTrendChart :config="dataset.trend" />
-              </div>
-            </div>
-          </section>
+          <LayoutEditor :editing="editMode" :scenario="String(dataset.id)">
+            <template #default="{ kind }">
+              <component :is="chartComponents[kind]" v-bind="chartProps(kind)" />
+            </template>
+          </LayoutEditor>
         </main>
       </template>
     </AutoScaleStage>
 
+    <dialog ref="help" aria-labelledby="shortcuts-title">
+      <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+      <p><kbd>?</kbd> Open this guide · <kbd>Esc</kbd> Close dialog</p>
+      <p><kbd>F</kbd> Toggle fullscreen · <kbd>E</kbd> Toggle layout editing</p>
+      <p><kbd>Ctrl/⌘ Z</kbd> Undo · <kbd>Ctrl/⌘ Shift Z</kbd> Redo in edit mode</p>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
     <LiveStudioDrawer
       :open="drawerOpen"
       :dataset="dataset"
       :active-scenario="activeScenario"
       v-model:theme="themeMode"
+      v-model:palette="palette"
+      v-model:source="streamSource"
+      :stream-status="streamStatus"
+      :export-message="exportMessage"
       v-model:scale-mode="scaleMode"
       v-model:live-stream="liveStreamEnabled"
       @close="drawerOpen = false"
@@ -136,23 +119,37 @@
       @apply-dataset="handleApplyCustomDataset"
       @export-svg="handleExportSvg"
       @export-html="handleExportHtml"
+      @export-png="handleExportPng"
     />
   </div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AlertFeedTicker from './components/charts/AlertFeedTicker.vue'
+import SankeyFlowChart from './components/charts/SankeyFlowChart.vue'
+import RadarBenchmarkChart from './components/charts/RadarBenchmarkChart.vue'
+import FlameTimelineChart from './components/charts/FlameTimelineChart.vue'
+import TopologyGraphChart from './components/charts/TopologyGraphChart.vue'
+import BoxDistributionChart from './components/charts/BoxDistributionChart.vue'
+import GaugeClusterCard from './components/charts/GaugeClusterCard.vue'
+import LayoutEditor from './components/studio/LayoutEditor.vue'
+import { startTelemetry, streamUrl } from './services/telemetryStream'
+import type { ChartKind } from './utils/layout'
+import type { ConnectionStatus, TelemetrySource } from './services/telemetryStream'
 import DonutRoseChart from './components/charts/DonutRoseChart.vue'
 import KpiTickerCard from './components/charts/KpiTickerCard.vue'
 import SparkTrendChart from './components/charts/SparkTrendChart.vue'
 import SpatialGridMap from './components/charts/SpatialGridMap.vue'
 import AutoScaleStage from './components/stage/AutoScaleStage.vue'
 import LiveStudioDrawer from './components/studio/LiveStudioDrawer.vue'
+import { validateDashboardJson } from './utils/validator'
+import { themes, paletteTokens, type Palette } from './utils/themes'
 import { cloneScenarioDataset } from './data/presets'
 import type { DashboardDataset, ScaleMode, ScenarioId, ThemeMode } from './types/dashboard'
 import {
-  buildCombinedSvgSnapshot,
+  captureStageSvg,
+  exportStagePng,
   buildHtmlSnapshotDocument,
   triggerFileDownload
 } from './utils/snapshot'
@@ -163,16 +160,45 @@ const themeMode = ref<ThemeMode>('cyber-dark')
 const scaleMode = ref<ScaleMode>('fit')
 const liveStreamEnabled = ref<boolean>(false)
 const drawerOpen = ref<boolean>(false)
+const editMode = ref(false)
+const help = ref<HTMLDialogElement>()
+const palette = ref<Palette>({})
+const streamSource = ref<TelemetrySource>({ protocol: 'poll', url: '' })
+const exportMessage = ref('')
+const streamStatus = ref<ConnectionStatus>('stopped')
+const chartComponents = {rose:DonutRoseChart,alerts:AlertFeedTicker,spatial:SpatialGridMap,trend:SparkTrendChart,sankey:SankeyFlowChart,radar:RadarBenchmarkChart,flame:FlameTimelineChart,topology:TopologyGraphChart,box:BoxDistributionChart,gauge:GaugeClusterCard}
 const cockpitDomRef = ref<HTMLElement | null>(null)
 
 const quickScenarios: Array<{ id: ScenarioId; label: string }> = [
   { id: 'smart-campus', label: 'Smart Eco-Park' },
   { id: 'ai-compute', label: 'AI Compute Cluster' },
-  { id: 'supply-chain', label: 'Global Supply Chain' }
+  { id: 'supply-chain', label: 'Supply Chain' },
+  { id: 'finance', label: 'Market Risk' },
+  { id: 'agent-eval', label: 'Agent Evaluation' }
 ]
 
 const liveClock = ref<string>('10:15:00 UTC')
-let streamTimer: ReturnType<typeof setInterval> | null = null
+const advanced = computed(()=>dataset.value.advanced ?? cloneScenarioDataset('smart-campus').advanced!)
+function chartProps(kind:ChartKind):Record<string,unknown>{
+  const a=advanced.value
+  if(kind==='rose')return {title:dataset.value.roseTitle,subtitle:dataset.value.roseSubtitle,sectors:dataset.value.roseSectors}
+  if(kind==='alerts')return {title:dataset.value.alertsTitle,alerts:dataset.value.alerts}
+  if(kind==='spatial')return {title:dataset.value.spatialTitle,subtitle:dataset.value.spatialSubtitle,columns:dataset.value.spatialColumns,cells:dataset.value.spatialCells}
+  if(kind==='trend')return {config:dataset.value.trend}
+  if(kind==='sankey')return {links:a.flows}
+  if(kind==='radar')return {dimensions:a.dimensions,series:a.series}
+  if(kind==='flame')return {spans:a.spans}
+  if(kind==='topology')return {nodes:a.nodes,edges:a.edges}
+  if(kind==='box')return {distributions:a.distributions}
+  return {gauges:a.gauges}
+}
+const themeOrder = Object.keys(themes) as ThemeMode[]
+watch(palette, next => {
+  for (const key of Object.keys(paletteTokens) as (keyof Palette)[]) {
+    if(next[key]) document.documentElement.style.setProperty(key, next[key]!)
+    else document.documentElement.style.removeProperty(key)
+  }
+}, { deep: true })
 
 function syncDocumentTheme(theme: ThemeMode): void {
   if (typeof document !== 'undefined') {
@@ -188,7 +214,7 @@ function switchScenario(id: ScenarioId): void {
 }
 
 function toggleTheme(): void {
-  themeMode.value = themeMode.value === 'cyber-dark' ? 'clean-light' : 'cyber-dark'
+  themeMode.value = themeOrder[(themeOrder.indexOf(themeMode.value)+1)%themeOrder.length]!
 }
 
 function cycleScaleMode(): void {
@@ -247,34 +273,66 @@ function simulateTelemetryTick(): void {
   dataset.value = next
 }
 
-watch(liveStreamEnabled, (running) => {
-  if (streamTimer) {
-    clearInterval(streamTimer)
-    streamTimer = null
+let stopTelemetry: (() => void) | undefined
+watch([liveStreamEnabled, streamSource], ([running, source]) => {
+  stopTelemetry?.()
+  stopTelemetry = undefined
+  if (!running) { streamStatus.value = 'stopped'; return }
+  if (!source.url) {
+    streamStatus.value = 'fallback'
+    const timer = setInterval(simulateTelemetryTick, 2200)
+    stopTelemetry = () => clearInterval(timer)
+    return
   }
-  if (running) {
-    simulateTelemetryTick()
-    streamTimer = setInterval(simulateTelemetryTick, 2200)
-  }
+  const session = startTelemetry({
+    protocol: source.protocol, url: streamUrl(source.protocol, source.url),
+    decode(value) {
+      if (!value || typeof value !== 'object' || Array.isArray(value) ||
+          !Object.keys(value).some(key => Object.hasOwn(dataset.value, key))) return
+      const result = validateDashboardJson({ ...dataset.value, ...value, id: dataset.value.id })
+      return result.data
+    },
+    fallback: () => { simulateTelemetryTick(); return dataset.value },
+    sample: value => {
+      dataset.value = value
+      liveClock.value = new Date().toISOString().slice(11, 19) + ' UTC'
+    },
+    status: value => streamStatus.value = value
+  })
+  stopTelemetry = session.stop
 })
 
-function handleExportSvg(): void {
-  const svgContent = buildCombinedSvgSnapshot(dataset.value, themeMode.value)
-  triggerFileDownload(`metricdeck-${dataset.value.id}-snapshot.svg`, svgContent, 'image/svg+xml')
+function snapshotName(ext: string) {
+  return 'metricdeck-' + (dataset.value.id.replace(/[^a-z0-9_-]/gi, '-').slice(0,60) || 'dashboard') + '-snapshot.' + ext
 }
-
-function handleExportHtml(): void {
-  const stageHtml = cockpitDomRef.value?.outerHTML ?? '<div>MetricDeck Stage</div>'
-  const doc = buildHtmlSnapshotDocument(stageHtml, dataset.value, themeMode.value)
-  triggerFileDownload(`metricdeck-${dataset.value.id}-snapshot.html`, doc, 'text/html')
+function handleExportSvg() {
+  if(cockpitDomRef.value) triggerFileDownload(snapshotName('svg'), captureStageSvg(cockpitDomRef.value), 'image/svg+xml')
 }
-
-onMounted(() => {
-  syncDocumentTheme(themeMode.value)
-})
-
+function handleExportHtml() {
+  if(cockpitDomRef.value) triggerFileDownload(snapshotName('html'), buildHtmlSnapshotDocument(
+    captureStageSvg(cockpitDomRef.value), dataset.value, themeMode.value), 'text/html')
+}
+async function handleExportPng() {
+  if(!cockpitDomRef.value) return
+  exportMessage.value = 'Rendering PNG…'
+  try {
+    await exportStagePng(captureStageSvg(cockpitDomRef.value), snapshotName('png'))
+    exportMessage.value = 'PNG ready'
+  } catch {
+    exportMessage.value = 'Could not render the PNG snapshot.'
+  }
+}
+function keyboard(event: KeyboardEvent) {
+  if (event.ctrlKey || event.altKey || event.metaKey || (event.target as HTMLElement | null)?.closest?.('input,textarea,select,[contenteditable]')) return
+  if (event.key === '?') { event.preventDefault(); if (!help.value?.open) help.value?.showModal() }
+  if (event.key.toLowerCase() === 'e' && !help.value?.open && !drawerOpen.value) editMode.value = !editMode.value
+  if (event.key === 'Escape' && !help.value?.open) drawerOpen.value = false
+}
+onMounted(() => window.addEventListener('keydown', keyboard))
 onBeforeUnmount(() => {
-  if (streamTimer) clearInterval(streamTimer)
+  window.removeEventListener('keydown', keyboard)
+  stopTelemetry?.()
+  for (const key of Object.keys(paletteTokens)) document.documentElement.style.removeProperty(key)
 })
 </script>
 
@@ -424,31 +482,12 @@ onBeforeUnmount(() => {
   gap: 16px;
 }
 
-.cockpit-main-grid {
-  display: grid;
-  grid-template-columns: 710px 1fr;
-  gap: 16px;
-  min-height: 0;
+dialog {
+  background: var(--bg-panel-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 24px;
 }
-
-.col-left {
-  display: grid;
-  grid-template-rows: 345px 1fr;
-  gap: 16px;
-  min-height: 0;
-}
-
-.col-right {
-  display: grid;
-  grid-template-rows: 1fr 315px;
-  gap: 16px;
-  min-height: 0;
-}
-
-.slot-rose,
-.slot-alerts,
-.slot-spatial,
-.slot-trend {
-  min-height: 0;
-}
+dialog::backdrop { background: var(--drawer-backdrop); }
 </style>

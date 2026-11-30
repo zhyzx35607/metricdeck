@@ -331,3 +331,105 @@ export function classifyUtilizationBand(utilization: number): 'low' | 'balanced'
   if (utilization >= 45) return 'balanced'
   return 'low'
 }
+
+import type { FlowLink, TraceSpan } from '../types/dashboard'
+
+/** Kahn layering; cyclic components share the last column and remain visible. */
+export function layeredNodes(ids: string[], edges: FlowLink[], width = 600, height = 240) {
+  const levels = new Map(ids.map(id => [id, 0]))
+  const incoming = new Map(ids.map(id => [id, 0]))
+  const outgoing = new Map<string, string[]>()
+  for (const { from, to } of edges) {
+    if (!levels.has(from) || !levels.has(to)) continue
+    incoming.set(to, incoming.get(to)! + 1)
+    const list = outgoing.get(from) ?? []
+    list.push(to)
+    outgoing.set(from, list)
+  }
+  const queue = ids.filter(id => incoming.get(id) === 0)
+  for (const from of queue) {
+    for (const to of outgoing.get(from) ?? []) {
+      levels.set(to, Math.max(levels.get(to)!, levels.get(from)! + 1))
+      incoming.set(to, incoming.get(to)! - 1)
+      if (!incoming.get(to)) queue.push(to)
+    }
+  }
+  const last = Math.max(0, ...levels.values())
+  const columns = new Map<number, string[]>()
+  for (const id of ids) {
+    const level = incoming.get(id) ? last + 1 : levels.get(id)!
+    const column = columns.get(level) ?? []
+    column.push(id)
+    columns.set(level, column)
+  }
+  const extent = Math.max(1, ...columns.keys())
+  return new Map([...columns].flatMap(([level, column]) =>
+    column.map((id, i) => [id, { x: 58 + level * (width - 116) / extent, y: (i + 0.5) * height / column.length, slot: height / column.length }] as const)))
+}
+
+export function sankeyRibbons(links: FlowLink[]) {
+  const nodes = layeredNodes([...new Set(links.flatMap(l => [l.from, l.to]))], links)
+  const totals = new Map<string, number>()
+  const key = (id: string, side: number) => JSON.stringify([id, side])
+  for (const l of links) for (const [id, side] of [[l.from, 0], [l.to, 1]] as const) {
+    const k = key(id, side)
+    totals.set(k, (totals.get(k) ?? 0) + Math.max(0, l.weight))
+  }
+  const scale = Math.min(3, ...[...nodes].map(([id, n]) => n.slot * 0.7 / Math.max(1, totals.get(key(id, 0)) ?? 0, totals.get(key(id, 1)) ?? 0)))
+  function offset(id: string, side: number, thickness: number) {
+    const k = key(id, side)
+    const total = totals.get(k)!
+    const y = (totalsOffset.get(k) ?? nodes.get(id)!.y - total * scale / 2)
+    totalsOffset.set(k, y + thickness)
+    return y
+  }
+  const totalsOffset = new Map<string, number>()
+  const ribbons = links.map(l => {
+    const thickness = Math.max(0, l.weight) * scale
+    const x = nodes.get(l.from)!.x + 5, end = nodes.get(l.to)!.x - 5
+    const y = offset(l.from, 0, thickness), ey = offset(l.to, 1, thickness)
+    const mid = x < end ? (x + end) / 2 : x + 42
+    return { ...l, thickness, path: `M${x},${y} C${mid},${y} ${mid},${ey} ${end},${ey} L${end},${ey + thickness} C${mid},${ey + thickness} ${mid},${y + thickness} ${x},${y + thickness} Z` }
+  })
+  return { nodes, ribbons, heights: new Map([...nodes].map(([id]) => [id, Math.max(3, (totals.get(key(id, 0)) ?? 0) * scale, (totals.get(key(id, 1)) ?? 0) * scale)])) }
+}
+
+export function radarPoints(values: number[], radius = 88, cx = 300, cy = 120) {
+  return values.map((value, i) => {
+    const angle = i * Math.PI * 2 / values.length - Math.PI / 2
+    const r = radius * Math.min(100, Math.max(0, value)) / 100
+    return { x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r }
+  })
+}
+
+export function clipSpans(spans: TraceSpan[], start: number, end: number, width = 600) {
+  if (end <= start) return []
+  return spans.filter(s => s.duration > 0 && s.start < end && s.start + s.duration > start).map(s => {
+    const left = Math.max(start, s.start)
+    return { ...s, x: (left - start) / (end - start) * width, width: (Math.min(end, s.start + s.duration) - left) / (end - start) * width }
+  })
+}
+
+export function quantile(sorted: number[], p: number) {
+  if (!sorted.length) return 0
+  const i = Math.min(1, Math.max(0, p)) * (sorted.length - 1)
+  const lo = Math.floor(i)
+  return sorted[lo]! + (sorted[Math.ceil(i)]! - sorted[lo]!) * (i - lo)
+}
+
+export function distributionStats(samples: number[]) {
+  const sorted = samples.filter(Number.isFinite).sort((a, b) => a - b)
+  const [min, q1, p50, q3, p90, p95, p99, max] = [0, .25, .5, .75, .9, .95, .99, 1].map(p => quantile(sorted, p)) as [number, number, number, number, number, number, number, number]
+  const bandwidth = (max - min) / 8 || 1
+  const density = Array.from({ length: 25 }, (_, i) => {
+    const value = min + (max - min) * i / 24
+    return { value, density: sorted.reduce((sum, x) => sum + Math.exp(-.5 * ((x - value) / bandwidth) ** 2), 0) / Math.max(1, sorted.length) }
+  })
+  return { min, q1, p50, q3, p90, p95, p99, max, density }
+}
+
+export function downstream(root: string, edges: FlowLink[]) {
+  const found = new Set([root])
+  for (const id of found) for (const edge of edges) if (edge.from === id) found.add(edge.to)
+  return found
+}

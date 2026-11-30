@@ -1,0 +1,112 @@
+import { cloneScenarioDataset, demoCharts } from '../data/presets'
+import type { DashboardDataset, ScenarioId } from '../types/dashboard'
+
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value)
+const palette = ['#22d3ee','#a78bfa','#34d399','#f59e0b','#fb7185']
+const limits: Record<string,number> = {
+  kpis:24, roseSectors:48, points:240, spatialCells:72, subMetrics:24, alerts:200,
+  flows:120, edges:120, dimensions:12, series:5, values:12, spans:150, nodes:80,
+  distributions:12, samples:512, gauges:6, sparkline:100
+}
+const optional = ['decimals','inverseTrend','accent','description','status','acknowledged']
+const percent = new Set(['utilization','health','threshold','value'])
+const defaults: Record<string, unknown> = {
+  decimals:0, inverseTrend:false, accent:palette[0], description:'',
+  status:'optimal', acknowledged:false
+}
+
+export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-campus') {
+  const changes: string[] = []
+  const recordChange = (path: string, reason: string) => changes.push(`${path || '$'}: ${reason}`)
+  let source = input
+  if (typeof source === 'string') {
+    try { source = JSON.parse(source) }
+    catch { recordChange('$','Invalid JSON syntax; restored template.'); source = undefined }
+  }
+  const base = cloneScenarioDataset(scenario)
+  const segments = (path: string) => path.replace(/\[\d+\]/g,'').split('.')
+  const merge = (seed: unknown, value: unknown, path: string): unknown => {
+    const parts = segments(path), field = parts.at(-1)!
+    if (Array.isArray(seed)) {
+      if (!Array.isArray(value)) { recordChange(path,'Filled missing or invalid list'); return seed }
+      const min = field === 'points' ? 2 : ['kpis','roseSectors','spatialCells','dimensions','samples'].includes(field) ? 1 : 0
+      const length = Math.min(limits[field] ?? 100, Math.max(min, value.length))
+      if (length !== value.length) recordChange(path,`Adjusted list size to ${length}`)
+      return Array.from({length},(_,i) => merge(seed[i % seed.length] ?? seed[0],value[i],`${path}[${i}]`))
+    }
+    if (isRecord(seed)) {
+      if (!isRecord(value)) { recordChange(path,'Restored missing or invalid object'); value = {} }
+      const supplied = isRecord(value) ? value : {}
+      const result: Record<string,unknown> = {}
+      for (const [key,template] of Object.entries(seed)) {
+        const optionalField = optional.includes(key)
+        const fieldPath = path ? `${path}.${key}` : key
+        if (optionalField && supplied[key] === undefined) continue
+        result[key] = merge(template,supplied[key],fieldPath)
+      }
+      for (const key of optional) {
+        if (Object.hasOwn(seed,key) || supplied[key] === undefined) continue
+        const allowed = (parts[0] === 'kpis' && parts.length === 1 && ['decimals','inverseTrend','accent'].includes(key)) ||
+          (field === 'roseSectors' && key === 'description') ||
+          (field === 'subMetrics' && key === 'status') ||
+          (field === 'alerts' && key === 'acknowledged')
+        if (allowed) result[key] = defaults[key]
+      }
+      return result
+    }
+    if (typeof seed === 'number') {
+      let n = typeof value === 'number' && Number.isFinite(value) ? value : seed
+      const bounded = percent.has(field) && ((field !== 'value' && field !== 'threshold') || parts.includes('gauges'))
+      if (parts.includes('values')) n = Math.min(100,Math.max(0,n))
+      if (bounded) n = Math.min(100,Math.max(0,n))
+      else if (['weight','value','loadValue','start','duration','samples','primary','secondary','sparkline','warningThreshold','deltaPercent'].includes(field)) n = Math.min(1e12,Math.max(field === 'deltaPercent' ? -1e6 : 0,n))
+      else if (['depth','decimals','spatialColumns'].includes(field)) n = Math.max(field === 'spatialColumns' ? 1 : 0,Math.min(field === 'decimals' ? 6 : 12,Math.round(n)))
+      if (n !== value) recordChange(path,`Set to ${n}`)
+      return n
+    }
+    if (typeof seed === 'string') {
+      if (field === 'color' || field === 'accent') {
+        if (typeof value === 'string' && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value)) return value
+        const index = Number(path.match(/\[(\d+)\]/)?.[1] ?? 0), color = palette[index % palette.length]!
+        recordChange(path,`Set color to ${color}`)
+        return color
+      }
+      if (typeof value === 'string' && (value.trim() || ['unit','primaryUnit','secondaryUnit','loadUnit','description'].includes(field)) &&
+          (field !== 'severity' || ['critical','warning','info'].includes(value)) &&
+          (field !== 'status' || ['optimal','elevated','critical'].includes(value))) {
+        if (value.length <= 500) return value
+        recordChange(path,'Trimmed to 500 characters')
+        return value.slice(0,500)
+      }
+    }
+    if (typeof seed === 'boolean' && typeof value === 'boolean') return value
+    recordChange(path,`Restored ${JSON.stringify(seed)}`)
+    return seed
+  }
+
+  const data = merge(base,source,'') as DashboardDataset
+  for (const group of [data.kpis,data.roseSectors,data.spatialCells,data.alerts,data.advanced!.nodes]) {
+    const used = new Set<string>()
+    for (const item of group) {
+      const original = item.id
+      let suffix = 2
+      while (used.has(item.id)) item.id = `${original}-${suffix++}`
+      used.add(item.id)
+      if (original !== item.id) recordChange('id',`Renamed duplicate ${original} to ${item.id}`)
+    }
+  }
+  const advanced = data.advanced ?? demoCharts(scenario)
+  const ids = new Set(advanced.nodes.map(node => node.id))
+  advanced.edges = advanced.edges.filter((edge,index) => {
+    if (ids.has(edge.from) && ids.has(edge.to)) return true
+    recordChange(`advanced.edges[${index}]`,'Removed link with unknown endpoint')
+    return false
+  })
+  for (const series of advanced.series) {
+    if (series.values.length !== advanced.dimensions.length) recordChange(`advanced.series.${series.name}.values`,'Aligned scores to dimensions')
+    series.values = advanced.dimensions.map((_,index) => series.values[index] ?? 0)
+  }
+  data.advanced = advanced
+  return {data,changes}
+}

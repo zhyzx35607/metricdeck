@@ -106,6 +106,7 @@ export function buildHtmlSnapshotDocument(
       justify-content: space-between;
       align-items: center;
     }
+    .snapshot-stage svg { display: block; width: 100%; height: auto; }
     .snapshot-stage {
       max-width: 1600px;
       margin: 0 auto;
@@ -128,15 +129,19 @@ export function buildHtmlSnapshotDocument(
 
 export function triggerFileDownload(filename: string, content: string, mimeType: string): void {
   if (typeof window === 'undefined' || typeof URL.createObjectURL !== 'function') return
-  const blob = new Blob([content], { type: mimeType })
+  downloadBlob(filename, new Blob([content], { type: mimeType }))
+}
+
+function downloadBlob(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob)
+  window.dispatchEvent(new CustomEvent('metricdeck-download', { detail: { filename, mimeType: blob.type, size: blob.size } }))
   const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = filename
   document.body.appendChild(anchor)
   anchor.click()
   document.body.removeChild(anchor)
-  URL.revokeObjectURL(url)
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
 }
 
 function escapeXml(raw: string): string {
@@ -146,4 +151,79 @@ function escapeXml(raw: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;')
+}
+
+/** Capture the current grid in stage coordinates, independent of the viewport scale. */
+export function captureStageSvg(stage: HTMLElement): string {
+  const style = getComputedStyle(stage)
+  const bounds = stage.getBoundingClientRect()
+  const width = parseFloat(style.width) || stage.offsetWidth
+  const height = parseFloat(style.height) || stage.offsetHeight
+  const sx = width / bounds.width, sy = height / bounds.height
+  const xml = new XMLSerializer()
+  const fragments: string[] = []
+  const visualStyles = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray',
+    'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'color',
+    'stop-color', 'stop-opacity', 'text-anchor', 'dominant-baseline', 'visibility', 'display']
+  const point = (rect: DOMRect) => ({ x: (rect.left - bounds.left) * sx, y: (rect.top - bounds.top) * sy,
+    w: rect.width * sx, h: rect.height * sy })
+  function scan(node: Element) {
+    if (node.matches('[data-snapshot-exclude], script, style, input, select, textarea')) return
+    const css = getComputedStyle(node)
+    if (css.display === 'none' || css.visibility === 'hidden') return
+    const {x,y,w,h} = point(node.getBoundingClientRect())
+    if (node instanceof SVGSVGElement) {
+      const copy = node.cloneNode(true) as SVGSVGElement
+      const originals = [node, ...node.querySelectorAll('*')]
+      ;[copy, ...copy.querySelectorAll('*')].forEach((target,i) => {
+        const resolved = getComputedStyle(originals[i]!)
+        for (const key of visualStyles) {
+          const val = resolved.getPropertyValue(key).replace(/url\(["']?[^#"')]*#([^"')]+)["']?\)/g,'url(#$1)')
+          if (val) (target as SVGElement).style.setProperty(key,val)
+        }
+        target.removeAttribute('tabindex')
+        if(target.localName === 'animateMotion') target.remove()
+      })
+      copy.style.setProperty('width', 'auto')
+      copy.style.setProperty('height', 'auto')
+      for (const [key,value] of Object.entries({x,y,width:w,height:h})) copy.setAttribute(key,String(value))
+      fragments.push(xml.serializeToString(copy))
+      return
+    }
+    const fill = css.backgroundColor
+    if (fill && fill !== 'transparent' && fill !== 'rgba(0, 0, 0, 0)' && w && h) {
+      fragments.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${parseFloat(css.borderRadius)||0}" fill="${escapeXml(fill)}"/>`)
+    }
+    for (const child of node.childNodes) {
+      if (child.nodeType === 1) scan(child as Element)
+      else if (child.nodeType === 3 && child.textContent?.trim()) {
+        const range = document.createRange()
+        range.selectNode(child)
+        const textBounds = range.getBoundingClientRect?.() ?? node.getBoundingClientRect()
+        const p = point(textBounds)
+        fragments.push(`<text x="${p.x}" y="${p.y+p.h/2}" dominant-baseline="central" fill="${escapeXml(css.color)}" font-family="${escapeXml(css.fontFamily)}" font-size="${escapeXml(css.fontSize)}" font-weight="${escapeXml(css.fontWeight)}" xml:space="preserve">${escapeXml(child.textContent.trim().replace(/\s+/g,' '))}</text>`)
+      }
+    }
+  }
+  scan(stage)
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${escapeXml(style.getPropertyValue('--bg-stage').trim())}"/>${fragments.join('')}</svg>`
+}
+
+export async function exportStagePng(svg: string, filename: string): Promise<void> {
+  const image = new Image()
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+  try {
+    image.src = url
+    if(typeof image.decode === 'function') await image.decode()
+    else await new Promise<void>((resolve,reject) => { image.onload=()=>resolve(); image.onerror=()=>reject(Error('SVG image could not be decoded.')) })
+    const canvas = document.createElement('canvas')
+    const dimensions = new DOMParser().parseFromString(svg,'image/svg+xml').documentElement
+    canvas.width = Number(dimensions.getAttribute('width') || image.naturalWidth) * 2
+    canvas.height = Number(dimensions.getAttribute('height') || image.naturalHeight) * 2
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw Error('PNG rendering is unavailable.')
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+    const png = await new Promise<Blob>((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error('PNG encoding failed.'))))
+    downloadBlob(filename,png)
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 10000) }
 }

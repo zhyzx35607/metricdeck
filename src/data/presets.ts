@@ -1,6 +1,6 @@
 import type { DashboardDataset, ScenarioId } from '../types/dashboard'
 
-export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
+const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval">, DashboardDataset> = {
   'smart-campus': {
     id: 'smart-campus',
     title: 'Aurora Eco-Park Spatial & Energy Cockpit',
@@ -818,6 +818,50 @@ export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
     ]
   }
 }
+
+
+const industry = {
+  'smart-campus': ['Grid intake', 'Solar array', 'Battery', 'Building load'],
+  'ai-compute': ['Token gateway', 'KV cache', 'GPU pool', 'Token egress'],
+  'supply-chain': ['Port intake', 'Cold storage', 'Rail transfer', 'Delivery'],
+  finance: ['Order ingress', 'Risk engine', 'Matching', 'Trade ledger'],
+  'agent-eval': ['Test queue', 'Agent runner', 'Judge pool', 'Score store']
+} satisfies Record<ScenarioId, string[]>
+
+export function demoCharts(id: ScenarioId): NonNullable<DashboardDataset['advanced']> {
+  const [a,b,c,d] = industry[id] as [string,string,string,string]
+  const offset = Object.keys(industry).indexOf(id)
+  const flows = [{from:a,to:b,weight:28},{from:a,to:c,weight:58},{from:b,to:d,weight:28},{from:c,to:d,weight:58}]
+  return {
+    flows, edges:flows,
+    nodes:[a,b,c,d].map((id,i)=>({id,health:i===2?76+offset:99-i})),
+    spans:[a,b,c,d,'Queue wait','Fan-out worker','Commit'].map((name,i)=>({name,start:[0,4,24,117,13,28,142][i]!+offset,duration:[165,27,94,28,12,85,14][i]!+offset*3,depth:[0,1,1,1,2,2,2][i]!})),
+    dimensions:['Accuracy','Speed','Stability','Efficiency','Coverage','Safety'],
+    series:['Atlas','Cinder','Meridian','Nimbus','Quartz'].slice(0,id==='agent-eval'?5:3).map((name,i)=>({name,color:['#22d3ee','#f59e0b','#a78bfa','#34d399','#fb7185'][i]!,values:Array.from({length:6},(_,j)=>62+(i*13+j*19+offset*7)%38)})),
+    distributions:[b,c,d].map((name,i)=>({name,samples:Array.from({length:96},(_,j)=>3+(j*17%31)*.7+i*18+offset+(j%13===0?35+i*8:0))})),
+    gauges:[a,b,c].map((name,i)=>({name,value:[99.98,97.2,96.5][i]!,threshold:[99.95,95,99][i]!}))
+  }
+}
+function specialty(id: 'finance' | 'agent-eval', title: string, subtitle: string, labels: string[], units: string[]): DashboardDataset {
+  const stages = industry[id]
+  const values = id==='finance' ? [18420,1.82,99.98,32] : [1280,93.4,87.2,4.6]
+  return {
+    id,title,subtitle,organizationTag:id==='finance'?'MERIDIAN · MARKET RISK':'ATLAS · BENCHMARK LAB',updatedAt:'2026-04-01 10:15:00 UTC',
+    kpis:labels.map((label,i)=>({id:`metric-${i}`,label,unit:units[i]!,value:values[i]!,decimals:i===0?0:2,deltaPercent:[4.2,-2.1,1.4,3.3][i]!,sparkline:Array.from({length:20},(_,j)=>values[i]!*(.88+(j*17%19)/130))})),
+    roseTitle:'Workload mix',roseSubtitle:'Synthetic workload distribution',
+    roseSectors:stages.map((name,i)=>({id:`slice-${i}`,name,value:30+i*11,unit:'%',color:['#22d3ee','#a78bfa','#34d399','#f59e0b'][i]!})),
+    trend:{title:'Workload and variance',subtitle:'Trailing hour',primaryLabel:labels[0]!,primaryUnit:units[0]!,secondaryLabel:labels[1]!,secondaryUnit:units[1]!,warningThreshold:values[1]!*1.25,points:Array.from({length:16},(_,i)=>({timestamp:`10:${String(i*3).padStart(2,'0')}`,primary:values[0]!*(.91+i/140),secondary:values[1]!*(.88+(i*11%15)/100)}))},
+    spatialTitle:'Processing lanes',spatialSubtitle:'Synthetic capacity model',spatialColumns:2,
+    spatialCells:stages.map((name,i)=>({id:`lane-${i}`,code:`L-0${i+1}`,name,zone:'Simulation',utilization:73+i*7,loadValue:values[0]!/(i+1),loadUnit:units[0]!,capacityLabel:'Nominal capacity',subMetrics:[{label:labels[1]!,value:`${values[1]} ${units[1]}`}]})),
+    alertsTitle:'Operations log',alerts:[{id:'demo-alert',time:'10:12:03',severity:'warning',source:stages[2]!,message:id==='finance'?'Matching tail latency exceeded its simulation budget.':'Judge disagreement triggered a second scoring pass.'}]
+  }
+}
+export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
+  ...BASE,
+  finance:specialty('finance','Meridian Market Risk Cockpit','Order flow, matching latency and risk guardrails',['Order rate','Matching latency','Risk coverage','Circuit headroom'],['orders/s','ms','%','%']),
+  'agent-eval':specialty('agent-eval','Atlas Multi-Agent Evaluation','Compare simulated agents across six benchmark dimensions',['Evaluated tasks','Pass rate','Judge agreement','Cost per run'],['tasks','%','%','credits'])
+}
+for (const id of Object.keys(SCENARIO_PRESETS) as ScenarioId[]) SCENARIO_PRESETS[id].advanced=demoCharts(id)
 
 export function cloneScenarioDataset(id: ScenarioId): DashboardDataset {
   return JSON.parse(JSON.stringify(SCENARIO_PRESETS[id])) as DashboardDataset

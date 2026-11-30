@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div v-if="open" class="drawer-overlay" data-testid="live-studio-drawer" @click.self="$emit('close')">
-      <aside class="studio-drawer" aria-label="Live Studio Configuration Drawer">
+      <aside ref="drawer" class="studio-drawer" role="dialog" aria-modal="true" @keydown="trapFocus" aria-label="Live Studio Configuration Drawer">
         <header class="drawer-header">
           <div>
             <span class="drawer-kicker">METRICDECK STUDIO</span>
@@ -13,6 +13,23 @@
         </header>
 
         <div class="drawer-body">
+          <section class="studio-block">
+            <label class="block-label" for="studio-prompt">Generate a dashboard from a prompt</label>
+            <textarea id="studio-prompt" v-model="prompt" placeholder="AI inference gateway with P99 latency, queue depth and model quality" />
+            <div class="action-row"><button class="primary-btn" @click="generate">Generate offline preview</button></div>
+            <details>
+              <summary>Optional compatible gateway</summary>
+              <input v-model="endpoint" type="url" aria-label="Gateway endpoint" placeholder="HTTPS chat completions URL" autocomplete="off" />
+              <input v-model="model" aria-label="Gateway model" placeholder="Model name" autocomplete="off" />
+              <input v-model="apiKey" type="password" aria-label="Gateway key" placeholder="API key (kept in this tab only)" autocomplete="new-password" />
+              <button class="secondary-btn"  :disabled="pending" @click="generateRemote">Generate with gateway</button>
+            </details>
+            <output v-if="generationMessage" aria-live="polite">{{ generationMessage }}</output>
+            <button class="primary-btn" @click="applyDraft">Apply repaired preview</button>
+            <label class="block-label">Deterministic repair and diff</label>
+            <button class="secondary-btn" @click="repairDraft">Repair current JSON</button>
+            <ul v-if="repairChanges.length" class="error-box"><li v-for="item in repairChanges" :key="item">{{ item }}</li></ul>
+          </section>
           <!-- 1. Industry Presets -->
           <section class="studio-block">
             <label class="block-label">Industry Preset Scenarios</label>
@@ -37,24 +54,9 @@
             <div>
               <label class="block-label">Visual Theme Token</label>
               <div class="segmented-group">
-                <button
-                  type="button"
-                  class="seg-btn"
-                  :class="{ 'is-active': theme === 'cyber-dark' }"
-                  data-testid="theme-btn-cyber-dark"
-                  @click="$emit('update:theme', 'cyber-dark')"
-                >
-                  Cyber Dark
-                </button>
-                <button
-                  type="button"
-                  class="seg-btn"
-                  :class="{ 'is-active': theme === 'clean-light' }"
-                  data-testid="theme-btn-clean-light"
-                  @click="$emit('update:theme', 'clean-light')"
-                >
-                  Clean Light
-                </button>
+                <button v-for="(label,id) in themes" :key="id" type="button" class="seg-btn"
+                  :class="{ 'is-active': theme === id }" :aria-pressed="theme === id" :data-testid="`theme-btn-${id}`"
+                  @click="$emit('update:theme', id)">{{ label }}</button>
               </div>
             </div>
 
@@ -76,19 +78,34 @@
             </div>
           </section>
 
+          <section class="studio-block">
+            <span class="block-label">Custom palette</span>
+            <div class="palette-grid">
+              <label v-for="(label,token) in paletteTokens" :key="token">
+                <input type="color" :value="palette[token] ?? defaultColors[token]" @input="setColor(token,$event)" /> {{ label }}
+              </label>
+            </div>
+            <button class="secondary-btn" @click="$emit('update:palette', {})">Reset palette</button>
+          </section>
+
           <!-- 3. Live Stream Simulation & Snapshot Export -->
           <section class="studio-block">
-            <label class="block-label">Live Stream Simulation & Snapshot Export</label>
+            <label class="block-label">Telemetry source &amp; snapshot export</label>
+            <select v-model="protocol" aria-label="Telemetry transport">
+              <option value="poll">JSON polling</option><option value="sse">Server-sent events</option><option value="websocket">WebSocket</option>
+            </select>
+            <input v-model.trim="sourceUrl" aria-label="Telemetry endpoint" placeholder="Endpoint URL (blank for simulation)" />
+            <output aria-live="polite">{{ sourceError || streamStatus }}</output>
             <div class="action-row">
               <button
                 type="button"
                 class="stream-toggle"
                 :class="{ 'is-running': liveStream }"
                 data-testid="live-stream-toggle"
-                @click="$emit('update:liveStream', !liveStream)"
+                @click="toggleStream"
               >
                 <span class="pulse-dot" />
-                {{ liveStream ? 'Live Stream Active (2.2s)' : 'Start Live Simulation' }}
+                {{ liveStream ? 'Stop telemetry' : 'Start telemetry' }}
               </button>
 
               <button
@@ -107,7 +124,9 @@
               >
                 Export HTML
               </button>
+              <button class="export-btn" data-testid="export-png-btn" @click="$emit('export-png')">Export PNG 2×</button>
             </div>
+            <output v-if="exportMessage" aria-live="polite">{{ exportMessage }}</output>
           </section>
 
           <!-- 4. Live JSON Payload Editor with Schema Validator -->
@@ -166,9 +185,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { DashboardDataset, ScaleMode, ScenarioId, ThemeMode } from '../../types/dashboard'
-import { validateDashboardJson } from '../../utils/validator'
+import { diagnoseAndRepair, validateDashboardJson } from '../../utils/validator'
+import { generateOffline, generateWithGateway } from '../../services/studioGeneration'
+import { streamUrl, type Protocol, type ConnectionStatus, type TelemetrySource } from '../../services/telemetryStream'
+import { themes, paletteTokens, type Palette, type PaletteToken } from '../../utils/themes'
 
 const props = defineProps<{
   open: boolean
@@ -177,6 +199,10 @@ const props = defineProps<{
   theme: ThemeMode
   scaleMode: ScaleMode
   liveStream: boolean
+  palette?: Palette
+  source?: TelemetrySource
+  streamStatus?: ConnectionStatus
+  exportMessage?: string
 }>()
 
 const emit = defineEmits<{
@@ -188,8 +214,42 @@ const emit = defineEmits<{
   (e: 'apply-dataset', data: DashboardDataset): void
   (e: 'export-svg'): void
   (e: 'export-html'): void
+  (e: 'export-png'): void
+  (e: 'update:palette', value: Palette): void
+  (e: 'update:source', value: TelemetrySource): void
 }>()
 
+const palette = computed(() => props.palette ?? {})
+const defaultColors = ref<Palette>({})
+function readPalette() {
+  const css = getComputedStyle(document.documentElement)
+  for (const key of Object.keys(paletteTokens) as PaletteToken[]) defaultColors.value[key] = css.getPropertyValue(key).trim()
+}
+watch(() => props.theme, readPalette, { flush:'post' })
+watch(() => props.palette, readPalette, { flush:'post' })
+function setColor(key: PaletteToken, event: Event) {
+  emit('update:palette', { ...palette.value, [key]: (event.target as HTMLInputElement).value })
+}
+const protocol = ref<Protocol>(props.source?.protocol ?? 'poll')
+const sourceUrl = ref(props.source?.url ?? ''), sourceError = ref('')
+function toggleStream() {
+  sourceError.value = ''
+  if (props.liveStream) { emit('update:liveStream', false); return }
+  try {
+    const url = sourceUrl.value ? streamUrl(protocol.value, sourceUrl.value) : ''
+    emit('update:source', { protocol:protocol.value, url }); emit('update:liveStream', true)
+  } catch { sourceError.value = 'Enter a valid URL for this transport.' }
+}
+const drawer = ref<HTMLElement>()
+let previousFocus: HTMLElement | null = null
+function trapFocus(event: KeyboardEvent) {
+  if (event.key !== 'Tab') return
+  const controls = Array.from(drawer.value?.querySelectorAll<HTMLElement>('button:not(:disabled), input, select, textarea, summary') ?? [])
+    .filter(item => item.getClientRects().length)
+  const first = controls[0], last = controls.at(-1)
+  if(event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
+  if(!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
+}
 const scaleModes: ScaleMode[] = ['fit', 'fill', 'scroll']
 
 const scenarioOptions: Array<{ id: ScenarioId; name: string; desc: string }> = [
@@ -204,6 +264,12 @@ const scenarioOptions: Array<{ id: ScenarioId; name: string; desc: string }> = [
     desc: '4,096 GPU cluster duty, liquid PUE & RDMA telemetry'
   },
   {
+    id: 'finance', name:'Financial Risk & Trading',desc:'Low latency transaction controls and synthetic risk telemetry'
+  },
+  {
+    id:'agent-eval', name:'Multi-Agent Evaluation',desc:'Synthetic benchmark leaderboard across agent capabilities'
+  },
+  {
     id: 'supply-chain',
     name: 'Cross-Border Supply Chain',
     desc: 'Automated berth TEU, cold-chain vault & customs EDI'
@@ -211,13 +277,68 @@ const scenarioOptions: Array<{ id: ScenarioId; name: string; desc: string }> = [
 ]
 
 const draftJson = ref<string>(JSON.stringify(props.dataset, null, 2))
-
-watch(
-  () => props.dataset,
-  (next) => {
-    draftJson.value = JSON.stringify(next, null, 2)
+const prompt=ref('AI inference gateway with P99 latency and model quality')
+const endpoint=ref(''), model=ref(''), apiKey=ref('')
+const generationMessage=ref(''), pending=ref(false)
+const repairChanges=ref<string[]>([])
+let gatewayRequest: AbortController | undefined
+function preview(data: DashboardDataset) {
+  draftJson.value = JSON.stringify(data,null,2)
+  emit('apply-dataset', data)
+  emit('close')
+}
+function generate(){
+  const result=generateOffline(prompt.value)
+  repairChanges.value=[]
+  generationMessage.value=`Offline preview · ${result.scenario}`
+  preview(result.data)
+}
+async function generateRemote(){
+  const request = new AbortController()
+  gatewayRequest = request
+  pending.value = true
+  generationMessage.value='Contacting gateway…'
+  const key = apiKey.value
+  apiKey.value = ''
+  const timeout = setTimeout(() => request.abort(), 30000)
+  try {
+    const result=await generateWithGateway(prompt.value,endpoint.value,model.value,key,request.signal)
+    if(request.signal.aborted) return
+    repairChanges.value=result.changes
+    generationMessage.value=`Gateway preview · repaired ${result.changes.length} fields`
+    preview(result.data)
+  } catch(e) {
+    generationMessage.value=request.signal.aborted ? 'Gateway request cancelled or timed out.' : (e as Error).message
+  } finally {
+    clearTimeout(timeout)
+    if(gatewayRequest === request) { gatewayRequest=undefined; pending.value=false }
   }
-)
+}
+function applyDraft(){
+  const result=validateDashboardJson(draftJson.value)
+  if(result.valid && result.data) preview(result.data)
+}
+function repairDraft(){
+  const result=diagnoseAndRepair(draftJson.value,props.activeScenario)
+  draftJson.value=JSON.stringify(result.data,null,2)
+  repairChanges.value=result.changes
+  generationMessage.value=result.changes.length ? 'Repaired JSON is ready to apply.' : 'No repairs needed.'
+}
+watch(() => props.open, async open => {
+  if(open) {
+    previousFocus = document.activeElement as HTMLElement | null
+    resetDraftToCurrent()
+    readPalette()
+    await nextTick()
+    drawer.value?.querySelector<HTMLElement>('button')?.focus()
+  } else {
+    gatewayRequest?.abort()
+    apiKey.value=''
+    previousFocus?.focus()
+  }
+}, { immediate:true })
+watch(() => props.activeScenario, resetDraftToCurrent)
+onBeforeUnmount(() => gatewayRequest?.abort())
 
 const validation = computed(() => validateDashboardJson(draftJson.value))
 
@@ -227,7 +348,7 @@ function resetDraftToCurrent(): void {
 
 function applyValidatedDataset(): void {
   if (validation.value.valid && validation.value.data) {
-    emit('apply-dataset', validation.value.data)
+    preview(validation.value.data)
   }
 }
 </script>
@@ -516,4 +637,7 @@ function applyValidatedDataset(): void {
   opacity: 0.45;
   cursor: not-allowed;
 }
+.palette-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:13px; }
+.studio-block details input { display:block; width:100%; margin:6px 0; }
+.segmented-group { flex-wrap:wrap; }
 </style>

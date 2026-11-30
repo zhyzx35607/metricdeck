@@ -25,14 +25,14 @@ src/
 │   └── studio/
 │       └── LiveStudioDrawer.vue    # Preset switcher, theme tokens, live JSON schema editor & snapshot export
 ├── data/
-│   └── presets.ts                  # 3 built-in industry datasets (Eco-Park, AI Compute, Supply Chain)
+│   └── presets.ts                  # 5 built-in synthetic industry datasets (Eco-Park, AI Compute, Supply Chain, Finance, Agent Evaluation)
 ├── utils/
 │   ├── geometry.ts                 # Polar sector math, Catmull-Rom smooth paths, axis bounds
 │   ├── scale.ts                    # Viewport scale & offset transform calculator
 │   ├── validator.ts                # Runtime DashboardDataset JSON schema validator
-│   └── snapshot.ts                 # Standalone SVG & self-contained HTML snapshot generator
+│   └── snapshot.ts                 # Live vector capture, self-contained SVG/HTML and 2× PNG exports
 ├── styles/
-│   └── theme.css                   # Cyber Dark & Clean Light CSS custom property tokens
+│   └── theme.css                   # 4 themes, accessible palette overrides, and reduced-motion handling
 └── types/
     └── dashboard.ts                # Complete TypeScript domain interfaces
 ```

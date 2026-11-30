@@ -1,7 +1,7 @@
 export type ScaleMode = 'fit' | 'fill' | 'scroll'
-export type ThemeMode = 'cyber-dark' | 'clean-light'
+export type ThemeMode = 'cyber-dark' | 'clean-light' | 'emerald-ops' | 'amber-industrial'
 export type AlertSeverity = 'critical' | 'warning' | 'info'
-export type ScenarioId = 'smart-campus' | 'ai-compute' | 'supply-chain'
+export type ScenarioId = 'smart-campus' | 'ai-compute' | 'supply-chain' | 'finance' | 'agent-eval'
 
 export interface KpiMetric {
   id: string
@@ -85,6 +85,7 @@ export interface DashboardDataset {
   spatialCells: SpatialCell[]
   alertsTitle: string
   alerts: AlertEvent[]
+  advanced?: AdvancedCharts
 }
 
 export interface ScaleTransformResult {
@@ -95,4 +96,21 @@ export interface ScaleTransformResult {
   width: number
   height: number
   mode: ScaleMode
+}
+
+export interface FlowLink { from: string; to: string; weight: number }
+export interface RadarSeries { name: string; color: string; values: number[] }
+export interface TraceSpan { name: string; start: number; duration: number; depth: number }
+export interface ServiceNode { id: string; health: number }
+export interface Distribution { name: string; samples: number[] }
+export interface GaugeReading { name: string; value: number; threshold: number }
+export interface AdvancedCharts {
+  flows: FlowLink[]
+  dimensions: string[]
+  series: RadarSeries[]
+  spans: TraceSpan[]
+  nodes: ServiceNode[]
+  edges: FlowLink[]
+  distributions: Distribution[]
+  gauges: GaugeReading[]
 }
