@@ -863,6 +863,56 @@ export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
 }
 for (const id of Object.keys(SCENARIO_PRESETS) as ScenarioId[]) SCENARIO_PRESETS[id].advanced=demoCharts(id)
 
+function defaultMetricThresholds(kpis: DashboardDataset['kpis']): NonNullable<DashboardDataset['metricThresholds']> {
+  return kpis.map((metric, index) => {
+    if (index === 3) {
+      return {
+        metricId: metric.id, type: 'missing-data', direction: 'above', warning: 0, critical: 0,
+        warningAfterMissing: 1, criticalAfterMissing: 3
+      }
+    }
+    if (index === 1) {
+      return {
+        metricId: metric.id,
+        type: 'percentage-change',
+        direction: metric.deltaPercent < 0 ? 'below' : 'above',
+        warning: Math.abs(metric.deltaPercent) + 4,
+        critical: Math.abs(metric.deltaPercent) + 12,
+        warningAfterMissing: 1,
+        criticalAfterMissing: 3
+      }
+    }
+    const direction = metric.inverseTrend ? 'below' : 'above'
+    const value = metric.value ?? 0
+    return {
+      metricId: metric.id,
+      type: 'numeric',
+      direction,
+      warning: Number((value * (direction === 'above' ? 1.02 : 0.98)).toFixed(metric.decimals ?? 0)),
+      critical: Number((value * (direction === 'above' ? 1.12 : 0.88)).toFixed(metric.decimals ?? 0)),
+      warningAfterMissing: 1,
+      criticalAfterMissing: 3
+    }
+  })
+}
+
+for (const preset of Object.values(SCENARIO_PRESETS)) {
+  preset.metricThresholds = defaultMetricThresholds(preset.kpis)
+}
+SCENARIO_PRESETS['smart-campus'].metricThresholds![0] = {
+  metricId: 'kpi-occupancy', type: 'numeric', direction: 'above', warning: 85, critical: 95,
+  warningAfterMissing: 1, criticalAfterMissing: 3
+}
+SCENARIO_PRESETS['smart-campus'].annotations = [{
+  id: 'demo-battery-drill',
+  timestamp: '2026-11-27T10:12:00.000Z',
+  author: 'Grid Ops',
+  text: 'Battery islanding drill completed; reserve dispatch verified.',
+  color: '#34d399',
+  metricId: '',
+  chartId: 'trend'
+}]
+
 export function cloneScenarioDataset(id: ScenarioId): DashboardDataset {
   return JSON.parse(JSON.stringify(SCENARIO_PRESETS[id])) as DashboardDataset
 }

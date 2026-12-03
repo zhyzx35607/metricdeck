@@ -9,7 +9,7 @@ const limits: Record<string,number> = {
   flows:120, edges:120, dimensions:12, series:5, values:12, spans:150, nodes:80,
   distributions:12, samples:512, gauges:6, sparkline:100
 }
-const optional = ['decimals','inverseTrend','accent','description','status','acknowledged']
+const optional = ['decimals','inverseTrend','accent','description','status','acknowledged','metricId','chartId','metricThresholds','annotations']
 const percent = new Set(['utilization','health','threshold','value'])
 const defaults: Record<string, unknown> = {
   decimals:0, inverseTrend:false, accent:palette[0], description:'',
@@ -25,6 +25,7 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
     catch { recordChange('$','Invalid JSON syntax; restored template.'); source = undefined }
   }
   const base = cloneScenarioDataset(scenario)
+  base.annotations ??= cloneScenarioDataset('smart-campus').annotations ?? []
   const segments = (path: string) => path.replace(/\[\d+\]/g,'').split('.')
   const merge = (seed: unknown, value: unknown, path: string): unknown => {
     const parts = segments(path), field = parts.at(-1)!
@@ -56,6 +57,7 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
       return result
     }
     if (typeof seed === 'number') {
+      if (field === 'value' && parts.includes('kpis') && value === null) return null
       let n = typeof value === 'number' && Number.isFinite(value) ? value : seed
       const bounded = percent.has(field) && ((field !== 'value' && field !== 'threshold') || parts.includes('gauges'))
       if (parts.includes('values')) n = Math.min(100,Math.max(0,n))
@@ -72,7 +74,7 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
         recordChange(path,`Set color to ${color}`)
         return color
       }
-      if (typeof value === 'string' && (value.trim() || ['unit','primaryUnit','secondaryUnit','loadUnit','description'].includes(field)) &&
+      if (typeof value === 'string' && (value.trim() || ['unit','primaryUnit','secondaryUnit','loadUnit','description','metricId'].includes(field)) &&
           (field !== 'severity' || ['critical','warning','info'].includes(value)) &&
           (field !== 'status' || ['optimal','elevated','critical'].includes(value))) {
         if (value.length <= 500) return value
@@ -86,6 +88,9 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
   }
 
   const data = merge(base,source,'') as DashboardDataset
+  if (isRecord(source)) {
+    if (!Array.isArray(source.metricThresholds)) data.metricThresholds = []
+  }
   for (const group of [data.kpis,data.roseSectors,data.spatialCells,data.alerts,data.advanced!.nodes]) {
     const used = new Set<string>()
     for (const item of group) {

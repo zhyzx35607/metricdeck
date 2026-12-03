@@ -1,5 +1,5 @@
 <template>
-  <section class="deck-panel trend-panel" data-testid="spark-trend-chart">
+  <section class="deck-panel trend-panel" :class="`metric-alert-${alertState}`" data-testid="spark-trend-chart">
     <header class="panel-header">
       <div>
         <h3 class="panel-title">{{ config.title }}</h3>
@@ -19,6 +19,15 @@
         </span>
       </div>
     </header>
+
+    <div class="metric-alert-band" :class="`state-${alertState}`" data-testid="metric-alert-chart-region" :data-state="alertState">
+      <strong>{{ alertState.toUpperCase() }}</strong><span>{{ alertReason }}</span>
+    </div>
+    <div v-if="visibleAnnotations.length" class="chart-annotations" aria-label="Chart annotations">
+      <span v-for="annotation in visibleAnnotations" :key="annotation.id" class="annotation-tag" :style="{ '--annotation-color': annotation.color }" :title="`${annotation.timestamp} · ${annotation.author} · ${annotation.text}`">
+        <i />{{ annotationTime(annotation.timestamp) }} · {{ annotation.author }}: {{ annotation.text }}
+      </span>
+    </div>
 
     <div class="trend-canvas-wrap" @mouseleave="activeIndex = null">
       <svg
@@ -130,6 +139,12 @@
           />
         </g>
 
+        <g v-for="marker in annotationMarkers" :key="marker.annotation.id" data-testid="chart-annotation-marker">
+          <title>{{ marker.annotation.timestamp }} · {{ marker.annotation.author }} · {{ marker.annotation.text }}</title>
+          <line :x1="marker.x" :x2="marker.x" :y1="padding.top" :y2="svgHeight - padding.bottom" :stroke="marker.annotation.color" stroke-width="1.5" stroke-dasharray="3 4" opacity=".8" />
+          <path :d="`M ${marker.x - 5} ${padding.top + 2} L ${marker.x + 5} ${padding.top + 2} L ${marker.x} ${padding.top + 10} Z`" :fill="marker.annotation.color" />
+        </g>
+
         <!-- Crosshair vertical guide -->
         <line
           v-if="activeCoord"
@@ -168,17 +183,40 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { TrendSeriesConfig } from '../../types/dashboard'
+import type { MetricAnnotation } from '../../features/metric-alerts/annotations'
+import type { MetricAlertStatus } from '../../features/metric-alerts/thresholds'
 import { computeDualAxisTrend } from '../../utils/geometry'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   config: TrendSeriesConfig
-}>()
+  alertState?: MetricAlertStatus
+  alertReason?: string
+  annotations?: MetricAnnotation[]
+}>(), {
+  alertState: 'healthy',
+  alertReason: 'No active threshold breaches.',
+  annotations: () => []
+})
 
 const svgWidth = 680
 const svgHeight = 228
 const padding = { top: 18, right: 52, bottom: 28, left: 52 }
 
 const activeIndex = ref<number | null>(null)
+
+const visibleAnnotations = computed(() => props.annotations.filter(annotation => !annotation.chartId || annotation.chartId === 'trend').slice(-3))
+
+function annotationMinute(timestamp: string): number {
+  const date = new Date(timestamp)
+  if (Number.isFinite(date.getTime())) return date.getUTCHours() * 60 + date.getUTCMinutes()
+  const match = timestamp.match(/(?:^|T)(\d{2}):(\d{2})/)
+  return match ? Number(match[1]) * 60 + Number(match[2]) : 0
+}
+
+function annotationTime(timestamp: string): string {
+  const date = new Date(timestamp)
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(11, 16) : timestamp
+}
 
 const geometry = computed(() =>
   computeDualAxisTrend(props.config.points, {
@@ -188,6 +226,18 @@ const geometry = computed(() =>
     warningThreshold: props.config.warningThreshold
   })
 )
+
+const annotationMarkers = computed(() => {
+  const coords = geometry.value.coordinates
+  if (!coords.length) return []
+  const pointTimes = coords.map(coord => annotationMinute(coord.timestamp))
+  const first = Math.min(...pointTimes), last = Math.max(...pointTimes)
+  const width = svgWidth - padding.left - padding.right
+  return visibleAnnotations.value.map(annotation => {
+    const ratio = last === first ? .5 : Math.min(1, Math.max(0, (annotationMinute(annotation.timestamp) - first) / (last - first)))
+    return { annotation, x: padding.left + width * ratio }
+  })
+})
 
 const hitColumnWidth = computed(() => {
   const count = Math.max(1, geometry.value.coordinates.length)
@@ -233,6 +283,20 @@ const tooltipStyle = computed(() => {
 .trend-panel {
   height: 100%;
 }
+
+.trend-panel.metric-alert-warning { border-color: var(--accent-warning); }
+.trend-panel.metric-alert-critical { border-color: var(--accent-danger); }
+.metric-alert-band { display:flex; align-items:center; gap:8px; padding:5px 14px; border-bottom:1px solid var(--grid-line); font-size:10px; color:var(--text-secondary); }
+.metric-alert-band strong { letter-spacing:.08em; font-size:9px; }
+.metric-alert-band.state-healthy strong { color:var(--accent-success); }
+.metric-alert-band.state-warning { background:color-mix(in srgb, var(--accent-warning) 9%, transparent); }
+.metric-alert-band.state-warning strong { color:var(--accent-warning); }
+.metric-alert-band.state-critical { background:color-mix(in srgb, var(--accent-danger) 11%, transparent); }
+.metric-alert-band.state-critical strong { color:var(--accent-danger); }
+.metric-alert-band span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.chart-annotations { display:flex; gap:6px; padding:5px 14px 0; overflow:hidden; }
+.annotation-tag { display:inline-flex; align-items:center; gap:5px; flex:none; max-width:46%; overflow:hidden; color:var(--text-secondary); font-size:9px; white-space:nowrap; text-overflow:ellipsis; }
+.annotation-tag i { width:6px; height:6px; border-radius:50%; background:var(--annotation-color); flex:none; }
 
 .trend-legend-bar {
   display: flex;

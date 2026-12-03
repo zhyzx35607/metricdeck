@@ -84,8 +84,22 @@
               v-for="kpi in dataset.kpis.slice(0, 4)"
               :key="kpi.id"
               :metric="kpi"
+              :alert-status="metricAlertViews[kpi.id]?.status ?? 'healthy'"
+              :alert-reason="metricAlertViews[kpi.id]?.reason ?? 'No threshold configured.'"
             />
           </section>
+
+          <MetricAlertCenter
+            :metrics="dataset.kpis"
+            :rules="metricRules"
+            :overall-status="overallAlertStatus"
+            :active-count="activeAlertCount"
+            :top-reason="topAlertReason"
+            :latest-transition="latestAlertTransition"
+            @update-rule="updateMetricRule"
+            @add-annotation="addAnnotation"
+            @export-annotations="handleExportAnnotations"
+          />
 
           <LayoutEditor :editing="editMode" :scenario="String(dataset.id)">
             <template #default="{ kind }">
@@ -143,10 +157,13 @@ import SparkTrendChart from './components/charts/SparkTrendChart.vue'
 import SpatialGridMap from './components/charts/SpatialGridMap.vue'
 import AutoScaleStage from './components/stage/AutoScaleStage.vue'
 import LiveStudioDrawer from './components/studio/LiveStudioDrawer.vue'
+import MetricAlertCenter from './features/metric-alerts/MetricAlertCenter.vue'
 import { validateDashboardJson } from './utils/validator'
 import { themes, paletteTokens, type Palette } from './utils/themes'
 import { cloneScenarioDataset } from './data/presets'
 import type { DashboardDataset, ScaleMode, ScenarioId, ThemeMode } from './types/dashboard'
+import { exportAnnotationsCsv, type MetricAnnotation } from './features/metric-alerts/annotations'
+import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from './features/metric-alerts/thresholds'
 import {
   captureStageSvg,
   exportStagePng,
@@ -168,6 +185,72 @@ const exportMessage = ref('')
 const streamStatus = ref<ConnectionStatus>('stopped')
 const chartComponents = {rose:DonutRoseChart,alerts:AlertFeedTicker,spatial:SpatialGridMap,trend:SparkTrendChart,sankey:SankeyFlowChart,radar:RadarBenchmarkChart,flame:FlameTimelineChart,topology:TopologyGraphChart,box:BoxDistributionChart,gauge:GaugeClusterCard}
 const cockpitDomRef = ref<HTMLElement | null>(null)
+const metricRules = computed(() => dataset.value.metricThresholds ?? [])
+const annotationList = computed(() => dataset.value.annotations ?? [])
+const consecutiveMissing = ref<Record<string, number>>({})
+const alertTransitions = ref<Array<{ timestamp: string; label: string; from: MetricAlertStatus; to: MetricAlertStatus; reason: string }>>([])
+let statusScenario = dataset.value.id
+
+watch(() => dataset.value.kpis, (metrics) => {
+  for (const rule of metricRules.value.filter(item => item.type === 'missing-data')) {
+    const metric = metrics.find(item => item.id === rule.metricId)
+    const missing = !metric || metric.value === null || !Number.isFinite(metric.value)
+    consecutiveMissing.value[rule.metricId] = missing ? (consecutiveMissing.value[rule.metricId] ?? 0) + 1 : 0
+  }
+}, { deep: true, immediate: true })
+
+const metricAlertViews = computed<Record<string, { metricId: string; label: string; status: MetricAlertStatus; reason: string }>>(() => {
+  const metricsById = new Map(dataset.value.kpis.map(metric => [metric.id, metric]))
+  const ids = new Set([...metricsById.keys(), ...metricRules.value.map(rule => rule.metricId)])
+  const views: Record<string, { metricId: string; label: string; status: MetricAlertStatus; reason: string }> = {}
+  for (const metricId of ids) {
+    const metric = metricsById.get(metricId)
+    const rule = metricRules.value.find(item => item.metricId === metricId)
+    if (!rule) {
+      if (metric) views[metricId] = { metricId, label: metric.label, status: 'healthy', reason: 'No threshold configured.' }
+      continue
+    }
+    const result = evaluateMetricThreshold(rule, metric?.value, {
+      deltaPercent: metric?.deltaPercent,
+      missingCount: consecutiveMissing.value[metricId] ?? (metric ? 0 : 1),
+      unit: metric?.unit
+    })
+    views[metricId] = { metricId, label: metric?.label ?? metricId, ...result }
+  }
+  return views
+})
+
+const activeAlerts = computed(() => Object.values(metricAlertViews.value).filter(view => view.status !== 'healthy'))
+const overallAlertStatus = computed<MetricAlertStatus>(() => activeAlerts.value.some(view => view.status === 'critical') ? 'critical' : activeAlerts.value.length ? 'warning' : 'healthy')
+const activeAlertCount = computed(() => activeAlerts.value.length)
+const topAlertReason = computed(() => activeAlerts.value.find(view => view.status === overallAlertStatus.value)?.reason ?? '')
+const latestAlertTransition = computed(() => {
+  const transition = alertTransitions.value[0]
+  if (!transition) return ''
+  const time = new Date(transition.timestamp).toISOString().slice(11, 19)
+  return `${time} UTC · ${transition.label} changed ${transition.from.toUpperCase()} → ${transition.to.toUpperCase()}: ${transition.reason}`
+})
+
+watch(metricAlertViews, (next, previous) => {
+  if (dataset.value.id !== statusScenario) {
+    statusScenario = dataset.value.id
+    alertTransitions.value = []
+    return
+  }
+  if (!previous) return
+  for (const [metricId, current] of Object.entries(next)) {
+    const before = previous[metricId]
+    if (!before || before.status === current.status) continue
+    alertTransitions.value.unshift({
+      timestamp: new Date().toISOString(),
+      label: current.label,
+      from: before.status,
+      to: current.status,
+      reason: current.reason
+    })
+    alertTransitions.value = alertTransitions.value.slice(0, 8)
+  }
+}, { deep: true })
 
 const quickScenarios: Array<{ id: ScenarioId; label: string }> = [
   { id: 'smart-campus', label: 'Smart Eco-Park' },
@@ -184,7 +267,12 @@ function chartProps(kind:ChartKind):Record<string,unknown>{
   if(kind==='rose')return {title:dataset.value.roseTitle,subtitle:dataset.value.roseSubtitle,sectors:dataset.value.roseSectors}
   if(kind==='alerts')return {title:dataset.value.alertsTitle,alerts:dataset.value.alerts}
   if(kind==='spatial')return {title:dataset.value.spatialTitle,subtitle:dataset.value.spatialSubtitle,columns:dataset.value.spatialColumns,cells:dataset.value.spatialCells}
-  if(kind==='trend')return {config:dataset.value.trend}
+  if(kind==='trend')return {
+    config: dataset.value.trend,
+    alertState: overallAlertStatus.value,
+    alertReason: activeAlertCount.value ? `${topAlertReason.value} ${activeAlertCount.value} active metric alert${activeAlertCount.value === 1 ? '' : 's'}.` : 'All configured metric thresholds are healthy.',
+    annotations: annotationList.value
+  }
   if(kind==='sankey')return {links:a.flows}
   if(kind==='radar')return {dimensions:a.dimensions,series:a.series}
   if(kind==='flame')return {spans:a.spans}
@@ -227,6 +315,24 @@ function handleApplyCustomDataset(custom: DashboardDataset): void {
   dataset.value = JSON.parse(JSON.stringify(custom)) as DashboardDataset
 }
 
+function updateMetricRule(rule: MetricThresholdRule): void {
+  const rules = [...metricRules.value]
+  const index = rules.findIndex(item => item.metricId === rule.metricId)
+  if (index >= 0) rules[index] = rule
+  else rules.push(rule)
+  dataset.value = { ...dataset.value, metricThresholds: rules }
+}
+
+function addAnnotation(annotation: Omit<MetricAnnotation, 'id'>): void {
+  const next: MetricAnnotation = { id: crypto.randomUUID(), ...annotation }
+  dataset.value = { ...dataset.value, annotations: [...annotationList.value, next].sort((a, b) => a.timestamp.localeCompare(b.timestamp)) }
+}
+
+function handleExportAnnotations(): void {
+  const filename = `metricdeck-${dataset.value.id.replace(/[^a-z0-9_-]/gi, '-')}-annotations.csv`
+  triggerFileDownload(filename, exportAnnotationsCsv(annotationList.value), 'text/csv;charset=utf-8')
+}
+
 function simulateTelemetryTick(): void {
   const now = new Date()
   const hh = String(now.getUTCHours()).padStart(2, '0')
@@ -238,6 +344,7 @@ function simulateTelemetryTick(): void {
   next.updatedAt = `${now.toISOString().slice(0, 19).replace('T', ' ')} UTC`
 
   next.kpis = next.kpis.map((kpi) => {
+    if (kpi.value === null) return kpi
     const jitter = (Math.random() - 0.46) * (kpi.value * 0.015)
     const decimals = kpi.decimals ?? 0
     const updatedVal = Number(Math.max(0, kpi.value + jitter).toFixed(decimals))
@@ -347,7 +454,7 @@ onBeforeUnmount(() => {
   height: 1080px;
   padding: 20px 26px 24px;
   display: grid;
-  grid-template-rows: 68px 132px 1fr;
+  grid-template-rows: 68px 132px 88px 1fr;
   gap: 16px;
 }
 

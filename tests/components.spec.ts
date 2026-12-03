@@ -85,7 +85,7 @@ describe('MetricDeck visualization components', () => {
     expect(wrapper.findAll('[data-testid="alert-row-item"]')).toHaveLength(criticalCount)
   })
 
-  it('switches themes and opens Live Studio Drawer inside App cockpit', async () => {
+  it('updates the scorecard, chart region, and transition explanation when a threshold changes', async () => {
     const wrapper = mount(App, {
       global: {
         stubs: {
@@ -96,6 +96,18 @@ describe('MetricDeck visualization components', () => {
 
     const root = wrapper.find('.metricdeck-root')
     expect(root.attributes('data-theme')).toBe('cyber-dark')
+
+    await wrapper.get('[data-testid="threshold-config-toggle"]').trigger('click')
+    const warning = wrapper.get('[data-testid="threshold-warning-kpi-occupancy"]')
+    await warning.setValue('80')
+    expect(wrapper.get('[data-testid="metric-status-kpi-occupancy"]').text()).toBe('WARNING')
+    expect(wrapper.get('[data-testid="metric-alert-summary"]').text()).toContain('1 metric')
+    expect(wrapper.get('[data-testid="metric-alert-chart-region"]').attributes('data-state')).toBe('warning')
+    expect(wrapper.get('[data-testid="metric-alert-transition"]').text()).toContain('changed HEALTHY → WARNING')
+
+    await warning.setValue('90')
+    expect(wrapper.get('[data-testid="metric-status-kpi-occupancy"]').text()).toBe('HEALTHY')
+    expect(wrapper.get('[data-testid="metric-alert-chart-region"]').attributes('data-state')).toBe('healthy')
 
     await wrapper.get('[data-testid="topbar-theme-toggle"]').trigger('click')
     expect(root.attributes('data-theme')).toBe('clean-light')

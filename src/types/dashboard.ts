@@ -1,3 +1,6 @@
+import type { MetricAnnotation } from '../features/metric-alerts/annotations'
+import type { MetricThresholdRule } from '../features/metric-alerts/thresholds'
+
 export type ScaleMode = 'fit' | 'fill' | 'scroll'
 export type ThemeMode = 'cyber-dark' | 'clean-light' | 'emerald-ops' | 'amber-industrial'
 export type AlertSeverity = 'critical' | 'warning' | 'info'
@@ -6,7 +9,7 @@ export type ScenarioId = 'smart-campus' | 'ai-compute' | 'supply-chain' | 'finan
 export interface KpiMetric {
   id: string
   label: string
-  value: number
+  value: number | null
   unit: string
   decimals?: number
   deltaPercent: number
@@ -85,6 +88,8 @@ export interface DashboardDataset {
   spatialCells: SpatialCell[]
   alertsTitle: string
   alerts: AlertEvent[]
+  metricThresholds?: MetricThresholdRule[]
+  annotations?: MetricAnnotation[]
   advanced?: AdvancedCharts
 }
 

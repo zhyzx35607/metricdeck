@@ -25,6 +25,7 @@
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "lint": "eslint --quiet src tests e2e",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
   },
@@ -34,8 +35,12 @@
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/node": "^22.10.2",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
     "@vitejs/plugin-vue": "^5.2.1",
     "@vue/test-utils": "^2.4.6",
+    "eslint": "^10.16.0",
+    "eslint-plugin-vue": "^10.13.0",
     "jsdom": "^25.0.1",
     "typescript": "~5.6.3",
     "vite": "^6.0.5",
