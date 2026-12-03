@@ -1,6 +1,6 @@
 <template>
   <div class="metricdeck-root" :data-theme="themeMode"><slot name="compat" />
-    <CsvScorecards v-if="csvScorecardsOpen" @close="csvScorecardsOpen = false" />
+    <CsvScorecards v-if="csvScorecardsOpen" @close="closeCsvScorecards" />
     <template v-else>
     <AutoScaleStage
       :mode="scaleMode"
@@ -170,6 +170,7 @@ import SpatialGridMap from './components/charts/SpatialGridMap.vue'
 import AutoScaleStage from './components/stage/AutoScaleStage.vue'
 import LiveStudioDrawer from './components/studio/LiveStudioDrawer.vue'
 import MetricAlertCenter from './features/metric-alerts/MetricAlertCenter.vue'
+import CsvScorecards from './features/csv-scorecards/CsvScorecards.vue'
 import { validateDashboardJson } from './utils/validator'
 import { themes, paletteTokens, type Palette } from './utils/themes'
 import { cloneScenarioDataset } from './data/presets'
@@ -185,6 +186,7 @@ import {
 
 const activeScenario = ref<ScenarioId>('smart-campus')
 const dataset = ref<DashboardDataset>(cloneScenarioDataset('smart-campus'))
+const csvScorecardsOpen = ref(typeof window !== 'undefined' && window.location.hash.startsWith('#dashboard-view='))
 const themeMode = ref<ThemeMode>('cyber-dark')
 const scaleMode = ref<ScaleMode>('fit')
 const liveStreamEnabled = ref<boolean>(false)
@@ -325,6 +327,13 @@ function cycleScaleMode(): void {
 
 function handleApplyCustomDataset(custom: DashboardDataset): void {
   dataset.value = JSON.parse(JSON.stringify(custom)) as DashboardDataset
+}
+
+function closeCsvScorecards(): void {
+  csvScorecardsOpen.value = false
+  if (window.location.hash.startsWith('#dashboard-view=')) {
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
+  }
 }
 
 function updateMetricRule(rule: MetricThresholdRule): void {

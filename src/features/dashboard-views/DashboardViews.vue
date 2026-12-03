@@ -1,0 +1,468 @@
+<template>
+  <section
+    class="dashboard-views"
+    :class="{ 'is-readonly': readOnly }"
+    :data-testid="readOnly ? 'shared-dashboard-view' : 'dashboard-views'"
+    :aria-label="readOnly ? 'Shared dashboard view' : 'Dashboard views'"
+  >
+    <header class="views-heading">
+      <div>
+        <p class="eyebrow">MetricDeck · dashboard views</p>
+        <h2>{{ currentView?.name ?? 'Dashboard canvas' }}</h2>
+        <p v-if="sourceName" class="source-name">{{ sourceName }}</p>
+      </div>
+      <div class="view-actions">
+        <button
+          v-if="currentView && !readOnly"
+          type="button"
+          class="secondary-button"
+          data-testid="dashboard-view-share"
+          :disabled="!metrics.length"
+          @click="emit('share')"
+        >
+          Create share link
+        </button>
+        <button
+          v-if="currentView"
+          type="button"
+          class="secondary-button"
+          data-testid="dashboard-view-html-export"
+          :disabled="!metrics.length"
+          @click="emit('export')"
+        >
+          Export HTML
+        </button>
+      </div>
+    </header>
+
+    <div v-if="!readOnly" class="view-manager">
+      <form class="save-view-form" @submit.prevent="saveView">
+        <label for="dashboard-view-name">Save the current filters and layout</label>
+        <div class="save-row">
+          <input
+            id="dashboard-view-name"
+            v-model="newViewName"
+            data-testid="dashboard-view-name"
+            type="text"
+            maxlength="80"
+            placeholder="e.g. Weekly leadership"
+          />
+          <button
+            type="submit"
+            class="primary-button"
+            data-testid="dashboard-view-save"
+            :disabled="!metrics.length || !filters.selectedMeasures.length"
+          >
+            Save view
+          </button>
+        </div>
+      </form>
+
+      <div v-if="views.length" class="saved-views" aria-label="Saved dashboard views">
+        <div class="saved-views-title">Saved views</div>
+        <div class="saved-view-list">
+          <article v-for="view in views" :key="view.id" class="saved-view" :class="{ active: view.id === activeViewId }" :data-testid="`dashboard-view-item-${view.id}`">
+            <button type="button" class="saved-view-select" :aria-pressed="view.id === activeViewId" @click="emit('select', view.id)">
+              <span>{{ view.name }}</span>
+              <small>{{ view.filters.selectedMeasures.length }} metrics · {{ view.filters.period }} days</small>
+            </button>
+            <div class="saved-view-tools">
+              <button type="button" :aria-label="`Rename ${view.name}`" @click="beginRename(view.id, view.name)">Rename</button>
+              <button type="button" :aria-label="`Duplicate ${view.name}`" @click="emit('duplicate', view.id)">Duplicate</button>
+              <button type="button" :aria-label="`Delete ${view.name}`" @click="emit('delete', view.id)">Delete</button>
+            </div>
+            <form v-if="renameId === view.id" class="rename-form" @submit.prevent="finishRename(view.id)">
+              <input v-model="renameName" type="text" maxlength="80" :aria-label="`New name for ${view.name}`" />
+              <button type="submit" :disabled="!renameName.trim()">Save name</button>
+              <button type="button" @click="renameId = null">Cancel</button>
+            </form>
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="currentView" class="view-summary">
+      <div>
+        <span class="summary-label">Saved filters</span>
+        <strong>{{ filterSummary }}</strong>
+      </div>
+      <div>
+        <span class="summary-label">Metrics</span>
+        <strong>{{ currentView.filters.selectedMeasures.join(', ') || 'None selected' }}</strong>
+      </div>
+    </div>
+
+    <div v-if="shareUrl" class="share-url-row">
+      <label for="dashboard-view-share-url">Read-only share URL</label>
+      <input id="dashboard-view-share-url" data-testid="dashboard-view-share-url" :value="shareUrl" readonly />
+      <button type="button" class="secondary-button" @click="copyShareUrl">Copy link</button>
+    </div>
+
+    <div v-if="!metrics.length" class="canvas-empty" role="status">
+      Choose at least one numeric measure to see cards on this canvas.
+    </div>
+    <div v-else class="dashboard-canvas" :aria-label="`${currentView?.name ?? 'Dashboard'} cards`">
+      <article
+        v-for="(card, index) in visibleCards"
+        :key="cardKey(card)"
+        class="canvas-card"
+        :class="card.kind === 'chart' ? 'chart-card' : 'kpi-card'"
+        :data-testid="`view-card-${card.kind}-${card.id}`"
+        :data-drag-card="cardKey(card)"
+        :draggable="!readOnly"
+        @dragstart="startDrag($event, cardKey(card))"
+        @dragover.prevent
+        @drop="dropCard($event, index)"
+        @dragend="draggedCard = null"
+      >
+        <template v-if="card.kind === 'kpi'">
+          <div class="card-heading">
+            <h3>{{ metricFor(card.id)?.column }}</h3>
+            <span>{{ aggregationLabel }}</span>
+          </div>
+          <p class="metric-value">{{ formatValue(metricFor(card.id)?.summary.currentValue ?? 0) }}</p>
+          <p class="metric-change" :class="changeClass(metricFor(card.id)?.summary.changePercent ?? null)">
+            {{ formatChange(metricFor(card.id)?.summary.changePercent ?? null) }}
+          </p>
+          <div class="metric-comparison">
+            <span>{{ metricFor(card.id)?.summary.previousLabel }}</span>
+            <strong>{{ previousValue(card.id) }}</strong>
+          </div>
+        </template>
+        <template v-else>
+          <div class="card-heading chart-card-heading">
+            <div><span class="chart-eyebrow">Trend · {{ currentView?.filters.period ?? filters.period }} days</span><h3>{{ metricFor(card.id)?.column }}</h3></div>
+            <span>{{ metricFor(card.id)?.summary.trend.length ?? 0 }} points</span>
+          </div>
+          <svg v-if="metricFor(card.id)?.summary.trend.length" viewBox="0 0 640 220" role="img" :aria-label="`${card.id} time series`">
+            <line class="grid-line" x1="30" y1="32" x2="610" y2="32" />
+            <line class="grid-line" x1="30" y1="104" x2="610" y2="104" />
+            <line class="grid-line" x1="30" y1="176" x2="610" y2="176" />
+            <polyline class="chart-series" :points="chartPoints(card.id)" />
+            <circle
+              v-for="(point, pointIndex) in metricFor(card.id)?.summary.trend ?? []"
+              :key="`${point.label}-${pointIndex}`"
+              class="chart-dot"
+              :cx="chartCoordinates(card.id)[pointIndex]?.x"
+              :cy="chartCoordinates(card.id)[pointIndex]?.y"
+              r="4"
+            ><title>{{ point.label }} · {{ formatValue(point.value) }}</title></circle>
+            <text class="axis-label" x="30" y="207">{{ metricFor(card.id)?.summary.trend[0]?.label }}</text>
+            <text class="axis-label" x="610" y="207" text-anchor="end">{{ metricFor(card.id)?.summary.trend.at(-1)?.label }}</text>
+          </svg>
+          <p v-else class="no-chart-data">No values fall within this reporting period.</p>
+        </template>
+      </article>
+    </div>
+
+    <section class="annotations-panel" aria-label="View annotations">
+      <div class="annotation-heading">
+        <div><span class="summary-label">Meeting notes</span><h3>Annotations</h3></div>
+        <span>{{ displayedAnnotations.length }}</span>
+      </div>
+      <ul v-if="displayedAnnotations.length" class="annotation-list">
+        <li v-for="(annotation, index) in displayedAnnotations" :key="`${index}-${annotation}`">{{ annotation }}</li>
+      </ul>
+      <p v-else class="annotation-empty">Add context for the team or reporting meeting.</p>
+      <form v-if="!readOnly" class="annotation-form" @submit.prevent="addAnnotation">
+        <input v-model="annotationText" data-testid="view-annotation" type="text" maxlength="300" placeholder="Add a note to this view" />
+        <button type="submit" :disabled="!annotationText.trim()">Add note</button>
+      </form>
+    </section>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import type { SnapshotMetric } from '../csv-scorecards/snapshot'
+import type { DashboardCard, DashboardFilters, DashboardView } from './views'
+import { defaultCards } from './views'
+
+const props = withDefaults(defineProps<{
+  metrics: SnapshotMetric[]
+  filters: DashboardFilters
+  views: DashboardView[]
+  annotations?: string[]
+  draftCards?: DashboardCard[]
+  activeViewId: string | null
+  readOnly?: boolean
+  sourceName?: string
+  shareUrl?: string
+}>(), {
+  readOnly: false,
+  annotations: () => [],
+  sourceName: '',
+  shareUrl: ''
+})
+
+const emit = defineEmits<{
+  save: [name: string]
+  rename: [id: string, name: string]
+  duplicate: [id: string]
+  delete: [id: string]
+  select: [id: string]
+  layout: [cards: DashboardCard[]]
+  annotation: [note: string]
+  share: []
+  export: []
+}>()
+
+const newViewName = ref('')
+const renameId = ref<string | null>(null)
+const renameName = ref('')
+const annotationText = ref('')
+const draggedCard = ref<string | null>(null)
+const currentView = computed(() => props.views.find(view => view.id === props.activeViewId) ?? null)
+const displayedAnnotations = computed(() => currentView.value?.annotations ?? props.annotations)
+const aggregationLabel = computed(() => (currentView.value?.filters.aggregation ?? props.filters.aggregation) === 'sum' ? 'SUM' : 'AVG')
+const filterSummary = computed(() => {
+  const filters = currentView.value?.filters ?? props.filters
+  return `${filters.dateColumn || 'No date field'} · Last ${filters.period} days · ${filters.aggregation === 'sum' ? 'Sum' : 'Average'}`
+})
+
+const visibleCards = computed(() => {
+  const measures = new Set(props.metrics.map(metric => metric.column))
+  const cards = currentView.value?.cards ?? props.draftCards ?? defaultCards(props.filters.selectedMeasures)
+  const allowed = cards.filter(card => measures.has(card.id))
+  const known = new Set(allowed.map(cardKey))
+  const missing = defaultCards([...measures]).filter(card => !known.has(cardKey(card)))
+  return [...allowed, ...missing]
+})
+
+function metricFor(id: string): SnapshotMetric | undefined {
+  return props.metrics.find(metric => metric.column === id)
+}
+
+function cardKey(card: DashboardCard): string {
+  return `${card.kind}:${card.id}`
+}
+
+function saveView(): void {
+  const name = newViewName.value.trim()
+  if (!name) return
+  emit('save', name)
+  newViewName.value = ''
+}
+
+function beginRename(id: string, name: string): void {
+  renameId.value = id
+  renameName.value = name
+}
+
+function finishRename(id: string): void {
+  const name = renameName.value.trim()
+  if (!name) return
+  emit('rename', id, name)
+  renameId.value = null
+}
+
+function addAnnotation(): void {
+  const note = annotationText.value.trim()
+  if (!note) return
+  emit('annotation', note)
+  annotationText.value = ''
+}
+
+function startDrag(event: DragEvent, key: string): void {
+  if (props.readOnly || !event.dataTransfer) return
+  draggedCard.value = key
+  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData('text/plain', key)
+}
+
+function dropCard(event: DragEvent, targetIndex: number): void {
+  if (props.readOnly) return
+  event.preventDefault()
+  const sourceKey = draggedCard.value ?? event.dataTransfer?.getData('text/plain')
+  if (!sourceKey) return
+  const cards = [...visibleCards.value]
+  const sourceIndex = cards.findIndex(card => cardKey(card) === sourceKey)
+  if (sourceIndex < 0 || sourceIndex === targetIndex) return
+  const [card] = cards.splice(sourceIndex, 1)
+  if (!card) return
+  cards.splice(targetIndex, 0, card)
+  emit('layout', cards)
+  draggedCard.value = null
+}
+
+function chartCoordinates(id: string): Array<{ x: number; y: number }> {
+  const points = metricFor(id)?.summary.trend ?? []
+  if (!points.length) return []
+  const values = points.map(point => point.value)
+  const low = Math.min(...values)
+  const high = Math.max(...values)
+  const spread = high - low || Math.abs(high) || 1
+  return points.map((point, index) => ({
+    x: points.length === 1 ? 320 : 30 + (index / (points.length - 1)) * 580,
+    y: 176 - ((point.value - low) / spread) * 136
+  }))
+}
+
+function chartPoints(id: string): string {
+  return chartCoordinates(id).map(point => `${point.x},${point.y}`).join(' ')
+}
+
+function formatValue(value: number): string {
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
+}
+
+function formatChange(value: number | null): string {
+  if (value === null) return 'Change unavailable'
+  return `${value > 0 ? '+' : ''}${value.toFixed(1)}% vs previous period`
+}
+
+function changeClass(value: number | null): string {
+  if (value === null) return 'is-neutral'
+  return value >= 0 ? 'is-positive' : 'is-negative'
+}
+
+function previousValue(id: string): string {
+  const value = metricFor(id)?.summary.previousValue
+  return value === null || value === undefined ? 'No data' : formatValue(value)
+}
+
+async function copyShareUrl(): Promise<void> {
+  if (!props.shareUrl || !navigator.clipboard?.writeText) return
+  try {
+    await navigator.clipboard.writeText(props.shareUrl)
+  } catch {
+    // The URL remains visible and selectable when clipboard access is unavailable.
+  }
+}
+</script>
+
+<style scoped>
+.dashboard-views {
+  --view-bg: var(--bg-panel, #0d172a);
+  --view-raised: var(--bg-panel-elevated, #13203a);
+  --view-border: var(--border-panel, rgba(56, 189, 248, .2));
+  --view-text: var(--text-primary, #f8fafc);
+  --view-soft: var(--text-secondary, #cbd5e1);
+  --view-muted: var(--text-muted, #7c90ab);
+  --view-accent: var(--accent-primary, #22d3ee);
+  display: grid;
+  gap: 14px;
+  color: var(--view-text);
+}
+
+.views-heading,
+.view-actions,
+.card-heading,
+.metric-comparison,
+.annotation-heading,
+.share-url-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.views-heading,
+.view-manager,
+.view-summary,
+.share-url-row,
+.canvas-card,
+.annotations-panel,
+.canvas-empty {
+  border: 1px solid var(--view-border);
+  border-radius: 13px;
+  background: var(--view-bg);
+  box-shadow: var(--shadow-panel, 0 12px 32px -16px rgba(2, 6, 23, .7));
+}
+
+.views-heading { padding: 17px 20px; }
+.views-heading h2 { margin: 2px 0 0; font-size: 19px; letter-spacing: -.025em; }
+.eyebrow,.chart-eyebrow { margin: 0; color: var(--view-accent); font-size: 9px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+.source-name { margin: 4px 0 0; color: var(--view-muted); font-size: 11px; }
+.view-actions { justify-content: end; flex-wrap: wrap; }
+
+.primary-button,.secondary-button,.saved-view-tools button,.rename-form button,.annotation-form button,.share-url-row button {
+  border: 1px solid var(--view-border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: var(--view-text);
+  background: var(--view-raised);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.primary-button { border-color: transparent; color: #05121d; background: var(--view-accent); }
+button:disabled { cursor: not-allowed; opacity: .45; }
+.view-manager { display: grid; grid-template-columns: minmax(240px, .8fr) minmax(0, 1.6fr); gap: 20px; padding: 16px 18px; }
+.save-view-form { display: grid; align-content: start; gap: 8px; }
+.save-view-form > label,.saved-views-title,.share-url-row > label { color: var(--view-muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+.save-row { display: flex; gap: 8px; }
+.save-row input,.rename-form input,.annotation-form input,.share-url-row input {
+  min-width: 0;
+  border: 1px solid var(--view-border);
+  border-radius: 8px;
+  padding: 9px 10px;
+  color: var(--view-text);
+  background: var(--view-raised);
+  font: inherit;
+  font-size: 11px;
+}
+.save-row input { flex: 1; }
+.saved-views { min-width: 0; }
+.saved-views-title { margin-bottom: 7px; }
+.saved-view-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 7px; }
+.saved-view { min-width: 0; border: 1px solid var(--view-border); border-radius: 9px; padding: 7px; background: var(--view-raised); }
+.saved-view.active { border-color: var(--view-accent); box-shadow: inset 0 0 0 1px var(--view-accent); }
+.saved-view-select { width: 100%; display: grid; gap: 3px; text-align: left; border: 0; padding: 3px; color: var(--view-text); background: transparent; font: inherit; cursor: pointer; }
+.saved-view-select span { overflow: hidden; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.saved-view-select small { color: var(--view-muted); font-size: 9px; }
+.saved-view-tools { display: flex; gap: 4px; margin-top: 5px; }
+.saved-view-tools button { padding: 4px 6px; font-size: 9px; }
+.rename-form { display: flex; gap: 5px; margin-top: 7px; }
+.rename-form input { flex: 1; padding: 6px; }
+.rename-form button { padding: 5px 6px; font-size: 9px; }
+.view-summary { display: grid; grid-template-columns: minmax(180px, .8fr) minmax(0, 1.2fr); gap: 16px; padding: 12px 17px; }
+.view-summary > div { display: grid; gap: 4px; min-width: 0; }
+.summary-label { color: var(--view-muted); font-size: 9px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+.view-summary strong { overflow-wrap: anywhere; color: var(--view-soft); font-size: 11px; font-weight: 600; }
+.share-url-row { display: flex; flex-wrap: wrap; padding: 10px 14px; }
+.share-url-row input { flex: 1; }
+.dashboard-canvas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: stretch; gap: 12px; }
+.canvas-card { min-width: 0; padding: 17px 18px; }
+.canvas-card[draggable="true"] { cursor: grab; }
+.canvas-card[draggable="true"]:active { cursor: grabbing; }
+.card-heading { align-items: start; }
+.card-heading h3 { min-width: 0; margin: 0; overflow: hidden; color: var(--view-soft); font-size: 13px; font-weight: 650; text-overflow: ellipsis; }
+.card-heading > span { flex: none; border: 1px solid var(--view-border); border-radius: 5px; padding: 4px 6px; color: var(--view-muted); font: 700 9px ui-monospace,monospace; }
+.metric-value { margin: 17px 0 5px; overflow: hidden; font-size: clamp(27px, 3vw, 37px); font-weight: 760; letter-spacing: -.045em; text-overflow: ellipsis; white-space: nowrap; }
+.metric-change { margin: 0 0 15px; font-size: 11px; font-weight: 650; }
+.is-positive { color: var(--accent-success, #34d399); }.is-negative { color: var(--accent-danger, #fb7185); }.is-neutral { color: var(--view-muted); }
+.metric-comparison { align-items: baseline; padding-top: 10px; border-top: 1px solid var(--grid-line, rgba(148,163,184,.12)); color: var(--view-muted); font-size: 9px; }
+.metric-comparison strong { flex: none; color: var(--view-soft); font-size: 11px; }
+.chart-card-heading { align-items: center; margin-bottom: 8px; }
+.chart-card-heading > div { display: grid; gap: 4px; min-width: 0; }
+.chart-eyebrow { font-size: 8px; }
+.chart-card svg { display: block; width: 100%; height: auto; overflow: visible; }
+.grid-line { stroke: var(--grid-line, rgba(148,163,184,.12)); stroke-width: 1; }
+.chart-series { fill: none; stroke: var(--view-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.chart-dot { fill: var(--accent-secondary, #818cf8); stroke: var(--view-bg); stroke-width: 2; }
+.axis-label { fill: var(--view-muted); font-size: 10px; }
+.no-chart-data,.canvas-empty,.annotation-empty { color: var(--view-muted); font-size: 11px; }
+.canvas-empty { padding: 24px; text-align: center; }
+.annotations-panel { padding: 14px 17px; }
+.annotation-heading h3 { margin: 3px 0 0; font-size: 13px; }
+.annotation-heading > span { color: var(--view-muted); font: 11px ui-monospace,monospace; }
+.annotation-list { display: grid; gap: 6px; margin: 12px 0; padding: 0; list-style: none; }
+.annotation-list li { border-left: 2px solid var(--view-accent); padding: 7px 10px; color: var(--view-soft); background: var(--view-raised); font-size: 11px; overflow-wrap: anywhere; }
+.annotation-empty { margin: 11px 0; }
+.annotation-form { display: flex; gap: 8px; margin-top: 10px; }
+.annotation-form input { flex: 1; }
+
+@media (max-width: 760px) {
+  .views-heading { align-items: start; flex-direction: column; }
+  .view-actions { justify-content: start; }
+  .view-manager { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .view-summary { grid-template-columns: 1fr; }
+  .save-row,.annotation-form { align-items: stretch; flex-direction: column; }
+  .share-url-row { align-items: stretch; flex-direction: column; }
+  .share-url-row input { width: 100%; }
+}
+</style>

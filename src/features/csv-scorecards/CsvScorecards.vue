@@ -1,14 +1,24 @@
 <template>
   <div class="csv-scorecards" data-testid="csv-dashboard">
     <header class="scorecards-header">
-      <button class="back-button" type="button" @click="emit('close')">← Dashboard</button>
+      <button v-if="!readOnlyShare" class="back-button" type="button" @click="emit('close')">← Dashboard</button>
       <div class="heading">
         <p class="eyebrow">MetricDeck · spreadsheet analytics</p>
-        <h1>CSV scorecards</h1>
+        <h1>{{ readOnlyShare?.view.name ?? 'CSV scorecards' }}</h1>
       </div>
       <div class="header-actions">
-        <p class="save-status" role="status">{{ saveStatus }}</p>
+        <p v-if="!readOnlyShare" class="save-status" role="status">{{ saveStatus }}</p>
         <button
+          v-if="!readOnlyShare && (metrics.length || savedViews.length)"
+          class="back-button"
+          type="button"
+          data-testid="dashboard-view-open"
+          @click="dashboardViewsOpen = !dashboardViewsOpen"
+        >
+          {{ dashboardViewsOpen ? 'Scorecards' : 'Dashboard views' }}
+        </button>
+        <button
+          v-if="!dashboardViewsOpen && !readOnlyShare"
           class="primary-button"
           type="button"
           data-testid="csv-export-html"
@@ -21,6 +31,7 @@
     </header>
 
     <main class="scorecards-content">
+      <template v-if="!readOnlyShare">
       <section class="setup-panel" aria-labelledby="upload-title">
         <div class="upload-copy">
           <p class="eyebrow">Start from a spreadsheet export</p>
@@ -96,7 +107,7 @@
           </div>
         </section>
 
-        <template v-if="metrics.length">
+        <template v-if="metrics.length && !dashboardViewsOpen">
           <section class="period-summary" aria-label="Comparison periods">
             <div><span class="period-label">Reporting period</span><strong>{{ metrics[0]?.summary.currentLabel }}</strong></div>
             <div><span class="period-label">Comparison period</span><strong data-testid="previous-period-label">{{ metrics[0]?.summary.previousLabel }}</strong></div>
@@ -145,11 +156,33 @@
             </article>
           </section>
         </template>
-        <section v-else class="empty-metrics" aria-live="polite">
+        <section v-else-if="!dashboardViewsOpen" class="empty-metrics" aria-live="polite">
           <h2>Select numeric measures to create KPI cards</h2>
           <p>Choose one or more measures above. Their totals or averages will be compared with the previous {{ period }} days.</p>
         </section>
       </template>
+      </template>
+      <DashboardViews
+        v-if="dashboardViewsOpen || readOnlyShare"
+        :metrics="viewMetrics"
+        :filters="viewFilters"
+        :views="viewList"
+        :draft-cards="draftCards"
+        :active-view-id="readOnlyShare?.view.id ?? activeViewId"
+        :read-only="Boolean(readOnlyShare)"
+        :source-name="readOnlyShare?.sourceName ?? fileName"
+        :share-url="shareUrl"
+        :annotations="viewAnnotations"
+        @save="saveView"
+        @rename="renameView"
+        @duplicate="duplicateView"
+        @delete="deleteView"
+        @select="selectView"
+        @layout="updateViewLayout"
+        @annotation="addViewAnnotation"
+        @share="shareView"
+        @export="exportViewHtml"
+      />
     </main>
   </div>
 </template>
@@ -167,6 +200,19 @@ import {
   type TrendPoint
 } from './data'
 import { buildScorecardSnapshot } from './snapshot'
+import DashboardViews from '../dashboard-views/DashboardViews.vue'
+import { buildDashboardViewHtml } from '../dashboard-views/export'
+import {
+  createDashboardView,
+  defaultCards,
+  deserializeDashboardView,
+  duplicateDashboardView,
+  serializeDashboardView,
+  type DashboardCard,
+  type DashboardFilters,
+  type DashboardShare,
+  type DashboardView
+} from '../dashboard-views/views'
 
 const emit = defineEmits<{ close: [] }>()
 const storageKey = 'metricdeck.csv-scorecards.v1'
@@ -179,6 +225,14 @@ const aggregation = ref<Aggregation>('sum')
 const period = ref<ReportingPeriod>(30)
 const errorMessage = ref('')
 const saveStatus = ref('')
+const dashboardViewsOpen = ref(false)
+const savedViews = ref<DashboardView[]>([])
+const activeViewId = ref<string | null>(null)
+const draftCards = ref<DashboardCard[]>([])
+const draftAnnotations = ref<string[]>([])
+const shareUrl = ref('')
+const readOnlyShare = ref<DashboardShare | null>(typeof window === 'undefined' ? null : deserializeDashboardView(window.location.href))
+const viewStorageKey = 'metricdeck.dashboard-views.v1'
 
 const measureColumns = computed(() => table.value
   ? numericColumns(table.value).filter((column) => column !== dateColumn.value)
@@ -191,6 +245,23 @@ const metrics = computed(() => {
     return summary ? [{ column, summary }] : []
   })
 })
+const viewFilters = computed<DashboardFilters>(() => readOnlyShare.value?.view.filters ?? ({
+  dateColumn: dateColumn.value,
+  selectedMeasures: [...selectedMeasures.value],
+  aggregation: aggregation.value,
+  period: period.value
+}))
+const viewMetrics = computed(() => readOnlyShare.value?.metrics ?? metrics.value)
+const activeView = computed(() => savedViews.value.find(view => view.id === activeViewId.value) ?? null)
+const viewList = computed(() => readOnlyShare.value ? [readOnlyShare.value.view] : savedViews.value)
+const viewAnnotations = computed(() => readOnlyShare.value?.view.annotations ?? activeView.value?.annotations ?? draftAnnotations.value)
+
+function setFilters(filters: DashboardFilters): void {
+  dateColumn.value = filters.dateColumn
+  selectedMeasures.value = [...filters.selectedMeasures]
+  aggregation.value = filters.aggregation
+  period.value = filters.period
+}
 
 function importCsv(text: string, name: string): void {
   const parsed = parseCsv(text)
@@ -200,6 +271,10 @@ function importCsv(text: string, name: string): void {
   dateColumn.value = dateColumns(parsed)[0] ?? parsed.headers[0] ?? ''
   selectedMeasures.value = []
   errorMessage.value = ''
+  activeViewId.value = null
+  draftCards.value = []
+  draftAnnotations.value = []
+  shareUrl.value = ''
 }
 
 async function handleFile(event: Event): Promise<void> {
@@ -228,6 +303,135 @@ function formatChange(value: number | null): string {
 function changeClass(value: number | null): string {
   if (value === null) return 'is-neutral'
   return value >= 0 ? 'is-positive' : 'is-negative'
+}
+
+function persistViews(): void {
+  try {
+    localStorage.setItem(viewStorageKey, JSON.stringify(savedViews.value))
+  } catch {
+    saveStatus.value = 'Could not save dashboard views locally'
+  }
+}
+
+function saveView(name: string): void {
+  if (!metrics.value.length) return
+  const view = createDashboardView({
+    name,
+    filters: viewFilters.value,
+    cards: draftCards.value.length ? draftCards.value : defaultCards(selectedMeasures.value),
+    annotations: draftAnnotations.value
+  })
+  savedViews.value = [view, ...savedViews.value]
+  activeViewId.value = view.id
+  draftAnnotations.value = []
+  draftCards.value = view.cards
+  shareUrl.value = ''
+  persistViews()
+}
+
+function selectView(id: string): void {
+  const view = savedViews.value.find(item => item.id === id)
+  if (!view) return
+  activeViewId.value = id
+  draftCards.value = view.cards
+  draftAnnotations.value = []
+  shareUrl.value = ''
+  setFilters(view.filters)
+}
+
+function renameView(id: string, name: string): void {
+  savedViews.value = savedViews.value.map(view => view.id === id
+    ? { ...view, name: name.trim(), updatedAt: new Date().toISOString() }
+    : view)
+  shareUrl.value = ''
+  persistViews()
+}
+
+function duplicateView(id: string): void {
+  const original = savedViews.value.find(view => view.id === id)
+  if (!original) return
+  const copy = duplicateDashboardView(original)
+  savedViews.value = [copy, ...savedViews.value]
+  activeViewId.value = copy.id
+  draftCards.value = copy.cards
+  shareUrl.value = ''
+  setFilters(copy.filters)
+  persistViews()
+}
+
+function deleteView(id: string): void {
+  savedViews.value = savedViews.value.filter(view => view.id !== id)
+  if (activeViewId.value === id) {
+    activeViewId.value = null
+    draftCards.value = []
+    draftAnnotations.value = []
+  }
+  shareUrl.value = ''
+  persistViews()
+}
+
+function updateViewLayout(cards: DashboardCard[]): void {
+  if (!activeViewId.value) {
+    draftCards.value = cards
+    return
+  }
+  savedViews.value = savedViews.value.map(view => view.id === activeViewId.value
+    ? { ...view, cards: cards.map(card => ({ ...card })), updatedAt: new Date().toISOString() }
+    : view)
+  draftCards.value = cards
+  shareUrl.value = ''
+  persistViews()
+}
+
+function addViewAnnotation(note: string): void {
+  const text = note.trim()
+  if (!text) return
+  if (!activeViewId.value) {
+    draftAnnotations.value = [...draftAnnotations.value, text]
+    return
+  }
+  savedViews.value = savedViews.value.map(view => view.id === activeViewId.value
+    ? { ...view, annotations: [...view.annotations, text], updatedAt: new Date().toISOString() }
+    : view)
+  shareUrl.value = ''
+  persistViews()
+}
+
+function currentShare(): DashboardShare | null {
+  if (readOnlyShare.value) return readOnlyShare.value
+  const view = activeView.value
+  if (!view) return null
+  return {
+    view: { ...view, filters: viewFilters.value, cards: [...view.cards] },
+    sourceName: fileName.value,
+    metrics: metrics.value
+  }
+}
+
+async function shareView(): Promise<void> {
+  const share = currentShare()
+  if (!share) return
+  const url = `${window.location.origin}${window.location.pathname}${window.location.search}${serializeDashboardView(share)}`
+  shareUrl.value = url
+  try {
+    await navigator.clipboard?.writeText(url)
+  } catch {
+    // The URL stays visible and can be copied manually.
+  }
+}
+
+function exportViewHtml(): void {
+  const share = currentShare()
+  if (!share) return
+  const html = buildDashboardViewHtml(share)
+  const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = blobUrl
+  link.download = `${safeFilename(share.view.name)}-dashboard.html`
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
 }
 
 function chartCoordinates(points: TrendPoint[]): Array<{ x: number; y: number }> {
@@ -307,11 +511,33 @@ function restoreDashboard(): void {
   }
 }
 
+function restoreViews(): void {
+  try {
+    const saved = localStorage.getItem(viewStorageKey)
+    if (!saved) return
+    const parsed = JSON.parse(saved) as DashboardView[]
+    if (Array.isArray(parsed)) savedViews.value = parsed
+  } catch {
+    saveStatus.value = 'Saved dashboard views could not be loaded'
+  }
+}
+
 watch([csvText, dateColumn, selectedMeasures, aggregation, period], persistDashboard, { deep: true })
 watch(dateColumn, () => {
   selectedMeasures.value = selectedMeasures.value.filter((column) => measureColumns.value.includes(column))
 })
 
+watch([dateColumn, selectedMeasures, aggregation, period], () => {
+  const view = activeView.value
+  if (!view || readOnlyShare.value) return
+  savedViews.value = savedViews.value.map(item => item.id === view.id
+    ? { ...item, filters: viewFilters.value, updatedAt: new Date().toISOString() }
+    : item)
+  shareUrl.value = ''
+  persistViews()
+}, { deep: true })
+
+onMounted(restoreViews)
 onMounted(restoreDashboard)
 
 </script>
