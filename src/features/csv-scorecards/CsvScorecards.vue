@@ -1,0 +1,476 @@
+<template>
+  <div class="csv-scorecards" data-testid="csv-dashboard">
+    <header class="scorecards-header">
+      <button class="back-button" type="button" @click="emit('close')">← Dashboard</button>
+      <div class="heading">
+        <p class="eyebrow">MetricDeck · spreadsheet analytics</p>
+        <h1>CSV scorecards</h1>
+      </div>
+      <div class="header-actions">
+        <p class="save-status" role="status">{{ saveStatus }}</p>
+        <button
+          class="primary-button"
+          type="button"
+          data-testid="csv-export-html"
+          :disabled="metrics.length === 0"
+          @click="exportSnapshot"
+        >
+          Export HTML
+        </button>
+      </div>
+    </header>
+
+    <main class="scorecards-content">
+      <section class="setup-panel" aria-labelledby="upload-title">
+        <div class="upload-copy">
+          <p class="eyebrow">Start from a spreadsheet export</p>
+          <h2 id="upload-title">Upload a CSV to build your dashboard</h2>
+          <p>Choose a date field and numeric measures to compare this period with the one before it.</p>
+        </div>
+        <div class="upload-actions">
+          <label class="upload-button" for="csv-file-input">Choose CSV file</label>
+          <input id="csv-file-input" data-testid="csv-file-input" type="file" accept=".csv,text/csv" @change="handleFile" />
+          <a class="sample-link" href="/examples/subscription-metrics.csv" download>Download sample CSV</a>
+        </div>
+        <p v-if="fileName" class="file-name" data-testid="csv-file-name">{{ fileName }} · {{ table?.rows.length ?? 0 }} rows</p>
+        <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
+      </section>
+
+      <template v-if="table">
+        <section class="configuration-panel" aria-label="Scorecard settings">
+          <div class="config-field">
+            <label for="csv-date-column">Date column</label>
+            <select id="csv-date-column" data-testid="csv-date-column" v-model="dateColumn">
+              <option v-for="header in table.headers" :key="header" :value="header">{{ header }}</option>
+            </select>
+          </div>
+          <div class="config-field">
+            <label for="csv-aggregation">Aggregation</label>
+            <select id="csv-aggregation" data-testid="csv-aggregation" v-model="aggregation">
+              <option value="sum">Sum</option>
+              <option value="average">Average</option>
+            </select>
+          </div>
+          <div class="config-field">
+            <label for="csv-period">Reporting period</label>
+            <select id="csv-period" data-testid="csv-period" v-model.number="period">
+              <option :value="7">Last 7 days</option>
+              <option :value="30">Last 30 days</option>
+              <option :value="90">Last 90 days</option>
+            </select>
+          </div>
+          <div class="config-field measures-field">
+            <span class="field-label">Measures</span>
+            <div v-if="measureColumns.length" class="measure-list">
+              <label v-for="column in measureColumns" :key="column" class="measure-option">
+                <input
+                  v-model="selectedMeasures"
+                  type="checkbox"
+                  :value="column"
+                  :data-testid="`csv-measure-${column}`"
+                />
+                <span>{{ column }}</span>
+              </label>
+            </div>
+            <p v-else class="field-hint">No numeric columns detected.</p>
+          </div>
+        </section>
+
+        <section class="data-preview" aria-labelledby="preview-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Source preview</p>
+              <h2 id="preview-title">{{ fileName }}</h2>
+            </div>
+            <span>{{ table.rows.length }} rows · {{ table.headers.length }} columns</span>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th v-for="header in table.headers" :key="header">{{ header }}</th></tr></thead>
+              <tbody>
+                <tr v-for="(row, rowIndex) in previewRows" :key="rowIndex">
+                  <td v-for="header in table.headers" :key="header">{{ row[header] }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <template v-if="metrics.length">
+          <section class="period-summary" aria-label="Comparison periods">
+            <div><span class="period-label">Reporting period</span><strong>{{ metrics[0]?.summary.currentLabel }}</strong></div>
+            <div><span class="period-label">Comparison period</span><strong data-testid="previous-period-label">{{ metrics[0]?.summary.previousLabel }}</strong></div>
+          </section>
+
+          <section class="scorecard-grid" aria-label="KPI scorecards">
+            <article v-for="metric in metrics" :key="metric.column" class="metric-card" :data-testid="`csv-kpi-${metric.column}`">
+              <div class="metric-card-heading">
+                <h2>{{ metric.column }}</h2>
+                <span class="aggregation-tag">{{ aggregation === 'sum' ? 'SUM' : 'AVG' }}</span>
+              </div>
+              <p class="metric-value" :title="formatValue(metric.summary.currentValue)">{{ formatValue(metric.summary.currentValue) }}</p>
+              <p class="metric-change" :class="changeClass(metric.summary.changePercent)">{{ formatChange(metric.summary.changePercent) }}</p>
+              <div class="metric-comparison">
+                <span>{{ metric.summary.previousLabel }}</span>
+                <strong>{{ metric.summary.previousValue === null ? 'No data' : formatValue(metric.summary.previousValue) }}</strong>
+              </div>
+            </article>
+          </section>
+
+          <section class="trend-grid" aria-label="Metric trends">
+            <article v-for="metric in metrics" :key="metric.column" class="trend-card" data-testid="scorecard-chart">
+              <div class="section-heading trend-heading">
+                <div><p class="eyebrow">Trend · {{ period }} days</p><h2>{{ metric.column }}</h2></div>
+                <span>{{ metric.summary.trend.length }} data points</span>
+              </div>
+              <svg v-if="metric.summary.trend.length" viewBox="0 0 640 220" role="img" :aria-label="`${metric.column} time series`">
+                <line class="chart-grid-line" x1="30" y1="32" x2="610" y2="32" />
+                <line class="chart-grid-line" x1="30" y1="104" x2="610" y2="104" />
+                <line class="chart-grid-line" x1="30" y1="176" x2="610" y2="176" />
+                <polyline class="chart-series" :points="chartPoints(metric.summary.trend)" />
+                <circle
+                  v-for="(point, index) in metric.summary.trend"
+                  :key="`${point.label}-${index}`"
+                  class="chart-dot"
+                  :cx="chartCoordinates(metric.summary.trend)[index]?.x"
+                  :cy="chartCoordinates(metric.summary.trend)[index]?.y"
+                  r="4"
+                >
+                  <title>{{ point.label }} · {{ formatValue(point.value) }}</title>
+                </circle>
+                <text class="chart-axis-label" x="30" y="207">{{ metric.summary.trend[0]?.label }}</text>
+                <text class="chart-axis-label" x="610" y="207" text-anchor="end">{{ metric.summary.trend.at(-1)?.label }}</text>
+              </svg>
+              <p v-else class="no-chart-data">No values fall within this reporting period.</p>
+            </article>
+          </section>
+        </template>
+        <section v-else class="empty-metrics" aria-live="polite">
+          <h2>Select numeric measures to create KPI cards</h2>
+          <p>Choose one or more measures above. Their totals or averages will be compared with the previous {{ period }} days.</p>
+        </section>
+      </template>
+    </main>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import {
+  dateColumns,
+  numericColumns,
+  parseCsv,
+  summarizeMetric,
+  type Aggregation,
+  type CsvTable,
+  type ReportingPeriod,
+  type TrendPoint
+} from './data'
+import { buildScorecardSnapshot } from './snapshot'
+
+const emit = defineEmits<{ close: [] }>()
+const storageKey = 'metricdeck.csv-scorecards.v1'
+const table = ref<CsvTable | null>(null)
+const csvText = ref('')
+const fileName = ref('')
+const dateColumn = ref('')
+const selectedMeasures = ref<string[]>([])
+const aggregation = ref<Aggregation>('sum')
+const period = ref<ReportingPeriod>(30)
+const errorMessage = ref('')
+const saveStatus = ref('')
+
+const measureColumns = computed(() => table.value
+  ? numericColumns(table.value).filter((column) => column !== dateColumn.value)
+  : [])
+const previewRows = computed(() => table.value?.rows.slice(0, 6) ?? [])
+const metrics = computed(() => {
+  if (!table.value || !dateColumn.value) return []
+  return selectedMeasures.value.flatMap((column) => {
+    const summary = summarizeMetric(table.value!, dateColumn.value, column, aggregation.value, period.value)
+    return summary ? [{ column, summary }] : []
+  })
+})
+
+function importCsv(text: string, name: string): void {
+  const parsed = parseCsv(text)
+  table.value = parsed
+  csvText.value = text
+  fileName.value = name
+  dateColumn.value = dateColumns(parsed)[0] ?? parsed.headers[0] ?? ''
+  selectedMeasures.value = []
+  errorMessage.value = ''
+}
+
+async function handleFile(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  try {
+    importCsv(await file.text(), file.name)
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : 'Could not read this CSV file.'
+    table.value = null
+    csvText.value = ''
+    fileName.value = ''
+  }
+}
+
+function formatValue(value: number): string {
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
+}
+
+function formatChange(value: number | null): string {
+  if (value === null) return 'No previous-period value'
+  return `${value > 0 ? '+' : ''}${value.toFixed(1)}% vs previous period`
+}
+
+function changeClass(value: number | null): string {
+  if (value === null) return 'is-neutral'
+  return value >= 0 ? 'is-positive' : 'is-negative'
+}
+
+function chartCoordinates(points: TrendPoint[]): Array<{ x: number; y: number }> {
+  const values = points.map(({ value }) => value)
+  const low = Math.min(...values)
+  const high = Math.max(...values)
+  const spread = high - low || Math.abs(high) || 1
+  return points.map(({ value }, index) => ({
+    x: points.length === 1 ? 320 : 30 + (index / (points.length - 1)) * 580,
+    y: 176 - ((value - low) / spread) * 136
+  }))
+}
+
+function chartPoints(points: TrendPoint[]): string {
+  return chartCoordinates(points).map(({ x, y }) => `${x},${y}`).join(' ')
+}
+
+function exportSnapshot(): void {
+  if (!metrics.value.length) return
+  const title = fileName.value.replace(/\.csv$/i, '') || 'CSV scorecards'
+  const html = buildScorecardSnapshot(title, fileName.value, aggregation.value, metrics.value)
+  const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = blobUrl
+  link.download = `${safeFilename(title)}-scorecards.html`
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
+}
+
+function safeFilename(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'csv-dashboard'
+}
+
+function persistDashboard(): void {
+  if (!csvText.value || !table.value) return
+  try {
+    localStorage.setItem(storageKey, JSON.stringify({
+      version: 1,
+      csvText: csvText.value,
+      fileName: fileName.value,
+      dateColumn: dateColumn.value,
+      selectedMeasures: selectedMeasures.value,
+      aggregation: aggregation.value,
+      period: period.value
+    }))
+    saveStatus.value = 'Saved on this device'
+  } catch {
+    saveStatus.value = 'Could not save locally'
+  }
+}
+
+function restoreDashboard(): void {
+  try {
+    const saved = localStorage.getItem(storageKey)
+    if (!saved) return
+    const settings = JSON.parse(saved) as {
+      version?: number
+      csvText?: string
+      fileName?: string
+      dateColumn?: string
+      selectedMeasures?: string[]
+      aggregation?: Aggregation
+      period?: ReportingPeriod
+    }
+    if (settings.version !== 1 || typeof settings.csvText !== 'string') return
+    importCsv(settings.csvText, settings.fileName ?? 'saved-dashboard.csv')
+    if (table.value?.headers.includes(settings.dateColumn ?? '')) dateColumn.value = settings.dateColumn!
+    const availableMeasures = measureColumns.value
+    selectedMeasures.value = (settings.selectedMeasures ?? []).filter((column) => availableMeasures.includes(column))
+    if (settings.aggregation === 'average' || settings.aggregation === 'sum') aggregation.value = settings.aggregation
+    if (settings.period === 7 || settings.period === 30 || settings.period === 90) period.value = settings.period
+    saveStatus.value = 'Saved on this device'
+  } catch {
+    saveStatus.value = 'Saved dashboard could not be loaded'
+  }
+}
+
+watch([csvText, dateColumn, selectedMeasures, aggregation, period], persistDashboard, { deep: true })
+watch(dateColumn, () => {
+  selectedMeasures.value = selectedMeasures.value.filter((column) => measureColumns.value.includes(column))
+})
+
+onMounted(restoreDashboard)
+
+</script>
+
+<style scoped>
+.csv-scorecards {
+  --csv-bg: var(--bg-canvas, #050a15);
+  --csv-panel: var(--bg-panel, rgba(13, 23, 42, 0.92));
+  --csv-panel-raised: var(--bg-panel-elevated, #13203a);
+  --csv-border: var(--border-panel, rgba(56, 189, 248, 0.2));
+  --csv-text: var(--text-primary, #f8fafc);
+  --csv-soft: var(--text-secondary, #cbd5e1);
+  --csv-muted: var(--text-muted, #7c90ab);
+  --csv-accent: var(--accent-primary, #22d3ee);
+  --csv-accent-alt: var(--accent-secondary, #818cf8);
+  width: 100%;
+  min-height: 100vh;
+  overflow: auto;
+  padding: 24px clamp(18px, 3.6vw, 56px) 48px;
+  color: var(--csv-text);
+  background: var(--bg-stage-radial, none), var(--csv-bg);
+}
+
+.scorecards-header,
+.header-actions,
+.section-heading,
+.metric-card-heading,
+.period-summary,
+.period-summary > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.scorecards-header {
+  max-width: 1600px;
+  min-height: 70px;
+  margin: 0 auto 22px;
+  gap: 24px;
+}
+
+.back-button,
+.primary-button,
+.upload-button {
+  border: 1px solid var(--csv-border);
+  border-radius: 9px;
+  color: var(--csv-text);
+  background: var(--csv-panel);
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.primary-button,
+.upload-button {
+  border-color: transparent;
+  color: #05121d;
+  background: var(--csv-accent);
+}
+
+.primary-button:disabled { cursor: not-allowed; opacity: 0.45; }
+.back-button:hover { border-color: var(--csv-accent); }
+.heading { flex: 1; }
+.heading h1 { margin: 2px 0; font-size: 25px; letter-spacing: -0.03em; }
+.eyebrow { margin: 0 0 5px; color: var(--csv-accent); font-size: 10px; font-weight: 750; letter-spacing: 0.14em; text-transform: uppercase; }
+.save-status { margin: 0; color: var(--csv-muted); font-size: 12px; }
+.header-actions { gap: 16px; }
+.scorecards-content { display: grid; gap: 16px; max-width: 1600px; margin: auto; }
+.setup-panel,
+.configuration-panel,
+.data-preview,
+.metric-card,
+.trend-card,
+.empty-metrics,
+.period-summary {
+  border: 1px solid var(--csv-border);
+  border-radius: 14px;
+  background: var(--csv-panel);
+  box-shadow: var(--shadow-panel, 0 14px 34px -12px rgba(2, 6, 23, 0.72));
+}
+
+.setup-panel { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px 28px; padding: 22px 24px; }
+.upload-copy h2 { margin: 3px 0 7px; font-size: 17px; }
+.upload-copy > p:last-child { margin: 0; color: var(--csv-muted); font-size: 13px; }
+.upload-actions { display: flex; align-items: center; gap: 14px; }
+.upload-actions input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.upload-button:hover { filter: brightness(1.08); }
+.sample-link { color: var(--csv-soft); font-size: 12px; text-underline-offset: 3px; }
+.sample-link:hover { color: var(--csv-accent); }
+.file-name,.error-message { grid-column: 1 / -1; margin: 0; font-size: 12px; }
+.file-name { color: var(--csv-accent); }
+.error-message { color: var(--accent-danger, #fb7185); }
+
+.configuration-panel { display: grid; grid-template-columns: minmax(140px, 190px) minmax(120px, 160px) minmax(150px, 180px) minmax(300px, 1fr); align-items: start; gap: 18px; padding: 18px 20px; }
+.config-field { display: grid; gap: 8px; min-width: 0; }
+.config-field > label,.field-label { color: var(--csv-muted); font-size: 11px; font-weight: 650; }
+.config-field select { width: 100%; min-width: 0; border: 1px solid var(--csv-border); border-radius: 8px; padding: 9px 10px; color: var(--csv-text); background: var(--csv-panel-raised); font-size: 12px; }
+.measure-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.measure-option { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 7px 9px; border: 1px solid var(--csv-border); border-radius: 8px; color: var(--csv-soft); background: var(--csv-panel-raised); font-size: 11px; cursor: pointer; }
+.measure-option input { width: 13px; height: 13px; margin: 0; accent-color: var(--csv-accent); }
+.measure-option span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.field-hint { margin: 0; color: var(--csv-muted); font-size: 12px; }
+
+.data-preview { padding: 16px 18px 12px; }
+.section-heading { gap: 12px; margin-bottom: 12px; }
+.section-heading h2 { margin: 0; font-size: 14px; }
+.section-heading > span { color: var(--csv-muted); font-size: 11px; }
+.table-scroll { overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 11px; text-align: left; }
+th,td { max-width: 240px; padding: 8px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-top: 1px solid var(--grid-line, rgba(148, 163, 184, 0.12)); }
+th { color: var(--csv-accent); font-size: 10px; font-weight: 700; }
+td { color: var(--csv-soft); }
+
+.period-summary { gap: 24px; padding: 14px 18px; }
+.period-summary > div { flex: 1; align-items: start; flex-direction: column; gap: 5px; }
+.period-label { color: var(--csv-muted); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.period-summary strong { color: var(--csv-soft); font-size: 12px; font-weight: 600; }
+.scorecard-grid,.trend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 14px; }
+.metric-card { min-height: 184px; padding: 18px; }
+.metric-card-heading h2 { margin: 0; font-size: 13px; font-weight: 650; color: var(--csv-soft); }
+.aggregation-tag { border: 1px solid var(--csv-border); border-radius: 5px; padding: 4px 6px; color: var(--csv-muted); font: 700 9px ui-monospace, monospace; letter-spacing: 0.04em; }
+.metric-value { margin: 17px 0 5px; overflow: hidden; font-size: clamp(26px, 3vw, 35px); font-weight: 740; letter-spacing: -0.045em; text-overflow: ellipsis; white-space: nowrap; }
+.metric-change { margin: 0 0 15px; font-size: 11px; font-weight: 650; }
+.is-positive { color: var(--accent-success, #34d399); }
+.is-negative { color: var(--accent-danger, #fb7185); }
+.is-neutral { color: var(--csv-muted); }
+.metric-comparison { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--grid-line, rgba(148, 163, 184, 0.12)); color: var(--csv-muted); font-size: 10px; }
+.metric-comparison strong { color: var(--csv-soft); font-size: 12px; }
+.trend-card { min-width: 0; padding: 17px 18px 12px; }
+.trend-heading { margin-bottom: 4px; }
+.trend-heading h2 { font-size: 13px; }
+.trend-card svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart-grid-line { stroke: var(--grid-line, rgba(148, 163, 184, 0.12)); stroke-width: 1; }
+.chart-series { fill: none; stroke: var(--csv-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.chart-dot { fill: var(--csv-accent-alt); stroke: var(--csv-panel); stroke-width: 2; }
+.chart-axis-label { fill: var(--csv-muted); font-size: 10px; }
+.no-chart-data { margin: 22px 0; color: var(--csv-muted); font-size: 12px; }
+.empty-metrics { padding: 28px; text-align: center; }
+.empty-metrics h2 { margin: 0 0 8px; font-size: 15px; }
+.empty-metrics p { margin: 0; color: var(--csv-muted); font-size: 12px; }
+
+@media (max-width: 980px) {
+  .configuration-panel { grid-template-columns: repeat(3, minmax(130px, 1fr)); }
+  .measures-field { grid-column: 1 / -1; }
+}
+@media (max-width: 680px) {
+  .csv-scorecards { padding: 14px 12px 32px; }
+  .scorecards-header { flex-wrap: wrap; gap: 12px; }
+  .heading { order: -1; flex-basis: calc(100% - 130px); }
+  .heading h1 { font-size: 20px; }
+  .header-actions { margin-left: auto; }
+  .save-status { display: none; }
+  .setup-panel { grid-template-columns: 1fr; padding: 18px; }
+  .upload-actions { align-items: start; flex-direction: column; }
+  .configuration-panel { grid-template-columns: 1fr 1fr; gap: 14px; padding: 15px; }
+  .measures-field { grid-column: 1 / -1; }
+  .period-summary { align-items: start; flex-direction: column; gap: 12px; }
+  .period-summary strong { font-size: 11px; }
+}
+</style>

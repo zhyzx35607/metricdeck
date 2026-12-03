@@ -25,3 +25,5 @@ coverage
 *.sw?
 playwright-report/
 test-results/
+.playwright-browsers/
+.tmp/

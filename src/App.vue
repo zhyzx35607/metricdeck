@@ -1,5 +1,7 @@
 <template>
   <div class="metricdeck-root" :data-theme="themeMode"><slot name="compat" />
+    <CsvScorecards v-if="csvScorecardsOpen" @close="csvScorecardsOpen = false" />
+    <template v-else>
     <AutoScaleStage
       :mode="scaleMode"
       :design-width="1920"
@@ -63,6 +65,15 @@
                 @click="toggleFullscreen"
               >
                 ⛶ Fullscreen
+              </button>
+
+              <button
+                type="button"
+                class="ctrl-btn"
+                data-testid="csv-scorecards-open"
+                @click="csvScorecardsOpen = true"
+              >
+                CSV Scorecards
               </button>
 
               <button type="button" class="ctrl-btn" aria-label="Keyboard shortcuts" @click="help?.showModal()">?</button>
@@ -135,6 +146,7 @@
       @export-html="handleExportHtml"
       @export-png="handleExportPng"
     />
+    </template>
   </div>
 </template>
 
