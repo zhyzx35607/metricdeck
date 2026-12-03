@@ -1,5 +1,7 @@
 <template>
   <div class="metricdeck-root" :data-theme="themeMode"><slot name="compat" />
+    <CsvScorecards v-if="csvScorecardsOpen" @close="csvScorecardsOpen = false" />
+    <template v-else>
     <AutoScaleStage
       :mode="scaleMode"
       :design-width="1920"
@@ -65,6 +67,15 @@
                 ⛶ Fullscreen
               </button>
 
+              <button
+                type="button"
+                class="ctrl-btn"
+                data-testid="csv-scorecards-open"
+                @click="csvScorecardsOpen = true"
+              >
+                CSV Scorecards
+              </button>
+
               <button type="button" class="ctrl-btn" aria-label="Keyboard shortcuts" @click="help?.showModal()">?</button>
               <button type="button" class="ctrl-btn" data-testid="edit-mode-toggle" @click="editMode = !editMode">{{ editMode ? 'Done editing' : 'Edit layout' }}</button>
               <button
@@ -121,6 +132,7 @@
       @export-html="handleExportHtml"
       @export-png="handleExportPng"
     />
+    </template>
   </div>
 </template>
 
@@ -143,6 +155,7 @@ import SparkTrendChart from './components/charts/SparkTrendChart.vue'
 import SpatialGridMap from './components/charts/SpatialGridMap.vue'
 import AutoScaleStage from './components/stage/AutoScaleStage.vue'
 import LiveStudioDrawer from './components/studio/LiveStudioDrawer.vue'
+import CsvScorecards from './features/csv-scorecards/CsvScorecards.vue'
 import { validateDashboardJson } from './utils/validator'
 import { themes, paletteTokens, type Palette } from './utils/themes'
 import { cloneScenarioDataset } from './data/presets'
@@ -168,6 +181,7 @@ const exportMessage = ref('')
 const streamStatus = ref<ConnectionStatus>('stopped')
 const chartComponents = {rose:DonutRoseChart,alerts:AlertFeedTicker,spatial:SpatialGridMap,trend:SparkTrendChart,sankey:SankeyFlowChart,radar:RadarBenchmarkChart,flame:FlameTimelineChart,topology:TopologyGraphChart,box:BoxDistributionChart,gauge:GaugeClusterCard}
 const cockpitDomRef = ref<HTMLElement | null>(null)
+const csvScorecardsOpen = ref(false)
 
 const quickScenarios: Array<{ id: ScenarioId; label: string }> = [
   { id: 'smart-campus', label: 'Smart Eco-Park' },
