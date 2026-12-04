@@ -1,8 +1,8 @@
-export const kinds = ['rose','alerts','spatial','trend','sankey','radar','flame','topology','box','gauge'] as const
+export const kinds = ['rose','alerts','spatial','trend','sankey','radar','flame','topology','box','gauge','goal'] as const
 export type ChartKind = typeof kinds[number]
 export interface LayoutCard { id:string; kind:ChartKind; x:number; y:number; w:number; h:number }
 export const columns=12, rows=6
-export const chartNames:Record<ChartKind,string>={rose:'Workload mix',alerts:'Operations log',spatial:'Capacity grid',trend:'Trend',sankey:'Routing',radar:'Benchmark',flame:'Request traces',topology:'Topology',box:'Percentiles',gauge:'SLA'}
+export const chartNames:Record<ChartKind,string>={rose:'Workload mix',alerts:'Operations log',spatial:'Capacity grid',trend:'Trend',sankey:'Routing',radar:'Benchmark',flame:'Request traces',topology:'Topology',box:'Percentiles',gauge:'SLA',goal:'Goal pacing'}
 export function defaultLayout(id:string): LayoutCard[] {
   const charts:ChartKind[] = ({
     'smart-campus':['rose','gauge','spatial','topology','trend','alerts'],

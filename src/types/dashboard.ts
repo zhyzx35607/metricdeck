@@ -4,7 +4,7 @@ import type { MetricThresholdRule } from '../features/metric-alerts/thresholds'
 export type ScaleMode = 'fit' | 'fill' | 'scroll'
 export type ThemeMode = 'cyber-dark' | 'clean-light' | 'emerald-ops' | 'amber-industrial'
 export type AlertSeverity = 'critical' | 'warning' | 'info'
-export type ScenarioId = 'smart-campus' | 'ai-compute' | 'supply-chain' | 'finance' | 'agent-eval'
+export type ScenarioId = 'smart-campus' | 'ai-compute' | 'supply-chain' | 'finance' | 'agent-eval' | 'revenue-example'
 
 export interface KpiMetric {
   id: string
@@ -16,6 +16,8 @@ export interface KpiMetric {
   inverseTrend?: boolean
   sparkline: number[]
   accent?: string
+  cumulative?: boolean
+  observations?: Array<{ date: string; value: number }>
 }
 
 export interface RoseSectorItem {

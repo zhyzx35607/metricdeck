@@ -51,10 +51,17 @@
     </div>
 
     <div class="kpi-footer">
-      <span class="footer-hint">Rolling 8-window telemetry</span>
-      <span class="footer-range">
-        Min {{ minSpark }} · Peak {{ maxSpark }}
-      </span>
+      <span class="footer-hint">{{ metric.cumulative ? 'Cumulative observations' : 'Rolling 8-window telemetry' }}</span>
+      <button
+        v-if="metric.cumulative"
+        type="button"
+        class="metric-detail-trigger"
+        :data-testid="`metric-detail-open-${metric.id}`"
+        @click="$emit('open-details', metric.id)"
+      >
+        {{ goalActive ? 'View goal' : 'Metric details' }}
+      </button>
+      <span v-else class="footer-range">Min {{ minSpark }} · Peak {{ maxSpark }}</span>
     </div>
 
     <div class="metric-state-row" :class="`state-${alertStatus}`" :title="alertReason">
@@ -76,13 +83,17 @@ const props = withDefaults(
     animate?: boolean
     alertStatus?: MetricAlertStatus
     alertReason?: string
+    goalActive?: boolean
   }>(),
   {
     animate: true,
     alertStatus: 'healthy',
-    alertReason: ''
+    alertReason: '',
+    goalActive: false
   }
 )
+
+defineEmits<{ (event: 'open-details', metricId: string): void }>()
 
 const displayNumber = ref<number>(props.metric.value ?? Number.NaN)
 let rafHandle: number | null = null
@@ -280,5 +291,16 @@ const maxSpark = computed(() => {
 
 .footer-range {
   font-variant-numeric: tabular-nums;
+}
+
+.metric-detail-trigger {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent-primary);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
 }
 </style>

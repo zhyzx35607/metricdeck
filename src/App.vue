@@ -26,6 +26,7 @@
                 type="button"
                 class="scenario-tab"
                 :class="{ 'is-active': activeScenario === preset.id }"
+                :data-testid="`scenario-${preset.id}`"
                 @click="switchScenario(preset.id)"
               >
                 {{ preset.label }}
@@ -95,8 +96,10 @@
               v-for="kpi in dataset.kpis.slice(0, 4)"
               :key="kpi.id"
               :metric="kpi"
+              :goal-active="hasGoal(kpi.id)"
               :alert-status="metricAlertViews[kpi.id]?.status ?? 'healthy'"
               :alert-reason="metricAlertViews[kpi.id]?.reason ?? 'No threshold configured.'"
+              @open-details="openMetricDetail"
             />
           </section>
 
@@ -128,6 +131,39 @@
       <p><kbd>Ctrl/⌘ Z</kbd> Undo · <kbd>Ctrl/⌘ Shift Z</kbd> Redo in edit mode</p>
       <form method="dialog"><button>Close</button></form>
     </dialog>
+    <dialog ref="metricDetailDialog" class="metric-detail-dialog" aria-labelledby="metric-detail-title" data-testid="metric-detail-dialog">
+      <template v-if="selectedMetric">
+        <header class="metric-detail-header">
+          <div>
+            <p class="detail-eyebrow">CUMULATIVE METRIC</p>
+            <h2 id="metric-detail-title">{{ selectedMetric.label }}</h2>
+          </div>
+          <button type="button" aria-label="Close metric details" data-testid="metric-detail-close" @click="closeMetricDetail">×</button>
+        </header>
+        <section class="metric-observations" aria-label="Metric observation history">
+          <h3>Historical observations</h3>
+          <p>Goal settings are saved separately from these read-only observations.</p>
+          <table>
+            <thead><tr><th scope="col">Date</th><th scope="col">Observed value</th></tr></thead>
+            <tbody>
+              <tr v-for="observation in selectedMetric.observations ?? []" :key="observation.date">
+                <td>{{ observation.date }}</td><td>{{ observation.value.toLocaleString('en-US') }} {{ selectedMetric.unit }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+        <GoalPacingPanel
+          :key="selectedMetric.id"
+          :metric-id="selectedMetric.id"
+          :metric-label="selectedMetric.label"
+          :unit="selectedMetric.unit"
+          :observations="selectedMetric.observations ?? []"
+          :goal="goalFor(selectedMetric.id)"
+          @save="handleSaveGoal"
+          @close="closeMetricDetail"
+        />
+      </template>
+    </dialog>
     <LiveStudioDrawer
       :open="drawerOpen"
       :dataset="dataset"
@@ -151,7 +187,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AlertFeedTicker from './components/charts/AlertFeedTicker.vue'
 import SankeyFlowChart from './components/charts/SankeyFlowChart.vue'
 import RadarBenchmarkChart from './components/charts/RadarBenchmarkChart.vue'
@@ -171,6 +207,9 @@ import AutoScaleStage from './components/stage/AutoScaleStage.vue'
 import LiveStudioDrawer from './components/studio/LiveStudioDrawer.vue'
 import MetricAlertCenter from './features/metric-alerts/MetricAlertCenter.vue'
 import CsvScorecards from './features/csv-scorecards/CsvScorecards.vue'
+import GoalPacingPanel from './features/goal-pacing/GoalPacingPanel.vue'
+import GoalPacingCard from './features/goal-pacing/GoalPacingCard.vue'
+import { loadMetricGoals, saveMetricGoal, type MetricGoal } from './features/goal-pacing/goal'
 import { validateDashboardJson } from './utils/validator'
 import { themes, paletteTokens, type Palette } from './utils/themes'
 import { cloneScenarioDataset } from './data/presets'
@@ -193,12 +232,16 @@ const liveStreamEnabled = ref<boolean>(false)
 const drawerOpen = ref<boolean>(false)
 const editMode = ref(false)
 const help = ref<HTMLDialogElement>()
+const metricDetailDialog = ref<HTMLDialogElement>()
+const selectedMetricId = ref('')
 const palette = ref<Palette>({})
 const streamSource = ref<TelemetrySource>({ protocol: 'poll', url: '' })
 const exportMessage = ref('')
 const streamStatus = ref<ConnectionStatus>('stopped')
-const chartComponents = {rose:DonutRoseChart,alerts:AlertFeedTicker,spatial:SpatialGridMap,trend:SparkTrendChart,sankey:SankeyFlowChart,radar:RadarBenchmarkChart,flame:FlameTimelineChart,topology:TopologyGraphChart,box:BoxDistributionChart,gauge:GaugeClusterCard}
+const chartComponents = {rose:DonutRoseChart,alerts:AlertFeedTicker,spatial:SpatialGridMap,trend:SparkTrendChart,sankey:SankeyFlowChart,radar:RadarBenchmarkChart,flame:FlameTimelineChart,topology:TopologyGraphChart,box:BoxDistributionChart,gauge:GaugeClusterCard,goal:GoalPacingCard}
 const cockpitDomRef = ref<HTMLElement | null>(null)
+const metricGoals = ref<MetricGoal[]>(loadMetricGoals())
+const selectedMetric = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
 const metricRules = computed(() => dataset.value.metricThresholds ?? [])
 const annotationList = computed(() => dataset.value.annotations ?? [])
 const consecutiveMissing = ref<Record<string, number>>({})
@@ -271,13 +314,15 @@ const quickScenarios: Array<{ id: ScenarioId; label: string }> = [
   { id: 'ai-compute', label: 'AI Compute Cluster' },
   { id: 'supply-chain', label: 'Supply Chain' },
   { id: 'finance', label: 'Market Risk' },
-  { id: 'agent-eval', label: 'Agent Evaluation' }
+  { id: 'agent-eval', label: 'Agent Evaluation' },
+  { id: 'revenue-example', label: 'Revenue Goals' }
 ]
 
 const liveClock = ref<string>('10:15:00 UTC')
 const advanced = computed(()=>dataset.value.advanced ?? cloneScenarioDataset('smart-campus').advanced!)
 function chartProps(kind:ChartKind):Record<string,unknown>{
   const a=advanced.value
+  if(kind==='goal')return {goals:metricGoals.value,metrics:dataset.value.kpis}
   if(kind==='rose')return {title:dataset.value.roseTitle,subtitle:dataset.value.roseSubtitle,sectors:dataset.value.roseSectors}
   if(kind==='alerts')return {title:dataset.value.alertsTitle,alerts:dataset.value.alerts}
   if(kind==='spatial')return {title:dataset.value.spatialTitle,subtitle:dataset.value.spatialSubtitle,columns:dataset.value.spatialColumns,cells:dataset.value.spatialCells}
@@ -313,6 +358,29 @@ watch(themeMode, (next) => syncDocumentTheme(next), { immediate: true })
 function switchScenario(id: ScenarioId): void {
   activeScenario.value = id
   dataset.value = cloneScenarioDataset(id)
+}
+
+function hasGoal(metricId: string): boolean {
+  return metricGoals.value.some(goal => goal.metricId === metricId)
+}
+
+function goalFor(metricId: string): MetricGoal | undefined {
+  return metricGoals.value.find(goal => goal.metricId === metricId)
+}
+
+async function openMetricDetail(metricId: string): Promise<void> {
+  selectedMetricId.value = metricId
+  await nextTick()
+  if (metricDetailDialog.value && !metricDetailDialog.value.open) metricDetailDialog.value.showModal()
+}
+
+function closeMetricDetail(): void {
+  if (metricDetailDialog.value?.open) metricDetailDialog.value.close()
+}
+
+function handleSaveGoal(goal: MetricGoal): void {
+  saveMetricGoal(goal)
+  metricGoals.value = loadMetricGoals()
 }
 
 function toggleTheme(): void {
@@ -609,6 +677,23 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
+
+.metric-detail-dialog {
+  width: min(980px, calc(100vw - 32px));
+  max-height: min(92vh, 900px);
+  overflow: auto;
+  padding: 18px;
+  box-shadow: var(--shadow-panel);
+}
+.metric-detail-header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.metric-detail-header h2 { margin:2px 0 0; font-size:18px; }
+.metric-detail-header button { border:0; background:transparent; color:var(--text-muted); font-size:24px; cursor:pointer; }
+.detail-eyebrow { margin:0; color:var(--text-muted); font:700 9px ui-monospace,monospace; letter-spacing:.1em; }
+.metric-observations { margin-bottom:12px; padding:12px 14px; border:1px solid var(--border-panel); border-radius:10px; background:var(--bg-subtle); }
+.metric-observations h3 { margin:0; font-size:12px; }
+.metric-observations p { margin:4px 0 8px; color:var(--text-muted); font-size:10px; }
+.metric-observations table { width:100%; border-collapse:collapse; font-size:10px; font-variant-numeric:tabular-nums; }
+.metric-observations th,.metric-observations td { padding:4px 6px; border-top:1px solid var(--grid-line); text-align:left; }
 
 dialog {
   background: var(--bg-panel-elevated);

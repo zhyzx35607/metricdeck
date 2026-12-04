@@ -9,10 +9,10 @@ const limits: Record<string,number> = {
   flows:120, edges:120, dimensions:12, series:5, values:12, spans:150, nodes:80,
   distributions:12, samples:512, gauges:6, sparkline:100
 }
-const optional = ['decimals','inverseTrend','accent','description','status','acknowledged','metricId','chartId','metricThresholds','annotations']
+const optional = ['decimals','inverseTrend','accent','cumulative','observations','description','status','acknowledged','metricId','chartId','metricThresholds','annotations']
 const percent = new Set(['utilization','health','threshold','value'])
 const defaults: Record<string, unknown> = {
-  decimals:0, inverseTrend:false, accent:palette[0], description:'',
+  decimals:0, inverseTrend:false, accent:palette[0], cumulative:false, description:'',
   status:'optimal', acknowledged:false
 }
 
@@ -48,11 +48,40 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
       }
       for (const key of optional) {
         if (Object.hasOwn(seed,key) || supplied[key] === undefined) continue
-        const allowed = (parts[0] === 'kpis' && parts.length === 1 && ['decimals','inverseTrend','accent'].includes(key)) ||
+        const fieldPath = path ? `${path}.${key}` : key
+        const allowed = (parts[0] === 'kpis' && parts.length === 1 && ['decimals','inverseTrend','accent','cumulative','observations'].includes(key)) ||
           (field === 'roseSectors' && key === 'description') ||
           (field === 'subMetrics' && key === 'status') ||
           (field === 'alerts' && key === 'acknowledged')
-        if (allowed) result[key] = defaults[key]
+        if (allowed && key === 'observations') {
+          if (!Array.isArray(supplied[key])) {
+            recordChange(fieldPath, 'Restored an invalid observation list')
+            continue
+          }
+          result[key] = supplied[key].flatMap((observation, index) => {
+            const observationPath = `${fieldPath}[${index}]`
+            if (!isRecord(observation) || typeof observation.date !== 'string' ||
+                !/^\d{4}-\d{2}-\d{2}$/.test(observation.date) ||
+                typeof observation.value !== 'number' || !Number.isFinite(observation.value)) {
+              recordChange(observationPath, 'Removed an invalid metric observation')
+              return []
+            }
+            const timestamp = Date.parse(`${observation.date}T00:00:00Z`)
+            if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== observation.date) {
+              recordChange(observationPath, 'Removed an invalid metric observation date')
+              return []
+            }
+            return [{ date: observation.date, value: observation.value }]
+          })
+        } else if (allowed && key === 'cumulative') {
+          if (typeof supplied[key] === 'boolean') result[key] = supplied[key]
+          else {
+            recordChange(fieldPath, 'Restored an invalid cumulative metric flag')
+            result[key] = false
+          }
+        } else if (allowed) {
+          result[key] = defaults[key]
+        }
       }
       return result
     }

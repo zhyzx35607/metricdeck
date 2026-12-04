@@ -1,6 +1,6 @@
 import type { DashboardDataset, ScenarioId } from '../types/dashboard'
 
-const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval">, DashboardDataset> = {
+const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-example">, DashboardDataset> = {
   'smart-campus': {
     id: 'smart-campus',
     title: 'Aurora Eco-Park Spatial & Energy Cockpit',
@@ -825,7 +825,8 @@ const industry = {
   'ai-compute': ['Token gateway', 'KV cache', 'GPU pool', 'Token egress'],
   'supply-chain': ['Port intake', 'Cold storage', 'Rail transfer', 'Delivery'],
   finance: ['Order ingress', 'Risk engine', 'Matching', 'Trade ledger'],
-  'agent-eval': ['Test queue', 'Agent runner', 'Judge pool', 'Score store']
+  'agent-eval': ['Test queue', 'Agent runner', 'Judge pool', 'Score store'],
+  'revenue-example': ['Revenue intake', 'Sales pipeline', 'Bookings', 'Revenue ledger']
 } satisfies Record<ScenarioId, string[]>
 
 export function demoCharts(id: ScenarioId): NonNullable<DashboardDataset['advanced']> {
@@ -856,10 +857,39 @@ function specialty(id: 'finance' | 'agent-eval', title: string, subtitle: string
     alertsTitle:'Operations log',alerts:[{id:'demo-alert',time:'10:12:03',severity:'warning',source:stages[2]!,message:id==='finance'?'Matching tail latency exceeded its simulation budget.':'Judge disagreement triggered a second scoring pass.'}]
   }
 }
+function seededRevenueObservations(): Array<{ date: string; value: number }> {
+  const today = new Date()
+  const firstMonth = Math.floor(today.getUTCMonth() / 3) * 3
+  const start = Date.UTC(today.getUTCFullYear(), firstMonth, 1)
+  const end = Date.UTC(today.getUTCFullYear(), firstMonth + 3, 0)
+  const dayCount = Math.round((end - start) / (24 * 60 * 60 * 1000)) + 1
+  const dateAt = (offset: number) => new Date(start + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  const todayDate = today.toISOString().slice(0, 10)
+  const observations = [{ date: dateAt(0), value: 0 }]
+  const firstCheckpoint = dateAt(Math.floor((dayCount - 1) / 3))
+  const secondCheckpoint = dateAt(Math.floor((dayCount - 1) * 2 / 3))
+  if (firstCheckpoint > observations[0]!.date && firstCheckpoint < todayDate) observations.push({ date: firstCheckpoint, value: 280000 })
+  if (secondCheckpoint > observations.at(-1)!.date && secondCheckpoint < todayDate) observations.push({ date: secondCheckpoint, value: 640000 })
+  if (todayDate > observations.at(-1)!.date) observations.push({ date: todayDate, value: 720000 })
+  else observations[0] = { date: todayDate, value: 720000 }
+  return observations
+}
+
 export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
   ...BASE,
   finance:specialty('finance','Meridian Market Risk Cockpit','Order flow, matching latency and risk guardrails',['Order rate','Matching latency','Risk coverage','Circuit headroom'],['orders/s','ms','%','%']),
-  'agent-eval':specialty('agent-eval','Atlas Multi-Agent Evaluation','Compare simulated agents across six benchmark dimensions',['Evaluated tasks','Pass rate','Judge agreement','Cost per run'],['tasks','%','%','credits'])
+  'agent-eval':specialty('agent-eval','Atlas Multi-Agent Evaluation','Compare simulated agents across six benchmark dimensions',['Evaluated tasks','Pass rate','Judge agreement','Cost per run'],['tasks','%','%','credits']),
+  'revenue-example': {
+    ...specialty('finance','Northstar Quarterly Revenue','Cumulative revenue observations and a quarterly target',['Quarterly Revenue','Average order value','Conversion rate','Runway'],['$','$','%','months']),
+    id: 'revenue-example',
+    organizationTag: 'NORTHSTAR · REVENUE OPS',
+    kpis: [{
+      id: 'metric-revenue', label: 'Quarterly Revenue', value: 720000, unit: '$', decimals: 0,
+      deltaPercent: 18.4, sparkline: [0, 65000, 132000, 205000, 280000, 368000, 455000, 545000, 640000, 720000],
+      accent: '#34d399', cumulative: true,
+      observations: seededRevenueObservations()
+    }]
+  }
 }
 for (const id of Object.keys(SCENARIO_PRESETS) as ScenarioId[]) SCENARIO_PRESETS[id].advanced=demoCharts(id)
 
