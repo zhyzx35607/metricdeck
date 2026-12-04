@@ -1,0 +1,10 @@
+date,product,region,revenue,units
+2026-04-05,Widget,North,100,10
+2026-04-18,Gadget,North,50,5
+2026-04-09,Widget,South,90,9
+2026-04-14,Gadget,East,60,6
+2026-04-25,Gadget,Central,40,4
+2026-05-03,Widget,North,120,12
+2026-05-06,Gadget,South,80,8
+2026-05-23,Widget,South,50,5
+2026-05-12,Widget,West,55,5

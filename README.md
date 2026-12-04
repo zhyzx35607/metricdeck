@@ -69,6 +69,16 @@ npm test
 npm run build
 ```
 
+## Explain a metric change
+
+Open **CSV Scorecards**, import a dated CSV, select a numeric measure with **Sum**, then choose **Explain change** on its scorecard. Compare two calendar months by a text dimension such as region or product. The ranked bars and contribution table show each segment's current value, previous value, and absolute change; segments appearing in only one month are included, and the contributions reconcile to the total change. Select a segment to inspect its source rows, download the analysis as CSV, or save it to a dashboard view.
+
+The synthetic sales sample is [segment-change-sales.csv](public/examples/segment-change-sales.csv). Run the real-browser import, chart, drill-through, and CSV export smoke with:
+
+```bash
+node scripts/smoke-segment-change.mjs
+```
+
 ---
 
 ## Extending with Custom Scenarios

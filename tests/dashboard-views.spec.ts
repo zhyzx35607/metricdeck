@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseCsv } from '../src/features/csv-scorecards/data'
+import { buildDashboardViewHtml } from '../src/features/dashboard-views/export'
 import {
   applyViewFilters,
   createDashboardView,
@@ -42,7 +43,22 @@ describe('dashboard views', () => {
       annotations: ['Review the January spike.'],
       cards: [
         { id: 'orders', kind: 'chart' },
-        { id: 'revenue', kind: 'kpi' }
+        { id: 'revenue', kind: 'kpi' },
+        {
+          id: 'segment-change:revenue:region:2025-01:2024-12',
+          kind: 'segment-change',
+          analysis: {
+            measureColumn: 'revenue',
+            dateColumn: 'date',
+            dimension: 'region',
+            currentPeriod: '2025-01',
+            previousPeriod: '2024-12',
+            currentTotal: 1200,
+            previousTotal: 300,
+            totalChange: 900,
+            segments: [{ value: 'West', currentValue: 800, previousValue: 100, change: 700, contributionPercent: 77.8 }]
+          }
+        }
       ]
     }, { id: 'weekly', now: '2025-01-12T00:00:00.000Z' })
     const share = {
@@ -60,6 +76,10 @@ describe('dashboard views', () => {
 
     expect(deserializeDashboardView(`https://metricdeck.example/${serializeDashboardView(share)}`)).toEqual(share)
     expect(deserializeDashboardView('#dashboard-view=not-json')).toBeNull()
+    const html = buildDashboardViewHtml(share)
+    expect(html).toContain('revenue · region')
+    expect(html).toContain('revenue contribution by region')
+    expect(html).toContain('West')
 
     const copy = duplicateDashboardView(view, { id: 'weekly-copy', now: '2025-01-13T00:00:00.000Z' })
     expect(copy.name).toBe('Weekly Revenue copy')

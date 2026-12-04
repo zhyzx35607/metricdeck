@@ -106,7 +106,7 @@
         v-for="(card, index) in visibleCards"
         :key="cardKey(card)"
         class="canvas-card"
-        :class="card.kind === 'chart' ? 'chart-card' : 'kpi-card'"
+        :class="card.kind === 'chart' ? 'chart-card' : card.kind === 'kpi' ? 'kpi-card' : 'segment-change-card'"
         :data-testid="`view-card-${card.kind}-${card.id}`"
         :data-drag-card="cardKey(card)"
         :draggable="!readOnly"
@@ -129,7 +129,7 @@
             <strong>{{ previousValue(card.id) }}</strong>
           </div>
         </template>
-        <template v-else>
+        <template v-else-if="card.kind === 'chart'">
           <div class="card-heading chart-card-heading">
             <div><span class="chart-eyebrow">Trend · {{ currentView?.filters.period ?? filters.period }} days</span><h3>{{ metricFor(card.id)?.column }}</h3></div>
             <span>{{ metricFor(card.id)?.summary.trend.length ?? 0 }} points</span>
@@ -151,6 +151,22 @@
             <text class="axis-label" x="610" y="207" text-anchor="end">{{ metricFor(card.id)?.summary.trend.at(-1)?.label }}</text>
           </svg>
           <p v-else class="no-chart-data">No values fall within this reporting period.</p>
+        </template>
+        <template v-else>
+          <div class="card-heading">
+            <div><span class="chart-eyebrow">Segment contribution · {{ card.analysis.dimension }}</span><h3>{{ card.analysis.measureColumn }}</h3></div>
+            <span>{{ card.analysis.currentPeriod }} vs {{ card.analysis.previousPeriod }}</span>
+          </div>
+          <p class="segment-card-total">{{ formatValue(card.analysis.currentTotal) }} vs {{ formatValue(card.analysis.previousTotal) }} <strong :class="changeClass(card.analysis.totalChange)">Change {{ formatSignedAmount(card.analysis.totalChange) }}</strong></p>
+          <svg class="segment-card-chart" :viewBox="`0 0 640 ${segmentChartHeight(card.analysis.segments.length)}`" role="img" :aria-label="`${card.analysis.measureColumn} contribution by ${card.analysis.dimension}`">
+            <line class="segment-card-zero" x1="390" y1="8" x2="390" :y2="segmentChartHeight(card.analysis.segments.length) - 8" />
+            <g v-for="(segment, segmentIndex) in card.analysis.segments.slice(0, 6)" :key="`${segment.value}-${segmentIndex}`">
+              <text class="segment-card-label" x="8" :y="segmentIndex * 30 + 21">{{ segment.value }}</text>
+              <rect :x="segmentBarX(segment.change, card.analysis.segments)" :y="segmentIndex * 30 + 7" :width="segmentBarWidth(segment.change, card.analysis.segments)" height="18" rx="4" :class="segment.change >= 0 ? 'segment-card-positive' : 'segment-card-negative'" />
+              <text class="segment-card-value" x="628" :y="segmentIndex * 30 + 21" text-anchor="end">{{ formatValue(segment.change) }}</text>
+            </g>
+          </svg>
+          <p v-if="card.analysis.segments.length > 6" class="segment-card-more">Showing the six largest segment movements.</p>
         </template>
       </article>
     </div>
@@ -223,7 +239,7 @@ const filterSummary = computed(() => {
 const visibleCards = computed(() => {
   const measures = new Set(props.metrics.map(metric => metric.column))
   const cards = currentView.value?.cards ?? props.draftCards ?? defaultCards(props.filters.selectedMeasures)
-  const allowed = cards.filter(card => measures.has(card.id))
+  const allowed = cards.filter(card => measures.has(card.kind === 'segment-change' ? card.analysis.measureColumn : card.id))
   const known = new Set(allowed.map(cardKey))
   const missing = defaultCards([...measures]).filter(card => !known.has(cardKey(card)))
   return [...allowed, ...missing]
@@ -235,6 +251,19 @@ function metricFor(id: string): SnapshotMetric | undefined {
 
 function cardKey(card: DashboardCard): string {
   return `${card.kind}:${card.id}`
+}
+
+function segmentChartHeight(count: number): number {
+  return Math.max(60, Math.min(count, 6) * 30 + 16)
+}
+
+function segmentBarWidth(change: number, segments: Array<{ change: number }>): number {
+  const maximum = Math.max(1, ...segments.map(segment => Math.abs(segment.change)))
+  return Math.max(2, Math.abs(change) / maximum * 160)
+}
+
+function segmentBarX(change: number, segments: Array<{ change: number }>): number {
+  return change < 0 ? 390 - segmentBarWidth(change, segments) : 390
 }
 
 function saveView(): void {
@@ -304,6 +333,10 @@ function chartPoints(id: string): string {
 
 function formatValue(value: number): string {
   return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
+}
+
+function formatSignedAmount(value: number): string {
+  return `${value > 0 ? '+' : ''}${formatValue(value)}`
 }
 
 function formatChange(value: number | null): string {
@@ -439,6 +472,15 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .chart-card-heading > div { display: grid; gap: 4px; min-width: 0; }
 .chart-eyebrow { font-size: 8px; }
 .chart-card svg { display: block; width: 100%; height: auto; overflow: visible; }
+.segment-change-card .card-heading > div { display: grid; gap: 4px; min-width: 0; }
+.segment-card-total { display: flex; align-items: baseline; gap: 10px; margin: 13px 0 5px; color: var(--view-muted); font-size: 10px; }
+.segment-card-total strong { font-size: 12px; }
+.segment-card-chart { display: block; width: 100%; height: auto; margin-top: 7px; }
+.segment-card-zero { stroke: var(--grid-line, rgba(148,163,184,.2)); stroke-width: 1; stroke-dasharray: 3 4; }
+.segment-card-label,.segment-card-value { fill: var(--view-soft); font-size: 10px; }
+.segment-card-value { font-variant-numeric: tabular-nums; }
+.segment-card-positive { fill: var(--view-accent); }.segment-card-negative { fill: var(--accent-danger, #fb7185); }
+.segment-card-more { margin: 3px 0 0; color: var(--view-muted); font-size: 9px; }
 .grid-line { stroke: var(--grid-line, rgba(148,163,184,.12)); stroke-width: 1; }
 .chart-series { fill: none; stroke: var(--view-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .chart-dot { fill: var(--accent-secondary, #818cf8); stroke: var(--view-bg); stroke-width: 2; }

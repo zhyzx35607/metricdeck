@@ -107,7 +107,16 @@
           </div>
         </section>
 
-        <template v-if="metrics.length && !dashboardViewsOpen">
+        <SegmentChange
+          v-if="segmentChangeMetric && table"
+          :table="table"
+          :measure-column="segmentChangeMetric"
+          :initial-date-column="dateColumn"
+          @close="segmentChangeMetric = ''"
+          @save-card="saveSegmentChangeCard"
+        />
+
+        <template v-if="metrics.length && !dashboardViewsOpen && !segmentChangeMetric">
           <section class="period-summary" aria-label="Comparison periods">
             <div><span class="period-label">Reporting period</span><strong>{{ metrics[0]?.summary.currentLabel }}</strong></div>
             <div><span class="period-label">Comparison period</span><strong data-testid="previous-period-label">{{ metrics[0]?.summary.previousLabel }}</strong></div>
@@ -125,6 +134,7 @@
                 <span>{{ metric.summary.previousLabel }}</span>
                 <strong>{{ metric.summary.previousValue === null ? 'No data' : formatValue(metric.summary.previousValue) }}</strong>
               </div>
+              <button v-if="aggregation === 'sum'" type="button" class="metric-detail-button" :data-testid="`segment-change-open-${metric.column}`" @click="segmentChangeMetric = metric.column">Explain change</button>
             </article>
           </section>
 
@@ -156,7 +166,7 @@
             </article>
           </section>
         </template>
-        <section v-else-if="!dashboardViewsOpen" class="empty-metrics" aria-live="polite">
+        <section v-else-if="!dashboardViewsOpen && !segmentChangeMetric" class="empty-metrics" aria-live="polite">
           <h2>Select numeric measures to create KPI cards</h2>
           <p>Choose one or more measures above. Their totals or averages will be compared with the previous {{ period }} days.</p>
         </section>
@@ -202,6 +212,7 @@ import {
 import { buildScorecardSnapshot } from './snapshot'
 import DashboardViews from '../dashboard-views/DashboardViews.vue'
 import { buildDashboardViewHtml } from '../dashboard-views/export'
+import SegmentChange, { type SavedSegmentChangeCard } from '../segment-change/SegmentChange.vue'
 import {
   createDashboardView,
   defaultCards,
@@ -217,6 +228,7 @@ import {
 const emit = defineEmits<{ close: [] }>()
 const storageKey = 'metricdeck.csv-scorecards.v1'
 const table = ref<CsvTable | null>(null)
+const segmentChangeMetric = ref('')
 const csvText = ref('')
 const fileName = ref('')
 const dateColumn = ref('')
@@ -266,6 +278,7 @@ function setFilters(filters: DashboardFilters): void {
 function importCsv(text: string, name: string): void {
   const parsed = parseCsv(text)
   table.value = parsed
+  segmentChangeMetric.value = ''
   csvText.value = text
   fileName.value = name
   dateColumn.value = dateColumns(parsed)[0] ?? parsed.headers[0] ?? ''
@@ -327,6 +340,31 @@ function saveView(name: string): void {
   draftCards.value = view.cards
   shareUrl.value = ''
   persistViews()
+}
+
+function saveSegmentChangeCard(analysis: SavedSegmentChangeCard): void {
+  const id = ['segment-change', analysis.measureColumn, analysis.dimension, analysis.currentPeriod, analysis.previousPeriod].join(':')
+  const card: DashboardCard = { id, kind: 'segment-change', analysis }
+  const view = activeView.value
+  if (view) {
+    const cards = [...view.cards.filter(item => item.id !== id), card]
+    savedViews.value = savedViews.value.map(item => item.id === view.id
+      ? { ...item, cards, updatedAt: new Date().toISOString() }
+      : item)
+    draftCards.value = cards
+  } else {
+    const newView = createDashboardView({
+      name: `${analysis.measureColumn} by ${analysis.dimension}`,
+      filters: viewFilters.value,
+      cards: [...defaultCards(selectedMeasures.value), card]
+    })
+    savedViews.value = [newView, ...savedViews.value]
+    activeViewId.value = newView.id
+    draftCards.value = newView.cards
+  }
+  persistViews()
+  segmentChangeMetric.value = ''
+  dashboardViewsOpen.value = true
 }
 
 function selectView(id: string): void {
@@ -527,6 +565,12 @@ watch(dateColumn, () => {
   selectedMeasures.value = selectedMeasures.value.filter((column) => measureColumns.value.includes(column))
 })
 
+watch([aggregation, selectedMeasures], () => {
+  if (aggregation.value !== 'sum' || !selectedMeasures.value.includes(segmentChangeMetric.value)) {
+    segmentChangeMetric.value = ''
+  }
+})
+
 watch([dateColumn, selectedMeasures, aggregation, period], () => {
   const view = activeView.value
   if (!view || readOnlyShare.value) return
@@ -668,6 +712,7 @@ td { color: var(--csv-soft); }
 .is-neutral { color: var(--csv-muted); }
 .metric-comparison { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--grid-line, rgba(148, 163, 184, 0.12)); color: var(--csv-muted); font-size: 10px; }
 .metric-comparison strong { color: var(--csv-soft); font-size: 12px; }
+.metric-detail-button { margin-top: 12px; border: 1px solid var(--csv-border); border-radius: 7px; padding: 7px 10px; color: var(--csv-accent); background: var(--csv-panel-raised); font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
 .trend-card { min-width: 0; padding: 17px 18px 12px; }
 .trend-heading { margin-bottom: 4px; }
 .trend-heading h2 { font-size: 13px; }

@@ -14,10 +14,27 @@ export interface DashboardFilters {
   period: ReportingPeriod
 }
 
-export interface DashboardCard {
-  id: string
-  kind: 'kpi' | 'chart'
+export interface SegmentChangeCardAnalysis {
+  measureColumn: string
+  dateColumn: string
+  dimension: string
+  currentPeriod: string
+  previousPeriod: string
+  currentTotal: number
+  previousTotal: number
+  totalChange: number
+  segments: Array<{
+    value: string
+    currentValue: number
+    previousValue: number
+    change: number
+    contributionPercent: number | null
+  }>
 }
+
+export type DashboardCard =
+  | { id: string; kind: 'kpi' | 'chart' }
+  | { id: string; kind: 'segment-change'; analysis: SegmentChangeCardAnalysis }
 
 export interface DashboardView {
   id: string
@@ -148,7 +165,24 @@ function isFilters(value: unknown): value is DashboardFilters {
 }
 
 function isCard(value: unknown): value is DashboardCard {
-  return isRecord(value) && typeof value.id === 'string' && (value.kind === 'kpi' || value.kind === 'chart')
+  if (!isRecord(value) || typeof value.id !== 'string') return false
+  if (value.kind === 'kpi' || value.kind === 'chart') return true
+  if (value.kind !== 'segment-change' || !isRecord(value.analysis)) return false
+  const analysis = value.analysis
+  return typeof analysis.measureColumn === 'string' &&
+    typeof analysis.dateColumn === 'string' &&
+    typeof analysis.dimension === 'string' &&
+    typeof analysis.currentPeriod === 'string' &&
+    typeof analysis.previousPeriod === 'string' &&
+    Number.isFinite(analysis.currentTotal) &&
+    Number.isFinite(analysis.previousTotal) &&
+    Number.isFinite(analysis.totalChange) &&
+    Array.isArray(analysis.segments) && analysis.segments.every(segment => isRecord(segment) &&
+      typeof segment.value === 'string' &&
+      Number.isFinite(segment.currentValue) &&
+      Number.isFinite(segment.previousValue) &&
+      Number.isFinite(segment.change) &&
+      (segment.contributionPercent === null || Number.isFinite(segment.contributionPercent)))
 }
 
 function isSnapshotMetric(value: unknown): value is SnapshotMetric {
