@@ -10,6 +10,7 @@ import type { SnapshotMetric } from '../csv-scorecards/snapshot'
 export interface DashboardFilters {
   dateColumn: string
   selectedMeasures: string[]
+  derivedMeasures?: string[]
   aggregation: Aggregation
   period: ReportingPeriod
 }
@@ -73,7 +74,7 @@ export function createDashboardView(
     id: options.id ?? makeId(),
     name: draft.name.trim() || 'Untitled view',
     filters: copyFilters(draft.filters),
-    cards: copyCards(draft.cards ?? defaultCards(draft.filters.selectedMeasures)),
+    cards: copyCards(draft.cards ?? defaultCards([...draft.filters.selectedMeasures, ...(draft.filters.derivedMeasures ?? [])])),
     annotations: [...(draft.annotations ?? [])],
     createdAt: now,
     updatedAt: now
@@ -132,6 +133,7 @@ function copyFilters(filters: DashboardFilters): DashboardFilters {
   return {
     dateColumn: filters.dateColumn,
     selectedMeasures: [...filters.selectedMeasures],
+    derivedMeasures: [...(filters.derivedMeasures ?? [])],
     aggregation: filters.aggregation,
     period: filters.period
   }
@@ -160,6 +162,7 @@ function isFilters(value: unknown): value is DashboardFilters {
   if (!isRecord(value)) return false
   return typeof value.dateColumn === 'string' &&
     Array.isArray(value.selectedMeasures) && value.selectedMeasures.every(item => typeof item === 'string') &&
+    (value.derivedMeasures === undefined || (Array.isArray(value.derivedMeasures) && value.derivedMeasures.every(item => typeof item === 'string'))) &&
     (value.aggregation === 'sum' || value.aggregation === 'average') &&
     (value.period === 7 || value.period === 30 || value.period === 90)
 }
@@ -186,7 +189,11 @@ function isCard(value: unknown): value is DashboardCard {
 }
 
 function isSnapshotMetric(value: unknown): value is SnapshotMetric {
-  return isRecord(value) && typeof value.column === 'string' && isSummary(value.summary)
+  return isRecord(value) && typeof value.column === 'string' &&
+    (value.id === undefined || typeof value.id === 'string') &&
+    (value.format === undefined || ['number', 'currency', 'percent'].includes(String(value.format))) &&
+    (value.currentValueMissing === undefined || typeof value.currentValueMissing === 'boolean') &&
+    isSummary(value.summary)
 }
 
 function isSummary(value: unknown): value is MetricSummary {

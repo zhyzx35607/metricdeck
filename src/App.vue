@@ -1,6 +1,6 @@
 <template>
   <div class="metricdeck-root" :data-theme="themeMode"><slot name="compat" />
-    <CsvScorecards v-if="csvScorecardsOpen" @close="closeCsvScorecards" />
+    <CsvScorecards v-if="csvScorecardsOpen" :derived-metrics="derivedViewMetrics" @close="closeCsvScorecards" />
     <template v-else>
     <AutoScaleStage
       :mode="scaleMode"
@@ -97,7 +97,7 @@
           <!-- Row 1: 4 Executive KPI Ticker Cards -->
           <section class="kpi-strip" aria-label="Key Performance Indicators">
             <KpiTickerCard
-              v-for="kpi in dataset.kpis.slice(0, 4)"
+              v-for="kpi in topKpiMetrics"
               :key="kpi.id"
               :metric="kpi"
               :goal-active="hasGoal(kpi.id)"
@@ -262,6 +262,7 @@ import GoalPacingPanel from './features/goal-pacing/GoalPacingPanel.vue'
 import GoalPacingCard from './features/goal-pacing/GoalPacingCard.vue'
 import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
 import { evaluateFormula, type FormulaEvaluation, type FormulaMetric } from './features/formula-builder/formula'
+import type { SnapshotMetric } from './features/csv-scorecards/snapshot'
 import { loadMetricGoals, saveMetricGoal, type MetricGoal } from './features/goal-pacing/goal'
 import { validateDashboardJson } from './utils/validator'
 import { themes, paletteTokens, type Palette } from './utils/themes'
@@ -312,6 +313,30 @@ const scenarioDerivedMetrics = computed(() => {
   const ids = new Set(derivedMetricDefinitions.value.filter(item => item.scenarioId === dataset.value.id).map(item => item.id))
   return dataset.value.kpis.filter(metric => ids.has(metric.id))
 })
+const topKpiMetrics = computed(() => {
+  const derivedIds = new Set(scenarioDerivedMetrics.value.map(metric => metric.id))
+  return [...scenarioDerivedMetrics.value, ...dataset.value.kpis.filter(metric => !derivedIds.has(metric.id))].slice(0, 4)
+})
+const derivedViewMetrics = computed<SnapshotMetric[]>(() => scenarioDerivedMetrics.value.flatMap(metric => {
+  const definition = derivedMetricDefinitions.value.find(item => item.id === metric.id)
+  if (!definition) return []
+  const result = currentMetricFormula(definition)
+  const multiplier = definition.format === 'percent' ? 100 : 1
+  return [{
+    id: metric.id,
+    column: metric.label,
+    format: definition.format,
+    currentValueMissing: result.value === null,
+    summary: {
+      currentValue: (result.value ?? 0) * multiplier,
+      previousValue: result.previousValue === null ? null : result.previousValue * multiplier,
+      changePercent: result.deltaPercent,
+      currentLabel: 'Current scenario period',
+      previousLabel: 'Previous scenario period',
+      trend: result.sparkline.flatMap((value, index) => value === null ? [] : [{ label: `Period ${index + 1}`, value: value * multiplier }])
+    }
+  }]
+}))
 
 function loadDerivedMetricDefinitions(): DerivedMetricDefinition[] {
   if (typeof localStorage === 'undefined') return []

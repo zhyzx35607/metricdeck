@@ -96,4 +96,30 @@ describe('dashboard views', () => {
       { id: 'revenue', kind: 'chart' }
     ])
   })
+
+  it('saves selected derived metrics as formatted scorecard and chart cards', () => {
+    const view = createDashboardView({
+      name: 'Revenue efficiency',
+      filters: { ...filters, selectedMeasures: [], derivedMeasures: ['derived-revenue-per-order'] }
+    }, { id: 'derived-view', now: '2025-01-12T00:00:00.000Z' })
+    const share = {
+      view,
+      sourceName: 'Revenue Goals',
+      metrics: [{ id: 'derived-revenue-per-order', column: 'Revenue per order', format: 'currency' as const, summary: {
+        currentValue: 90,
+        previousValue: 85,
+        changePercent: 5.9,
+        currentLabel: 'Current scenario period',
+        previousLabel: 'Previous scenario period',
+        trend: [{ label: 'Period 1', value: 85 }, { label: 'Period 2', value: 90 }]
+      } }]
+    }
+
+    expect(view.cards).toEqual([
+      { id: 'derived-revenue-per-order', kind: 'kpi' },
+      { id: 'derived-revenue-per-order', kind: 'chart' }
+    ])
+    expect(deserializeDashboardView(serializeDashboardView(share))).toEqual(share)
+    expect(buildDashboardViewHtml(share)).toContain('$90.00')
+  })
 })

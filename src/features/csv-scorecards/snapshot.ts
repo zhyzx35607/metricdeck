@@ -1,8 +1,11 @@
 import type { Aggregation, MetricSummary } from './data'
 
 export interface SnapshotMetric {
+  id?: string
   column: string
   summary: MetricSummary
+  format?: 'number' | 'currency' | 'percent'
+  currentValueMissing?: boolean
 }
 
 export function buildScorecardSnapshot(

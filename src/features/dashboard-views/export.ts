@@ -1,15 +1,16 @@
 import type { DashboardShare } from './views'
 
 export function buildDashboardViewHtml(share: DashboardShare): string {
-  const metrics = new Map(share.metrics.map(metric => [metric.column, metric]))
+  const metrics = new Map(share.metrics.map(metric => [metric.id ?? metric.column, metric]))
   const cards = share.view.cards.map(card => {
     if (card.kind === 'segment-change') return renderSegmentChange(card.analysis)
     const metric = metrics.get(card.id)
     if (!metric) return ''
-    return card.kind === 'kpi' ? renderKpi(metric.column, metric.summary, share.view.filters.aggregation) : renderChart(metric.column, metric.summary)
+    return card.kind === 'kpi' ? renderKpi(metric, share.view.filters.aggregation) : renderChart(metric)
   }).join('\n')
   const annotations = share.view.annotations.map(note => `<li>${escapeHtml(note)}</li>`).join('')
-  const filterSummary = `${share.view.filters.period} days · ${share.view.filters.aggregation === 'sum' ? 'Sum' : 'Average'} · ${share.view.filters.selectedMeasures.map(escapeHtml).join(', ')}`
+  const selectedMeasures = [...share.view.filters.selectedMeasures, ...(share.view.filters.derivedMeasures ?? [])]
+  const filterSummary = `${share.view.filters.period} days · ${share.view.filters.aggregation === 'sum' ? 'Sum' : 'Average'} · ${selectedMeasures.map(id => escapeHtml(metrics.get(id)?.column ?? id)).join(', ')}`
 
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -28,13 +29,17 @@ ${annotations ? `<section class="notes"><h2>Annotations</h2><ul>${annotations}</
 </main></body></html>`
 }
 
-function renderKpi(column: string, summary: DashboardShare['metrics'][number]['summary'], aggregation: DashboardShare['view']['filters']['aggregation']): string {
-  const previous = summary.previousValue === null ? 'No previous-period data' : formatValue(summary.previousValue)
+function renderKpi(metric: DashboardShare['metrics'][number], aggregation: DashboardShare['view']['filters']['aggregation']): string {
+  const { column, summary } = metric
+  const previous = summary.previousValue === null ? 'No previous-period data' : formatMetricValue(metric, summary.previousValue)
   const change = summary.changePercent === null ? 'Change unavailable' : `${summary.changePercent > 0 ? '+' : ''}${summary.changePercent.toFixed(1)}% vs previous period`
-  return `<article class="card kpi"><div class="card-head"><h2>${escapeHtml(column)}</h2><span class="tag">${aggregation === 'sum' ? 'SUM' : 'AVG'}</span></div><p class="value">${formatValue(summary.currentValue)}</p><p class="change">${escapeHtml(change)}</p><div class="comparison"><span>${escapeHtml(summary.previousLabel)}</span><strong>${escapeHtml(previous)}</strong></div></article>`
+  const current = metric.currentValueMissing ? '—' : formatMetricValue(metric, summary.currentValue)
+  const tag = metric.format ? 'DERIVED' : aggregation === 'sum' ? 'SUM' : 'AVG'
+  return `<article class="card kpi"><div class="card-head"><h2>${escapeHtml(column)}</h2><span class="tag">${tag}</span></div><p class="value">${current}</p><p class="change">${escapeHtml(change)}</p><div class="comparison"><span>${escapeHtml(summary.previousLabel)}</span><strong>${escapeHtml(previous)}</strong></div></article>`
 }
 
-function renderChart(column: string, summary: DashboardShare['metrics'][number]['summary']): string {
+function renderChart(metric: DashboardShare['metrics'][number]): string {
+  const { column, summary } = metric
   const points = summary.trend
   if (!points.length) return `<article class="card chart-card"><h2>${escapeHtml(column)} trend</h2><p class="comparison">No values in this reporting period.</p></article>`
   const values = points.map(point => point.value)
@@ -46,7 +51,7 @@ function renderChart(column: string, summary: DashboardShare['metrics'][number][
     y: 158 - ((point.value - low) / spread) * 124
   }))
   const line = coordinates.map(point => `${point.x},${point.y}`).join(' ')
-  const dots = coordinates.map((point, index) => `<circle class="dot" cx="${point.x}" cy="${point.y}" r="4"><title>${escapeHtml(points[index]!.label)} · ${formatValue(points[index]!.value)}</title></circle>`).join('')
+  const dots = coordinates.map((point, index) => `<circle class="dot" cx="${point.x}" cy="${point.y}" r="4"><title>${escapeHtml(points[index]!.label)} · ${formatMetricValue(metric, points[index]!.value)}</title></circle>`).join('')
   return `<article class="card chart-card"><div class="card-head"><h2>${escapeHtml(column)} trend</h2><span class="tag">${points.length} POINTS</span></div><svg class="chart" viewBox="0 0 640 198" role="img" aria-label="${escapeHtml(column)} time series"><line class="axis" x1="24" y1="34" x2="616" y2="34"/><line class="axis" x1="24" y1="96" x2="616" y2="96"/><line class="axis" x1="24" y1="158" x2="616" y2="158"/><polyline class="line" points="${line}"/>${dots}<text class="chart-label" x="24" y="188">${escapeHtml(points[0]!.label)}</text><text class="chart-label" x="616" y="188" text-anchor="end">${escapeHtml(points.at(-1)!.label)}</text></svg></article>`
 }
 
@@ -65,6 +70,12 @@ function renderSegmentChange(analysis: Extract<DashboardShare['view']['cards'][n
 
 function formatValue(value: number): string {
   return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
+}
+
+function formatMetricValue(metric: DashboardShare['metrics'][number], value: number): string {
+  if (metric.format === 'currency') return value.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  if (metric.format === 'percent') return `${value.toLocaleString('en-US', { maximumFractionDigits: 1 })}%`
+  return formatValue(value)
 }
 
 function escapeHtml(value: string): string {

@@ -51,7 +51,7 @@
             type="submit"
             class="primary-button"
             data-testid="dashboard-view-save"
-            :disabled="!metrics.length || !filters.selectedMeasures.length"
+            :disabled="!metrics.length || (!filters.selectedMeasures.length && !filters.derivedMeasures?.length)"
           >
             Save view
           </button>
@@ -64,7 +64,7 @@
           <article v-for="view in views" :key="view.id" class="saved-view" :class="{ active: view.id === activeViewId }" :data-testid="`dashboard-view-item-${view.id}`">
             <button type="button" class="saved-view-select" :aria-pressed="view.id === activeViewId" @click="emit('select', view.id)">
               <span>{{ view.name }}</span>
-              <small>{{ view.filters.selectedMeasures.length }} metrics · {{ view.filters.period }} days</small>
+            <small>{{ selectedMeasures(view.filters).length }} metrics · {{ view.filters.period }} days</small>
             </button>
             <div class="saved-view-tools">
               <button type="button" :aria-label="`Rename ${view.name}`" @click="beginRename(view.id, view.name)">Rename</button>
@@ -88,7 +88,7 @@
       </div>
       <div>
         <span class="summary-label">Metrics</span>
-        <strong>{{ currentView.filters.selectedMeasures.join(', ') || 'None selected' }}</strong>
+        <strong>{{ selectedMeasures(currentView.filters).map(metricLabel).join(', ') || 'None selected' }}</strong>
       </div>
     </div>
 
@@ -118,9 +118,9 @@
         <template v-if="card.kind === 'kpi'">
           <div class="card-heading">
             <h3>{{ metricFor(card.id)?.column }}</h3>
-            <span>{{ aggregationLabel }}</span>
+            <span>{{ metricFor(card.id)?.format ? 'DERIVED' : aggregationLabel }}</span>
           </div>
-          <p class="metric-value">{{ formatValue(metricFor(card.id)?.summary.currentValue ?? 0) }}</p>
+          <p class="metric-value">{{ metricFor(card.id)?.currentValueMissing ? '—' : formatMetricValue(metricFor(card.id), metricFor(card.id)?.summary.currentValue ?? 0) }}</p>
           <p class="metric-change" :class="changeClass(metricFor(card.id)?.summary.changePercent ?? null)">
             {{ formatChange(metricFor(card.id)?.summary.changePercent ?? null) }}
           </p>
@@ -146,7 +146,7 @@
               :cx="chartCoordinates(card.id)[pointIndex]?.x"
               :cy="chartCoordinates(card.id)[pointIndex]?.y"
               r="4"
-            ><title>{{ point.label }} · {{ formatValue(point.value) }}</title></circle>
+            ><title>{{ point.label }} · {{ formatMetricValue(metricFor(card.id), point.value) }}</title></circle>
             <text class="axis-label" x="30" y="207">{{ metricFor(card.id)?.summary.trend[0]?.label }}</text>
             <text class="axis-label" x="610" y="207" text-anchor="end">{{ metricFor(card.id)?.summary.trend.at(-1)?.label }}</text>
           </svg>
@@ -233,12 +233,12 @@ const displayedAnnotations = computed(() => currentView.value?.annotations ?? pr
 const aggregationLabel = computed(() => (currentView.value?.filters.aggregation ?? props.filters.aggregation) === 'sum' ? 'SUM' : 'AVG')
 const filterSummary = computed(() => {
   const filters = currentView.value?.filters ?? props.filters
-  return `${filters.dateColumn || 'No date field'} · Last ${filters.period} days · ${filters.aggregation === 'sum' ? 'Sum' : 'Average'}`
+  return `${filters.dateColumn || 'Scenario metrics'} · Last ${filters.period} days · ${filters.aggregation === 'sum' ? 'Sum' : 'Average'}`
 })
 
 const visibleCards = computed(() => {
-  const measures = new Set(props.metrics.map(metric => metric.column))
-  const cards = currentView.value?.cards ?? props.draftCards ?? defaultCards(props.filters.selectedMeasures)
+  const measures = new Set(props.metrics.map(metric => metric.id ?? metric.column))
+  const cards = currentView.value?.cards ?? props.draftCards ?? defaultCards(selectedMeasures(props.filters))
   const allowed = cards.filter(card => measures.has(card.kind === 'segment-change' ? card.analysis.measureColumn : card.id))
   const known = new Set(allowed.map(cardKey))
   const missing = defaultCards([...measures]).filter(card => !known.has(cardKey(card)))
@@ -246,7 +246,21 @@ const visibleCards = computed(() => {
 })
 
 function metricFor(id: string): SnapshotMetric | undefined {
-  return props.metrics.find(metric => metric.column === id)
+  return props.metrics.find(metric => (metric.id ?? metric.column) === id)
+}
+
+function selectedMeasures(filters: DashboardFilters): string[] {
+  return [...filters.selectedMeasures, ...(filters.derivedMeasures ?? [])]
+}
+
+function metricLabel(id: string): string {
+  return metricFor(id)?.column ?? id
+}
+
+function formatMetricValue(metric: SnapshotMetric | undefined, value: number): string {
+  if (metric?.format === 'currency') return value.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  if (metric?.format === 'percent') return `${value.toLocaleString('en-US', { maximumFractionDigits: 1 })}%`
+  return formatValue(value)
 }
 
 function cardKey(card: DashboardCard): string {
@@ -350,8 +364,9 @@ function changeClass(value: number | null): string {
 }
 
 function previousValue(id: string): string {
-  const value = metricFor(id)?.summary.previousValue
-  return value === null || value === undefined ? 'No data' : formatValue(value)
+  const metric = metricFor(id)
+  const value = metric?.summary.previousValue
+  return value === null || value === undefined ? 'No data' : formatMetricValue(metric, value)
 }
 
 async function copyShareUrl(): Promise<void> {

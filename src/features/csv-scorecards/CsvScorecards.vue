@@ -9,7 +9,7 @@
       <div class="header-actions">
         <p v-if="!readOnlyShare" class="save-status" role="status">{{ saveStatus }}</p>
         <button
-          v-if="!readOnlyShare && (metrics.length || savedViews.length)"
+          v-if="!readOnlyShare && (viewMetrics.length || derivedMetrics.length || savedViews.length)"
           class="back-button"
           type="button"
           data-testid="dashboard-view-open"
@@ -45,6 +45,17 @@
         </div>
         <p v-if="fileName" class="file-name" data-testid="csv-file-name">{{ fileName }} · {{ table?.rows.length ?? 0 }} rows</p>
         <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
+      </section>
+
+      <section v-if="derivedMetrics.length" class="derived-measures-panel" aria-label="Derived metrics for dashboard views">
+        <div>
+          <p class="eyebrow">Formula metrics</p>
+          <h2>Add saved derived metrics to dashboard views</h2>
+        </div>
+        <label v-for="metric in derivedMetrics" :key="metric.id ?? metric.column" class="measure-option">
+          <input v-model="selectedDerivedMeasures" type="checkbox" :value="metric.id ?? metric.column" :data-testid="`derived-view-measure-${metric.id ?? metric.column}`" />
+          <span>{{ metric.column }}</span>
+        </label>
       </section>
 
       <template v-if="table">
@@ -210,6 +221,7 @@ import {
   type TrendPoint
 } from './data'
 import { buildScorecardSnapshot } from './snapshot'
+import type { SnapshotMetric } from './snapshot'
 import DashboardViews from '../dashboard-views/DashboardViews.vue'
 import { buildDashboardViewHtml } from '../dashboard-views/export'
 import SegmentChange, { type SavedSegmentChangeCard } from '../segment-change/SegmentChange.vue'
@@ -225,6 +237,7 @@ import {
   type DashboardView
 } from '../dashboard-views/views'
 
+const props = withDefaults(defineProps<{ derivedMetrics?: SnapshotMetric[] }>(), { derivedMetrics: () => [] })
 const emit = defineEmits<{ close: [] }>()
 const storageKey = 'metricdeck.csv-scorecards.v1'
 const table = ref<CsvTable | null>(null)
@@ -233,6 +246,7 @@ const csvText = ref('')
 const fileName = ref('')
 const dateColumn = ref('')
 const selectedMeasures = ref<string[]>([])
+const selectedDerivedMeasures = ref<string[]>([])
 const aggregation = ref<Aggregation>('sum')
 const period = ref<ReportingPeriod>(30)
 const errorMessage = ref('')
@@ -245,6 +259,7 @@ const draftAnnotations = ref<string[]>([])
 const shareUrl = ref('')
 const readOnlyShare = ref<DashboardShare | null>(typeof window === 'undefined' ? null : deserializeDashboardView(window.location.href))
 const viewStorageKey = 'metricdeck.dashboard-views.v1'
+const derivedMetrics = computed(() => props.derivedMetrics)
 
 const measureColumns = computed(() => table.value
   ? numericColumns(table.value).filter((column) => column !== dateColumn.value)
@@ -260,10 +275,15 @@ const metrics = computed(() => {
 const viewFilters = computed<DashboardFilters>(() => readOnlyShare.value?.view.filters ?? ({
   dateColumn: dateColumn.value,
   selectedMeasures: [...selectedMeasures.value],
+  derivedMeasures: [...selectedDerivedMeasures.value],
   aggregation: aggregation.value,
   period: period.value
 }))
-const viewMetrics = computed(() => readOnlyShare.value?.metrics ?? metrics.value)
+const viewMetrics = computed(() => {
+  if (readOnlyShare.value) return readOnlyShare.value.metrics
+  const selected = new Set(selectedDerivedMeasures.value)
+  return [...metrics.value, ...props.derivedMetrics.filter(metric => selected.has(metric.id ?? metric.column))]
+})
 const activeView = computed(() => savedViews.value.find(view => view.id === activeViewId.value) ?? null)
 const viewList = computed(() => readOnlyShare.value ? [readOnlyShare.value.view] : savedViews.value)
 const viewAnnotations = computed(() => readOnlyShare.value?.view.annotations ?? activeView.value?.annotations ?? draftAnnotations.value)
@@ -271,6 +291,7 @@ const viewAnnotations = computed(() => readOnlyShare.value?.view.annotations ?? 
 function setFilters(filters: DashboardFilters): void {
   dateColumn.value = filters.dateColumn
   selectedMeasures.value = [...filters.selectedMeasures]
+  selectedDerivedMeasures.value = [...(filters.derivedMeasures ?? [])]
   aggregation.value = filters.aggregation
   period.value = filters.period
 }
@@ -327,11 +348,11 @@ function persistViews(): void {
 }
 
 function saveView(name: string): void {
-  if (!metrics.value.length) return
+  if (!viewMetrics.value.length) return
   const view = createDashboardView({
     name,
     filters: viewFilters.value,
-    cards: draftCards.value.length ? draftCards.value : defaultCards(selectedMeasures.value),
+    cards: draftCards.value.length ? draftCards.value : defaultCards([...selectedMeasures.value, ...selectedDerivedMeasures.value]),
     annotations: draftAnnotations.value
   })
   savedViews.value = [view, ...savedViews.value]
@@ -356,7 +377,7 @@ function saveSegmentChangeCard(analysis: SavedSegmentChangeCard): void {
     const newView = createDashboardView({
       name: `${analysis.measureColumn} by ${analysis.dimension}`,
       filters: viewFilters.value,
-      cards: [...defaultCards(selectedMeasures.value), card]
+      cards: [...defaultCards([...selectedMeasures.value, ...selectedDerivedMeasures.value]), card]
     })
     savedViews.value = [newView, ...savedViews.value]
     activeViewId.value = newView.id
@@ -442,7 +463,7 @@ function currentShare(): DashboardShare | null {
   return {
     view: { ...view, filters: viewFilters.value, cards: [...view.cards] },
     sourceName: fileName.value,
-    metrics: metrics.value
+    metrics: viewMetrics.value
   }
 }
 
@@ -514,6 +535,7 @@ function persistDashboard(): void {
       fileName: fileName.value,
       dateColumn: dateColumn.value,
       selectedMeasures: selectedMeasures.value,
+      selectedDerivedMeasures: selectedDerivedMeasures.value,
       aggregation: aggregation.value,
       period: period.value
     }))
@@ -533,6 +555,7 @@ function restoreDashboard(): void {
       fileName?: string
       dateColumn?: string
       selectedMeasures?: string[]
+      selectedDerivedMeasures?: string[]
       aggregation?: Aggregation
       period?: ReportingPeriod
     }
@@ -541,6 +564,8 @@ function restoreDashboard(): void {
     if (table.value?.headers.includes(settings.dateColumn ?? '')) dateColumn.value = settings.dateColumn!
     const availableMeasures = measureColumns.value
     selectedMeasures.value = (settings.selectedMeasures ?? []).filter((column) => availableMeasures.includes(column))
+    const availableDerivedMeasures = new Set(props.derivedMetrics.map(metric => metric.id ?? metric.column))
+    selectedDerivedMeasures.value = (settings.selectedDerivedMeasures ?? []).filter(id => availableDerivedMeasures.has(id))
     if (settings.aggregation === 'average' || settings.aggregation === 'sum') aggregation.value = settings.aggregation
     if (settings.period === 7 || settings.period === 30 || settings.period === 90) period.value = settings.period
     saveStatus.value = 'Saved on this device'
@@ -560,7 +585,7 @@ function restoreViews(): void {
   }
 }
 
-watch([csvText, dateColumn, selectedMeasures, aggregation, period], persistDashboard, { deep: true })
+watch([csvText, dateColumn, selectedMeasures, selectedDerivedMeasures, aggregation, period], persistDashboard, { deep: true })
 watch(dateColumn, () => {
   selectedMeasures.value = selectedMeasures.value.filter((column) => measureColumns.value.includes(column))
 })
@@ -571,7 +596,7 @@ watch([aggregation, selectedMeasures], () => {
   }
 })
 
-watch([dateColumn, selectedMeasures, aggregation, period], () => {
+watch([dateColumn, selectedMeasures, selectedDerivedMeasures, aggregation, period], () => {
   const view = activeView.value
   if (!view || readOnlyShare.value) return
   savedViews.value = savedViews.value.map(item => item.id === view.id
@@ -653,6 +678,7 @@ onMounted(restoreDashboard)
 .header-actions { gap: 16px; }
 .scorecards-content { display: grid; gap: 16px; max-width: 1600px; margin: auto; }
 .setup-panel,
+.derived-measures-panel,
 .configuration-panel,
 .data-preview,
 .metric-card,
@@ -664,6 +690,9 @@ onMounted(restoreDashboard)
   background: var(--csv-panel);
   box-shadow: var(--shadow-panel, 0 14px 34px -12px rgba(2, 6, 23, 0.72));
 }
+.derived-measures-panel { display:flex; align-items:center; flex-wrap:wrap; gap:12px 20px; padding:14px 18px; }
+.derived-measures-panel > div { min-width:240px; margin-right:auto; }
+.derived-measures-panel h2 { margin:0; font-size:14px; }
 
 .setup-panel { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px 28px; padding: 22px 24px; }
 .upload-copy h2 { margin: 3px 0 7px; font-size: 17px; }
