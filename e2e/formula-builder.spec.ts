@@ -44,6 +44,7 @@ test('creates, previews, saves, places, and reloads a derived revenue metric', a
   await warningThreshold.fill('89')
   await expect(page.getByTestId('metric-status-derived-revenue-per-order')).toHaveText('WARNING')
   const annotationMetric = page.locator('.annotation-details select')
+  await page.locator('.annotation-details summary').click()
   await expect(annotationMetric.locator('option[value="derived-revenue-per-order"]')).toHaveText('Revenue per order')
   await annotationMetric.selectOption('derived-revenue-per-order')
 

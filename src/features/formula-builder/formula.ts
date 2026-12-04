@@ -2,7 +2,7 @@ export interface FormulaMetric {
   id: string
   label: string
   value: number | null
-  sparkline: number[]
+  sparkline: Array<number | null>
   unit: string
 }
 

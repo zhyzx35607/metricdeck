@@ -27,6 +27,19 @@ describe('formula builder evaluation', () => {
     expect(result.denominator).toEqual({ label: 'Completed orders', value: 30 })
   })
 
+  it('shows the component values for compound ratios and preserves missing periods', () => {
+    const result = evaluateFormula('({gross-revenue} - {refunds}) / {completed-orders}', metrics)
+    const withGap = metrics.map(metric => metric.id === 'refunds'
+      ? { ...metric, value: null, sparkline: [2, null, 6] }
+      : metric)
+    const missing = evaluateFormula('percent({refunds}, {completed-orders})', withGap)
+
+    expect(result.numerator).toEqual({ label: '(Gross revenue - Refunds)', value: 1194 })
+    expect(result.denominator).toEqual({ label: 'Completed orders', value: 30 })
+    expect(missing.value).toBeNull()
+    expect(missing.sparkline).toEqual([0.1, null, 0.2])
+  })
+
   it('propagates missing values and division by zero, and reports invalid references', () => {
     const zeroOrders = metrics.map(metric => metric.id === 'completed-orders'
       ? { ...metric, value: 0, sparkline: [0, 0, 0] }

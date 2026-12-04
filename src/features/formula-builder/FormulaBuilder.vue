@@ -56,6 +56,10 @@
             @click="updateExpressionSelection"
             @keyup="updateExpressionSelection"
           />
+          <p class="formula-readable" data-testid="formula-readable">
+            <span>Readable formula</span>
+            <strong>{{ readableFormula || 'Choose metrics and operators to begin.' }}</strong>
+          </p>
           <div class="operator-row" aria-label="Formula operators">
             <button v-for="operator in operators" :key="operator.label" :data-testid="`formula-operator-${operator.testId}`" type="button" @click="insertOperator(operator.value)">{{ operator.label }}</button>
             <button type="button" class="percent-operator" data-testid="formula-operator-percent" @click="insertOperator('percent(, )')">% of</button>
@@ -64,8 +68,9 @@
 
           <div class="save-fields">
             <div class="form-field">
-              <label for="formula-label">Metric name</label>
+              <label for="formula-label">Display name / alias</label>
               <input id="formula-label" v-model="label" class="builder-input" maxlength="60" data-testid="formula-label" />
+              <small class="field-help">This name appears in scorecards, charts, alerts, and saved views.</small>
             </div>
             <div class="form-field format-field">
               <label for="formula-format">Format</label>
@@ -83,10 +88,11 @@
             <div>
               <p class="builder-eyebrow">Live preview</p>
               <h3>{{ label.trim() || 'New metric' }}</h3>
+              <p class="preview-formula">{{ readableFormula || 'Formula preview' }}</p>
             </div>
             <span class="preview-period">Current period</span>
           </div>
-          <div class="preview-value-row">
+          <div class="preview-value-row" aria-live="polite" aria-atomic="true">
             <strong class="preview-value" data-testid="formula-preview-value">{{ formattedValue }}</strong>
             <span v-if="format === 'currency' && hasValue" class="preview-unit">USD</span>
             <span v-else-if="format === 'number' && result.value !== null" class="preview-unit">{{ resultUnit }}</span>
@@ -121,7 +127,7 @@
               <strong data-testid="formula-preview-denominator">{{ result.denominator.label }} · {{ formatMetricValue(result.denominator.value) }}</strong>
             </div>
           </div>
-          <p class="null-note" data-testid="formula-missing-data">Missing values and division by zero display as —. A period with missing inputs is omitted from the trend.</p>
+          <p class="null-note" data-testid="formula-missing-data">Missing inputs and division by zero display as —. A period with missing inputs is omitted from the trend; the current value and previous-period comparison update as the formula changes.</p>
         </aside>
       </div>
 
@@ -191,6 +197,10 @@ const filteredMetrics = computed(() => {
   const query = search.value.trim().toLocaleLowerCase()
   return props.metrics.filter(metric => !query || `${metric.label} ${metric.id}`.toLocaleLowerCase().includes(query))
 })
+const readableFormula = computed(() => expression.value.replace(/\{([^}]+)\}/g, (reference, id: string) => {
+  const metric = props.metrics.find(item => item.id === id.trim())
+  return metric?.label ?? reference
+}))
 const result = computed(() => evaluateFormula(expression.value, props.metrics))
 const formulaError = computed(() => result.value.error ?? '')
 const hasValue = computed(() => result.value.value !== null && Number.isFinite(result.value.value))
@@ -354,6 +364,9 @@ function saveFormula(): void {
 .empty-search { grid-column: 1 / -1; margin: 5px 0; color: var(--text-muted); font-size: 11px; }
 .expression-heading { margin-top: 0; }
 .expression-input { min-height: 90px; resize: vertical; color: var(--accent-primary); font: 12px/1.6 ui-monospace, SFMono-Regular, monospace; }
+.formula-readable { display: grid; gap: 4px; margin: 7px 0 0; padding: 8px 10px; border-left: 2px solid color-mix(in srgb, var(--accent-primary) 55%, transparent); background: color-mix(in srgb, var(--accent-primary) 5%, transparent); }
+.formula-readable span { color: var(--text-muted); font-size: 9px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.formula-readable strong { overflow-wrap: anywhere; color: var(--text-secondary); font: 11px/1.45 ui-monospace, SFMono-Regular, monospace; }
 .operator-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .operator-row button { min-width: 34px; padding: 6px 10px; border: 1px solid var(--border-panel); border-radius: 7px; background: var(--bg-subtle); color: var(--text-primary); font-size: 12px; font-weight: 700; cursor: pointer; }
 .operator-row button:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
@@ -362,10 +375,12 @@ function saveFormula(): void {
 .save-fields { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 12px; margin-top: 18px; }
 .form-field { display: grid; gap: 6px; }
 .form-field label { color: var(--text-secondary); font-size: 11px; font-weight: 700; }
+.field-help { color: var(--text-muted); font-size: 9px; line-height: 1.4; }
 
 .formula-preview { display: flex; flex-direction: column; min-height: 390px; padding: 17px; border: 1px solid var(--border-panel); border-radius: 13px; background: var(--bg-subtle); }
 .preview-heading { display: flex; justify-content: space-between; gap: 10px; }
 .preview-heading h3 { font-size: 14px; }
+.preview-formula { max-width: 350px; margin: 5px 0 0; overflow: hidden; color: var(--text-muted); font: 9px/1.4 ui-monospace, SFMono-Regular, monospace; text-overflow: ellipsis; white-space: nowrap; }
 .preview-period { align-self: flex-start; padding: 5px 8px; border: 1px solid var(--border-panel); border-radius: 20px; color: var(--text-muted); font-size: 9px; white-space: nowrap; }
 .preview-value-row { display: flex; align-items: baseline; gap: 8px; margin-top: 20px; }
 .preview-value { color: var(--text-primary); font-size: 35px; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
