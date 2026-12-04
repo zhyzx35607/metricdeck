@@ -77,6 +77,10 @@
                 CSV Scorecards
               </button>
 
+              <button type="button" class="ctrl-btn" data-testid="formula-builder-open" @click="formulaBuilderOpen = true">
+                Create metric
+              </button>
+
               <button type="button" class="ctrl-btn" aria-label="Keyboard shortcuts" @click="help?.showModal()">?</button>
               <button type="button" class="ctrl-btn" data-testid="edit-mode-toggle" @click="editMode = !editMode">{{ editMode ? 'Done editing' : 'Edit layout' }}</button>
               <button
@@ -114,6 +118,47 @@
             @add-annotation="addAnnotation"
             @export-annotations="handleExportAnnotations"
           />
+
+          <section v-if="scenarioDerivedMetrics.length" class="derived-metrics-grid" aria-label="Derived metrics">
+            <article
+              v-for="metric in scenarioDerivedMetrics"
+              :key="metric.id"
+              class="deck-panel derived-metric-card"
+              :data-testid="`derived-scorecard-${metric.id}`"
+            >
+              <div class="derived-metric-summary">
+                <div class="derived-metric-heading">
+                  <div>
+                    <p class="derived-metric-eyebrow">DERIVED METRIC</p>
+                    <h2>{{ metric.label }}</h2>
+                  </div>
+                  <span class="derived-metric-change" :class="{ 'is-negative': metric.deltaPercent < 0 }">
+                    {{ metric.deltaPercent >= 0 ? '+' : '' }}{{ metric.deltaPercent.toFixed(1) }}%
+                  </span>
+                </div>
+                <p class="derived-metric-value">
+                  {{ formatDerivedValue(metric) }} <span>{{ metric.unit }}</span>
+                </p>
+                <p class="derived-metric-formula">{{ formulaLabel(metric.id) }}</p>
+                <p v-if="formulaEvaluation(metric.id)?.numerator && formulaEvaluation(metric.id)?.denominator" class="derived-metric-ratio">
+                  {{ formulaEvaluation(metric.id)?.numerator?.label }} {{ formatOperand(formulaEvaluation(metric.id)?.numerator?.value) }}
+                  ÷ {{ formulaEvaluation(metric.id)?.denominator?.label }} {{ formatOperand(formulaEvaluation(metric.id)?.denominator?.value) }}
+                </p>
+                <p v-else class="derived-metric-ratio">Missing inputs produce no value.</p>
+              </div>
+              <div class="derived-metric-chart" :data-testid="`derived-chart-${metric.id}`">
+                <span>{{ metric.label }} trend</span>
+                <svg viewBox="0 0 320 92" role="img" :aria-label="`${metric.label} trend chart`">
+                  <line x1="8" y1="12" x2="312" y2="12" />
+                  <line x1="8" y1="46" x2="312" y2="46" />
+                  <line x1="8" y1="80" x2="312" y2="80" />
+                  <polyline v-if="derivedChartPoints(metric)" :points="derivedChartPoints(metric)" />
+                  <text v-if="metric.value !== null" x="310" y="10" text-anchor="end">{{ formatDerivedValue(metric) }} {{ metric.unit }}</text>
+                  <text v-else x="160" y="50" text-anchor="middle">No current value</text>
+                </svg>
+              </div>
+            </article>
+          </section>
 
           <LayoutEditor :editing="editMode" :scenario="String(dataset.id)">
             <template #default="{ kind }">
@@ -182,6 +227,12 @@
       @export-html="handleExportHtml"
       @export-png="handleExportPng"
     />
+    <FormulaBuilder
+      :open="formulaBuilderOpen"
+      :metrics="dataset.kpis"
+      @close="formulaBuilderOpen = false"
+      @save="saveDerivedMetric"
+    />
     </template>
   </div>
 </template>
@@ -209,13 +260,16 @@ import MetricAlertCenter from './features/metric-alerts/MetricAlertCenter.vue'
 import CsvScorecards from './features/csv-scorecards/CsvScorecards.vue'
 import GoalPacingPanel from './features/goal-pacing/GoalPacingPanel.vue'
 import GoalPacingCard from './features/goal-pacing/GoalPacingCard.vue'
+import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
+import { evaluateFormula, type FormulaEvaluation, type FormulaMetric } from './features/formula-builder/formula'
 import { loadMetricGoals, saveMetricGoal, type MetricGoal } from './features/goal-pacing/goal'
 import { validateDashboardJson } from './utils/validator'
 import { themes, paletteTokens, type Palette } from './utils/themes'
 import { cloneScenarioDataset } from './data/presets'
-import type { DashboardDataset, ScaleMode, ScenarioId, ThemeMode } from './types/dashboard'
+import type { DashboardDataset, KpiMetric, ScaleMode, ScenarioId, ThemeMode } from './types/dashboard'
 import { exportAnnotationsCsv, type MetricAnnotation } from './features/metric-alerts/annotations'
 import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from './features/metric-alerts/thresholds'
+import { buildSparklinePolyline } from './utils/geometry'
 import {
   captureStageSvg,
   exportStagePng,
@@ -223,13 +277,25 @@ import {
   triggerFileDownload
 } from './utils/snapshot'
 
+type DerivedMetricFormat = 'number' | 'currency' | 'percent'
+interface DerivedMetricDefinition {
+  id: string
+  label: string
+  formula: string
+  format: DerivedMetricFormat
+  scenarioId: string
+}
+
+const derivedMetricStorageKey = 'metricdeck.derived-metrics.v1'
+const derivedMetricDefinitions = ref<DerivedMetricDefinition[]>(loadDerivedMetricDefinitions())
 const activeScenario = ref<ScenarioId>('smart-campus')
-const dataset = ref<DashboardDataset>(cloneScenarioDataset('smart-campus'))
+const dataset = ref<DashboardDataset>(withDerivedMetrics(cloneScenarioDataset('smart-campus'), derivedMetricDefinitions.value))
 const csvScorecardsOpen = ref(typeof window !== 'undefined' && window.location.hash.startsWith('#dashboard-view='))
 const themeMode = ref<ThemeMode>('cyber-dark')
 const scaleMode = ref<ScaleMode>('fit')
 const liveStreamEnabled = ref<boolean>(false)
 const drawerOpen = ref<boolean>(false)
+const formulaBuilderOpen = ref(false)
 const editMode = ref(false)
 const help = ref<HTMLDialogElement>()
 const metricDetailDialog = ref<HTMLDialogElement>()
@@ -242,6 +308,95 @@ const chartComponents = {rose:DonutRoseChart,alerts:AlertFeedTicker,spatial:Spat
 const cockpitDomRef = ref<HTMLElement | null>(null)
 const metricGoals = ref<MetricGoal[]>(loadMetricGoals())
 const selectedMetric = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
+const scenarioDerivedMetrics = computed(() => {
+  const ids = new Set(derivedMetricDefinitions.value.filter(item => item.scenarioId === dataset.value.id).map(item => item.id))
+  return dataset.value.kpis.filter(metric => ids.has(metric.id))
+})
+
+function loadDerivedMetricDefinitions(): DerivedMetricDefinition[] {
+  if (typeof localStorage === 'undefined') return []
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(derivedMetricStorageKey) ?? '[]')
+    if (!Array.isArray(saved)) return []
+    return saved.filter((item): item is DerivedMetricDefinition =>
+      typeof item?.id === 'string' && typeof item.label === 'string' && typeof item.formula === 'string' &&
+      ['number', 'currency', 'percent'].includes(item.format) && typeof item.scenarioId === 'string'
+    )
+  } catch {
+    return []
+  }
+}
+
+function withDerivedMetrics(source: DashboardDataset, definitions: DerivedMetricDefinition[]): DashboardDataset {
+  const derivedIds = new Set(definitions.map(item => item.id))
+  const baseMetrics = source.kpis.filter(metric => !derivedIds.has(metric.id))
+  const kpis = [...baseMetrics]
+  for (const definition of definitions.filter(item => item.scenarioId === source.id)) {
+    const result = evaluateFormula(definition.formula, kpis)
+    if (result.error) continue
+    const multiplier = definition.format === 'percent' ? 100 : 1
+    kpis.push({
+      id: definition.id,
+      label: definition.label,
+      value: result.value === null ? null : result.value * multiplier,
+      unit: definition.format === 'currency' ? '$' : definition.format === 'percent' ? '%' : '',
+      decimals: definition.format === 'currency' ? 2 : definition.format === 'percent' ? 1 : 2,
+      deltaPercent: result.deltaPercent ?? 0,
+      sparkline: result.sparkline.map(value => value === null ? Number.NaN : value * multiplier),
+      accent: '#a78bfa'
+    })
+  }
+  return { ...source, kpis }
+}
+
+function toFormulaMetrics(metrics: KpiMetric[]): FormulaMetric[] {
+  return metrics.map(({ id, label, value, sparkline, unit }) => ({ id, label, value, sparkline, unit }))
+}
+
+function currentMetricFormula(definition: DerivedMetricDefinition): FormulaEvaluation {
+  return evaluateFormula(definition.formula, toFormulaMetrics(dataset.value.kpis))
+}
+
+function formulaEvaluation(metricId: string): FormulaEvaluation | undefined {
+  const definition = derivedMetricDefinitions.value.find(item => item.id === metricId)
+  return definition ? currentMetricFormula(definition) : undefined
+}
+
+function formulaLabel(metricId: string): string {
+  const definition = derivedMetricDefinitions.value.find(item => item.id === metricId)
+  if (!definition) return ''
+  const labels = new Map(dataset.value.kpis.map(metric => [metric.id, metric.label]))
+  return definition.formula.replace(/\{([^}]+)\}/g, (_reference, id: string) => labels.get(id) ?? `{${id}}`)
+}
+
+function formatDerivedValue(metric: KpiMetric): string {
+  if (metric.value === null) return '—'
+  return metric.value.toLocaleString('en-US', { maximumFractionDigits: metric.decimals ?? 2, minimumFractionDigits: metric.decimals ?? 0 })
+}
+
+function formatOperand(value: number | null | undefined): string {
+  return value === null || value === undefined ? 'No data' : value.toLocaleString('en-US', { maximumFractionDigits: 2 })
+}
+
+function derivedChartPoints(metric: KpiMetric): string {
+  return buildSparklinePolyline(metric.sparkline, 304, 76, 4)
+}
+
+function saveDerivedMetric(draft: { label: string; formula: string; format: DerivedMetricFormat }): void {
+  const label = draft.label.trim()
+  const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'metric'
+  let id = `derived-${slug}`
+  let suffix = 2
+  while (derivedMetricDefinitions.value.some(item => item.id === id)) {
+    id = `derived-${slug}-${suffix}`
+    suffix += 1
+  }
+  const definition: DerivedMetricDefinition = { id, label, formula: draft.formula, format: draft.format, scenarioId: String(dataset.value.id) }
+  derivedMetricDefinitions.value = [...derivedMetricDefinitions.value, definition]
+  localStorage.setItem(derivedMetricStorageKey, JSON.stringify(derivedMetricDefinitions.value))
+  dataset.value = withDerivedMetrics(dataset.value, derivedMetricDefinitions.value)
+  formulaBuilderOpen.value = false
+}
 const metricRules = computed(() => dataset.value.metricThresholds ?? [])
 const annotationList = computed(() => dataset.value.annotations ?? [])
 const consecutiveMissing = ref<Record<string, number>>({})
@@ -357,7 +512,7 @@ watch(themeMode, (next) => syncDocumentTheme(next), { immediate: true })
 
 function switchScenario(id: ScenarioId): void {
   activeScenario.value = id
-  dataset.value = cloneScenarioDataset(id)
+  dataset.value = withDerivedMetrics(cloneScenarioDataset(id), derivedMetricDefinitions.value)
 }
 
 function hasGoal(metricId: string): boolean {
@@ -394,7 +549,7 @@ function cycleScaleMode(): void {
 }
 
 function handleApplyCustomDataset(custom: DashboardDataset): void {
-  dataset.value = JSON.parse(JSON.stringify(custom)) as DashboardDataset
+  dataset.value = withDerivedMetrics(JSON.parse(JSON.stringify(custom)) as DashboardDataset, derivedMetricDefinitions.value)
 }
 
 function closeCsvScorecards(): void {
@@ -432,7 +587,8 @@ function simulateTelemetryTick(): void {
   const next = JSON.parse(JSON.stringify(dataset.value)) as DashboardDataset
   next.updatedAt = `${now.toISOString().slice(0, 19).replace('T', ' ')} UTC`
 
-  next.kpis = next.kpis.map((kpi) => {
+  const derivedIds = new Set(derivedMetricDefinitions.value.map(item => item.id))
+  next.kpis = next.kpis.filter(metric => !derivedIds.has(metric.id)).map((kpi) => {
     if (kpi.value === null) return kpi
     const jitter = (Math.random() - 0.46) * (kpi.value * 0.015)
     const decimals = kpi.decimals ?? 0
@@ -466,7 +622,7 @@ function simulateTelemetryTick(): void {
     next.trend.points = [...next.trend.points.slice(1), nextPoint]
   }
 
-  dataset.value = next
+  dataset.value = withDerivedMetrics(next, derivedMetricDefinitions.value)
 }
 
 let stopTelemetry: (() => void) | undefined
@@ -490,7 +646,7 @@ watch([liveStreamEnabled, streamSource], ([running, source]) => {
     },
     fallback: () => { simulateTelemetryTick(); return dataset.value },
     sample: value => {
-      dataset.value = value
+      dataset.value = withDerivedMetrics(value, derivedMetricDefinitions.value)
       liveClock.value = new Date().toISOString().slice(11, 19) + ' UTC'
     },
     status: value => streamStatus.value = value
@@ -543,7 +699,7 @@ onBeforeUnmount(() => {
   height: 1080px;
   padding: 20px 26px 24px;
   display: grid;
-  grid-template-rows: 68px 132px 88px 1fr;
+  grid-template-rows: 68px 132px 88px auto minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -694,6 +850,24 @@ onBeforeUnmount(() => {
 .metric-observations p { margin:4px 0 8px; color:var(--text-muted); font-size:10px; }
 .metric-observations table { width:100%; border-collapse:collapse; font-size:10px; font-variant-numeric:tabular-nums; }
 .metric-observations th,.metric-observations td { padding:4px 6px; border-top:1px solid var(--grid-line); text-align:left; }
+
+.derived-metrics-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:12px; min-height:142px; max-height:190px; }
+.derived-metric-card { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); align-items:center; gap:20px; min-width:0; padding:12px 16px; overflow:hidden; }
+.derived-metric-summary { min-width:0; }
+.derived-metric-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.derived-metric-eyebrow { margin:0; color:var(--accent-primary); font:700 9px ui-monospace,monospace; letter-spacing:.1em; }
+.derived-metric-heading h2 { margin:3px 0 0; overflow:hidden; font-size:13px; text-overflow:ellipsis; white-space:nowrap; }
+.derived-metric-change { flex:none; color:var(--accent-success); font:700 11px ui-monospace,monospace; }
+.derived-metric-change.is-negative { color:var(--accent-warning); }
+.derived-metric-value { margin:8px 0 2px; font-size:24px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
+.derived-metric-value span { color:var(--text-secondary); font-size:12px; letter-spacing:0; }
+.derived-metric-formula,.derived-metric-ratio { margin:3px 0 0; overflow:hidden; color:var(--text-muted); font:10px ui-monospace,monospace; text-overflow:ellipsis; white-space:nowrap; }
+.derived-metric-chart { display:grid; gap:6px; min-width:0; }
+.derived-metric-chart > span { color:var(--text-secondary); font-size:10px; font-weight:700; }
+.derived-metric-chart svg { width:100%; height:82px; overflow:visible; }
+.derived-metric-chart line { stroke:var(--grid-line); stroke-width:1; }
+.derived-metric-chart polyline { fill:none; stroke:var(--accent-primary); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+.derived-metric-chart text { fill:var(--text-secondary); font:9px ui-monospace,monospace; }
 
 dialog {
   background: var(--bg-panel-elevated);

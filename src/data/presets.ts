@@ -885,9 +885,13 @@ export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
     organizationTag: 'NORTHSTAR · REVENUE OPS',
     kpis: [{
       id: 'metric-revenue', label: 'Quarterly Revenue', value: 720000, unit: '$', decimals: 0,
-      deltaPercent: 18.4, sparkline: [0, 65000, 132000, 205000, 280000, 368000, 455000, 545000, 640000, 720000],
+      deltaPercent: 18.4, sparkline: [0, 65000, 132000, 280000, 368000, 455000, 640000, 720000],
       accent: '#34d399', cumulative: true,
       observations: seededRevenueObservations()
+    }, {
+      id: 'metric-orders', label: 'Quarterly Orders', value: 8000, unit: 'orders', decimals: 0,
+      deltaPercent: 12.6, sparkline: [0, 720, 1500, 3050, 4100, 5200, 7000, 8000],
+      accent: '#22d3ee', cumulative: true
     }]
   }
 }

@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest'
+import { evaluateFormula, type FormulaMetric } from '../src/features/formula-builder/formula'
+
+const metrics: FormulaMetric[] = [
+  { id: 'gross-revenue', label: 'Gross revenue', value: 1200, sparkline: [800, 1000, 1200], unit: '$' },
+  { id: 'completed-orders', label: 'Completed orders', value: 30, sparkline: [20, 25, 30], unit: 'orders' },
+  { id: 'refunds', label: 'Refunds', value: 6, sparkline: [2, 5, 6], unit: 'orders' }
+]
+
+describe('formula builder evaluation', () => {
+  it('evaluates precedence and parentheses, with period-over-period values', () => {
+    const result = evaluateFormula('({gross-revenue} - {refunds}) / {completed-orders}', metrics)
+
+    expect(result.error).toBeNull()
+    expect(result.value).toBe(39.8)
+    expect(result.sparkline).toEqual([39.9, 39.8, 39.8])
+    expect(result.previousValue).toBe(39.8)
+    expect(result.deltaPercent).toBeCloseTo(0)
+    expect(result.dependencies).toEqual(['gross-revenue', 'refunds', 'completed-orders'])
+  })
+
+  it('provides numerator and denominator details for a percentage formula', () => {
+    const result = evaluateFormula('percent({refunds}, {completed-orders})', metrics)
+
+    expect(result.value).toBe(0.2)
+    expect(result.numerator).toEqual({ label: 'Refunds', value: 6 })
+    expect(result.denominator).toEqual({ label: 'Completed orders', value: 30 })
+  })
+
+  it('propagates missing values and division by zero, and reports invalid references', () => {
+    const zeroOrders = metrics.map(metric => metric.id === 'completed-orders'
+      ? { ...metric, value: 0, sparkline: [0, 0, 0] }
+      : metric)
+    const missing = evaluateFormula('{gross-revenue} / {completed-orders}', zeroOrders)
+    const unknown = evaluateFormula('{missing}', metrics)
+
+    expect(missing.value).toBeNull()
+    expect(missing.sparkline).toEqual([null, null, null])
+    expect(unknown.error).toContain('Unknown metric')
+    expect(unknown.dependencies).toEqual(['missing'])
+  })
+})

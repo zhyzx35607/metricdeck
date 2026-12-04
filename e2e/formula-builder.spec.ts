@@ -1,0 +1,36 @@
+import { test, expect } from '@playwright/test'
+
+test('creates, previews, saves, places, and reloads a derived revenue metric', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('scenario-revenue-example').click()
+  await page.getByTestId('formula-builder-open').click()
+
+  await page.getByTestId('formula-label').fill('Revenue per order')
+  await page.getByTestId('formula-metric-search').fill('Quarterly Revenue')
+  await page.getByTestId('formula-metric-metric-revenue').click()
+  await page.getByTestId('formula-operator-divide').click()
+  await page.getByTestId('formula-metric-search').fill('Quarterly Orders')
+  await page.getByTestId('formula-metric-metric-orders').click()
+  await expect(page.getByTestId('formula-expression')).toHaveValue('{metric-revenue} / {metric-orders}')
+  await page.getByTestId('formula-format').selectOption('currency')
+  await expect(page.getByTestId('formula-preview-value')).toContainText('90')
+  await expect(page.getByTestId('formula-preview-value')).toContainText('$90.00')
+  await expect(page.getByTestId('formula-preview-numerator')).toContainText(/720[\s,]?000/)
+  await expect(page.getByTestId('formula-preview-denominator')).toContainText('8,000')
+  await expect(page.getByTestId('formula-missing-data')).toContainText(/null|missing/i)
+  await expect(page.getByTestId('formula-preview-previous')).toBeVisible()
+  await expect(page.getByTestId('formula-preview-change')).toBeVisible()
+  await expect(page.getByTestId('formula-preview-chart')).toBeVisible()
+
+  await page.getByTestId('formula-save').click()
+  const scorecard = page.locator('[data-testid^="derived-scorecard-"]').filter({ hasText: 'Revenue per order' })
+  const chart = page.locator('[data-testid^="derived-chart-"]').filter({ hasText: 'Revenue per order' })
+  await expect(scorecard).toBeVisible()
+  await expect(scorecard).toContainText('90')
+  await expect(chart).toBeVisible()
+
+  await page.reload()
+  await page.getByTestId('scenario-revenue-example').click()
+  await expect(page.locator('[data-testid^="derived-scorecard-"]').filter({ hasText: 'Revenue per order' })).toContainText('90')
+  await expect(page.locator('[data-testid^="derived-chart-"]').filter({ hasText: 'Revenue per order' })).toBeVisible()
+})
