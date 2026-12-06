@@ -49,7 +49,7 @@
         </div>
       </div>
 
-      <div v-if="progress.completionPercent !== null" class="goal-progress-track" role="progressbar" :aria-valuenow="Math.round(progress.completionPercent)" aria-valuemin="0" aria-valuemax="100" :aria-label="`${metricLabel} 目标完成进度`">
+      <div v-if="progress.completionPercent !== null" class="goal-progress-track" role="progressbar" :aria-valuenow="Math.round(clampPercent(progress.completionPercent))" aria-valuemin="0" aria-valuemax="100" :aria-label="`${metricLabel} 目标完成进度`">
         <span :style="{ width: `${clampPercent(progress.completionPercent)}%` }" />
       </div>
 
@@ -72,6 +72,7 @@ const props = defineProps<{
   unit: string
   currentValue: number | null
   observations: MetricObservation[]
+  cumulative?: boolean
   goals: MetricGoal[]
 }>()
 
@@ -100,7 +101,7 @@ const draft = computed<MetricGoal>(() => ({
   target: Number(target.value),
   direction: direction.value
 }))
-const progress = computed(() => calculateGoalProgress(draft.value, props.currentValue, props.observations))
+const progress = computed(() => calculateGoalProgress(draft.value, props.currentValue, props.observations, undefined, props.cumulative ?? false))
 const canSave = computed(() => Number.isFinite(target.value))
 const periodLabel = computed(() => `${period.value === 'week' ? '本周' : '本月'}目标`)
 const gapDescription = computed(() => {
