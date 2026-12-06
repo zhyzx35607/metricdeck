@@ -74,7 +74,7 @@
                 data-testid="csv-scorecards-open"
                 @click="csvScorecardsOpen = true"
               >
-                CSV Scorecards
+                CSV 指标分析
               </button>
 
               <button type="button" class="ctrl-btn" data-testid="formula-builder-open" @click="formulaBuilderOpen = true">

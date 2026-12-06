@@ -32,9 +32,9 @@ describe('CSV scorecard calculations', () => {
     expect(week?.currentValue).toBe(100)
     expect(week?.previousValue).toBe(90)
     expect(week?.changePercent).toBeCloseTo(11.111, 2)
-    expect(week?.previousLabel).toContain('Previous 7 days')
+    expect(week?.previousLabel).toContain('对比 7 天')
     expect(month?.currentValue).toBeCloseTo(46.667, 2)
-    expect(month?.previousLabel).toContain('Previous 30 days')
+    expect(month?.previousLabel).toContain('对比 30 天')
   })
 
   it('uses one reporting window when a measure has no value on the latest date', () => {

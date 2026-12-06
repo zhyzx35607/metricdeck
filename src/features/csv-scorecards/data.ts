@@ -25,14 +25,14 @@ export function parseCsv(text: string): CsvTable {
   const records = readCsvRecords(text.replace(/^\uFEFF/, ''))
     .filter((record) => record.some((value) => value.trim() !== ''))
   const sourceHeaders = records.shift()
-  if (!sourceHeaders?.length) throw new Error('The CSV file is empty.')
+  if (!sourceHeaders?.length) throw new Error('CSV 文件为空。')
 
   const headers = uniqueHeaders(sourceHeaders)
-  if (headers.length === 0) throw new Error('The CSV file needs a header row.')
+  if (headers.length === 0) throw new Error('CSV 文件需要包含表头。')
   const rows = records.map((record) => Object.fromEntries(
     headers.map((header, index) => [header, (record[index] ?? '').trim()])
   ))
-  if (rows.length === 0) throw new Error('The CSV file needs at least one data row.')
+  if (rows.length === 0) throw new Error('CSV 文件至少需要一行数据。')
   return { headers, rows }
 }
 
@@ -83,8 +83,8 @@ export function summarizeMetric(
   const changePercent = previousValue === null || previousValue === 0
     ? null
     : ((currentValue - previousValue) / Math.abs(previousValue)) * 100
-  const currentLabel = `Current ${period} days · ${formatRange(currentStart, currentEnd)}`
-  const previousLabel = `Previous ${period} days · ${formatRange(previousStart, previousEnd)}`
+  const currentLabel = `当前 ${period} 天 · ${formatRange(currentStart, currentEnd)}`
+  const previousLabel = `对比 ${period} 天 · ${formatRange(previousStart, previousEnd)}`
 
   return {
     currentValue,
@@ -145,14 +145,14 @@ function readCsvRecords(text: string): string[][] {
     record.push(value)
     records.push(record)
   }
-  if (inQuotes) throw new Error('The CSV contains an unclosed quoted value.')
+  if (inQuotes) throw new Error('CSV 中有引号未闭合。')
   return records
 }
 
 function uniqueHeaders(source: string[]): string[] {
   const seen = new Map<string, number>()
   return source.map((header, index) => {
-    const name = header.trim() || `Column ${index + 1}`
+    const name = header.trim() || `第 ${index + 1} 列`
     const count = (seen.get(name) ?? 0) + 1
     seen.set(name, count)
     return count === 1 ? name : `${name} ${count}`
@@ -191,18 +191,18 @@ function keyDate(date: Date): string {
 }
 
 function formatDay(key: string): string {
-  return new Date(`${key}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+  return new Date(`${key}T00:00:00Z`).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
 function formatMonth(key: string): string {
-  return new Date(`${key}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' })
+  return new Date(`${key}-01T00:00:00Z`).toLocaleDateString('zh-CN', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
 function formatRange(start: number, end: number): string {
   const options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }
-  const startDate = new Date(start).toLocaleDateString('en-US', options)
-  const endDate = new Date(end).toLocaleDateString('en-US', options)
-  return start === end ? startDate : `${startDate} – ${endDate}`
+  const startDate = new Date(start).toLocaleDateString('zh-CN', options)
+  const endDate = new Date(end).toLocaleDateString('zh-CN', options)
+  return start === end ? startDate : `${startDate} 至 ${endDate}`
 }
 
 function addDays(timestamp: number, days: number): number {

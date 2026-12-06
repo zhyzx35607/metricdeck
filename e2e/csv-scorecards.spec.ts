@@ -26,7 +26,7 @@ test('builds two CSV scorecards and opens the exported HTML snapshot offline', a
   await expect(period).toHaveValue('90')
   const previousQuarter = await page.getByTestId('previous-period-label').innerText()
   expect(previousQuarter).not.toBe(previousMonth)
-  expect(previousQuarter).toMatch(/previous/i)
+  expect(previousQuarter).toContain('对比')
   await expect(page.getByTestId('scorecard-chart').first()).toBeVisible()
   await expect(page.locator('.chart-series')).toHaveCount(2)
   const trendPoints = await page.locator('.chart-series').first().getAttribute('points')

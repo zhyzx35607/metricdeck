@@ -16,12 +16,16 @@ export function buildScorecardSnapshot(
 ): string {
   const cards = metrics.map(({ column, summary }) => {
     const current = formatValue(summary.currentValue)
-    const previous = summary.previousValue === null ? 'No previous-period data' : formatValue(summary.previousValue)
+    const previous = summary.previousValue === null ? '无对比期数据' : formatValue(summary.previousValue)
     const change = summary.changePercent === null
-      ? 'Change unavailable'
-      : `${summary.changePercent > 0 ? '+' : ''}${summary.changePercent.toFixed(1)}% vs previous period`
+      ? '无法计算变化'
+      : summary.changePercent > 0
+        ? `较对比期增长 +${summary.changePercent.toFixed(1)}%`
+        : summary.changePercent < 0
+          ? `较对比期下降 ${summary.changePercent.toFixed(1)}%`
+          : '较对比期持平 0.0%'
     return `<article class="metric">
-      <div class="metric-heading"><h2>${escapeHtml(column)}</h2><span>${aggregation === 'sum' ? 'SUM' : 'AVG'}</span></div>
+      <div class="metric-heading"><h2>${escapeHtml(column)}</h2><span>${aggregation === 'sum' ? '求和' : '均值'}</span></div>
       <p class="value">${current}</p>
       <p class="change">${escapeHtml(change)}</p>
       <div class="comparison"><span>${escapeHtml(summary.previousLabel)}</span><strong>${escapeHtml(previous)}</strong></div>
@@ -30,11 +34,11 @@ export function buildScorecardSnapshot(
   }).join('\n')
 
   return `<!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtml(title)} — MetricDeck CSV Scorecards</title>
+  <title>${escapeHtml(title)} — MetricDeck CSV 指标报告</title>
   <style>
     :root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:#081020;color:#f8fafc}
     *{box-sizing:border-box}body{margin:0;padding:32px;background:radial-gradient(circle at 15% 0%,#13243b,#081020 55%);min-height:100vh}
@@ -52,11 +56,11 @@ export function buildScorecardSnapshot(
 </head>
 <body>
   <main>
-    <header class="masthead"><div><div class="eyebrow">MetricDeck · CSV scorecards</div><h1>${escapeHtml(title)}</h1><div class="meta">${escapeHtml(metrics[0]?.summary.currentLabel ?? '')}<br>${escapeHtml(metrics[0]?.summary.previousLabel ?? '')}</div></div>
-      <div class="meta">Source: ${escapeHtml(sourceName)}<br>Aggregation: ${aggregation === 'sum' ? 'Sum' : 'Average'}<br>Exported ${new Date().toLocaleString()}</div>
+    <header class="masthead"><div><div class="eyebrow">MetricDeck · CSV 指标卡</div><h1>${escapeHtml(title)}</h1><div class="meta">${escapeHtml(metrics[0]?.summary.currentLabel ?? '')}<br>${escapeHtml(metrics[0]?.summary.previousLabel ?? '')}</div></div>
+      <div class="meta">数据来源：${escapeHtml(sourceName)}<br>指标算法：${aggregation === 'sum' ? '求和' : '均值'}<br>导出时间：${new Date().toLocaleString('zh-CN')}</div>
     </header>
     <section class="grid">${cards}</section>
-    <footer class="footer">Self-contained HTML snapshot. It can be opened without MetricDeck or a network connection.</footer>
+    <footer class="footer">本报告为独立 HTML 快照，可脱离 MetricDeck 和网络连接查看。</footer>
   </main>
 </body>
 </html>`
@@ -64,7 +68,7 @@ export function buildScorecardSnapshot(
 
 function renderChart(column: string, summary: MetricSummary): string {
   const points = summary.trend
-  if (points.length === 0) return '<p class="prior">No values in this reporting period.</p>'
+  if (points.length === 0) return '<p class="prior">此日期范围内没有数据。</p>'
   const values = points.map(({ value }) => value)
   const low = Math.min(...values)
   const high = Math.max(...values)
@@ -86,7 +90,7 @@ function renderChart(column: string, summary: MetricSummary): string {
 }
 
 function formatValue(value: number): string {
-  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
+  return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(value)
 }
 
 function escapeHtml(value: string): string {

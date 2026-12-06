@@ -1,10 +1,10 @@
 <template>
   <div class="csv-scorecards" data-testid="csv-dashboard">
     <header class="scorecards-header">
-      <button v-if="!readOnlyShare" class="back-button" type="button" @click="emit('close')">← Dashboard</button>
+      <button v-if="!readOnlyShare" class="back-button" type="button" @click="emit('close')">← 返回经营看板</button>
       <div class="heading">
-        <p class="eyebrow">MetricDeck · spreadsheet analytics</p>
-        <h1>{{ readOnlyShare?.view.name ?? 'CSV scorecards' }}</h1>
+        <p class="eyebrow">MetricDeck · 表格数据分析</p>
+        <h1>{{ readOnlyShare?.view.name ?? 'CSV 指标分析' }}</h1>
       </div>
       <div class="header-actions">
         <p v-if="!readOnlyShare" class="save-status" role="status">{{ saveStatus }}</p>
@@ -15,7 +15,7 @@
           data-testid="dashboard-view-open"
           @click="dashboardViewsOpen = !dashboardViewsOpen"
         >
-          {{ dashboardViewsOpen ? 'Scorecards' : 'Dashboard views' }}
+          {{ dashboardViewsOpen ? '指标卡' : '已保存的视图' }}
         </button>
         <button
           v-if="!dashboardViewsOpen && !readOnlyShare"
@@ -25,7 +25,7 @@
           :disabled="metrics.length === 0"
           @click="exportSnapshot"
         >
-          Export HTML
+          导出 HTML 报告
         </button>
       </div>
     </header>
@@ -34,23 +34,23 @@
       <template v-if="!readOnlyShare">
       <section class="setup-panel" aria-labelledby="upload-title">
         <div class="upload-copy">
-          <p class="eyebrow">Start from a spreadsheet export</p>
-          <h2 id="upload-title">Upload a CSV to build your dashboard</h2>
-          <p>Choose a date field and numeric measures to compare this period with the one before it.</p>
+          <p class="eyebrow">从表格数据开始</p>
+          <h2 id="upload-title">导入 CSV，创建指标看板</h2>
+          <p>选择日期字段和数值指标，比较两个日期区间的变化。</p>
         </div>
         <div class="upload-actions">
-          <label class="upload-button" for="csv-file-input">Choose CSV file</label>
+          <label class="upload-button" for="csv-file-input">选择 CSV 文件</label>
           <input id="csv-file-input" data-testid="csv-file-input" type="file" accept=".csv,text/csv" @change="handleFile" />
-          <a class="sample-link" href="/examples/subscription-metrics.csv" download>Download sample CSV</a>
+          <a class="sample-link" href="/examples/subscription-metrics.csv" download>下载订阅指标样例</a>
         </div>
-        <p v-if="fileName" class="file-name" data-testid="csv-file-name">{{ fileName }} · {{ table?.rows.length ?? 0 }} rows</p>
+        <p v-if="fileName" class="file-name" data-testid="csv-file-name">{{ fileName }} · {{ table?.rows.length ?? 0 }} 行</p>
         <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
       </section>
 
       <section v-if="derivedMetrics.length" class="derived-measures-panel" aria-label="Derived metrics for dashboard views">
         <div>
-          <p class="eyebrow">Formula metrics</p>
-          <h2>Add saved derived metrics to dashboard views</h2>
+          <p class="eyebrow">公式指标</p>
+          <h2>将已保存的派生指标加入仪表盘视图</h2>
         </div>
         <label v-for="metric in derivedMetrics" :key="metric.id ?? metric.column" class="measure-option">
           <input v-model="selectedDerivedMeasures" type="checkbox" :value="metric.id ?? metric.column" :data-testid="`derived-view-measure-${metric.id ?? metric.column}`" />
@@ -59,30 +59,30 @@
       </section>
 
       <template v-if="table">
-        <section class="configuration-panel" aria-label="Scorecard settings">
+        <section class="configuration-panel" aria-label="指标卡设置">
           <div class="config-field">
-            <label for="csv-date-column">Date column</label>
+            <label for="csv-date-column">日期列</label>
             <select id="csv-date-column" data-testid="csv-date-column" v-model="dateColumn">
               <option v-for="header in table.headers" :key="header" :value="header">{{ header }}</option>
             </select>
           </div>
           <div class="config-field">
-            <label for="csv-aggregation">Aggregation</label>
+            <label for="csv-aggregation">指标算法</label>
             <select id="csv-aggregation" data-testid="csv-aggregation" v-model="aggregation">
-              <option value="sum">Sum</option>
-              <option value="average">Average</option>
+              <option value="sum">求和</option>
+              <option value="average">均值</option>
             </select>
           </div>
           <div class="config-field">
-            <label for="csv-period">Reporting period</label>
+            <label for="csv-period">记分卡日期范围</label>
             <select id="csv-period" data-testid="csv-period" v-model.number="period">
-              <option :value="7">Last 7 days</option>
-              <option :value="30">Last 30 days</option>
-              <option :value="90">Last 90 days</option>
+              <option :value="7">最近 7 天</option>
+              <option :value="30">最近 30 天</option>
+              <option :value="90">最近 90 天</option>
             </select>
           </div>
           <div class="config-field measures-field">
-            <span class="field-label">Measures</span>
+            <span class="field-label">数值指标</span>
             <div v-if="measureColumns.length" class="measure-list">
               <label v-for="column in measureColumns" :key="column" class="measure-option">
                 <input
@@ -94,17 +94,17 @@
                 <span>{{ column }}</span>
               </label>
             </div>
-            <p v-else class="field-hint">No numeric columns detected.</p>
+            <p v-else class="field-hint">没有识别到数值列。</p>
           </div>
         </section>
 
         <section class="data-preview" aria-labelledby="preview-title">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">Source preview</p>
+              <p class="eyebrow">数据预览</p>
               <h2 id="preview-title">{{ fileName }}</h2>
             </div>
-            <span>{{ table.rows.length }} rows · {{ table.headers.length }} columns</span>
+            <span>{{ table.rows.length }} 行 · {{ table.headers.length }} 列</span>
           </div>
           <div class="table-scroll">
             <table>
@@ -118,42 +118,60 @@
           </div>
         </section>
 
-        <SegmentChange
+        <section class="contribution-entry" aria-label="指标变化拆解">
+          <div>
+            <p class="eyebrow">业务复盘</p>
+            <h2>拆解指标变化</h2>
+            <p>按日期范围对比总和或记录数，查看各分类的拉动与拖累。</p>
+          </div>
+          <button
+            type="button"
+            class="metric-detail-button"
+            data-testid="contribution-open-count"
+            :disabled="dateColumns(table).length === 0"
+            @click="openCountAnalysis"
+          >
+            拆解记录数变化
+          </button>
+        </section>
+
+        <ChangeContributions
           v-if="segmentChangeMetric && table"
+          :key="segmentChangeMetric"
           :table="table"
-          :measure-column="segmentChangeMetric"
           :initial-date-column="dateColumn"
+          :initial-measure-column="segmentChangeMetric === '__record_count__' ? '' : segmentChangeMetric"
+          :initial-metric-type="segmentChangeType"
           @close="segmentChangeMetric = ''"
-          @save-card="saveSegmentChangeCard"
         />
 
         <template v-if="metrics.length && !dashboardViewsOpen && !segmentChangeMetric">
-          <section class="period-summary" aria-label="Comparison periods">
-            <div><span class="period-label">Reporting period</span><strong>{{ metrics[0]?.summary.currentLabel }}</strong></div>
-            <div><span class="period-label">Comparison period</span><strong data-testid="previous-period-label">{{ metrics[0]?.summary.previousLabel }}</strong></div>
+          <section class="period-summary" aria-label="指标日期区间">
+            <div><span class="period-label">当前期间</span><strong>{{ metrics[0]?.summary.currentLabel }}</strong></div>
+            <div><span class="period-label">对比期间</span><strong data-testid="previous-period-label">{{ metrics[0]?.summary.previousLabel }}</strong></div>
           </section>
 
-          <section class="scorecard-grid" aria-label="KPI scorecards">
+          <section class="scorecard-grid" aria-label="指标卡">
             <article v-for="metric in metrics" :key="metric.column" class="metric-card" :data-testid="`csv-kpi-${metric.column}`">
               <div class="metric-card-heading">
                 <h2>{{ metric.column }}</h2>
-                <span class="aggregation-tag">{{ aggregation === 'sum' ? 'SUM' : 'AVG' }}</span>
+                <span class="aggregation-tag">{{ aggregation === 'sum' ? '求和' : '均值' }}</span>
               </div>
               <p class="metric-value" :title="formatValue(metric.summary.currentValue)">{{ formatValue(metric.summary.currentValue) }}</p>
               <p class="metric-change" :class="changeClass(metric.summary.changePercent)">{{ formatChange(metric.summary.changePercent) }}</p>
               <div class="metric-comparison">
                 <span>{{ metric.summary.previousLabel }}</span>
-                <strong>{{ metric.summary.previousValue === null ? 'No data' : formatValue(metric.summary.previousValue) }}</strong>
+                <strong>{{ metric.summary.previousValue === null ? '无数据' : formatValue(metric.summary.previousValue) }}</strong>
               </div>
-              <button v-if="aggregation === 'sum'" type="button" class="metric-detail-button" :data-testid="`segment-change-open-${metric.column}`" @click="segmentChangeMetric = metric.column">Explain change</button>
+              <button type="button" class="metric-detail-button" :data-testid="`segment-change-open-${metric.column}`" @click="openMetricAnalysis(metric.column)">拆解涨跌</button>
             </article>
           </section>
 
-          <section class="trend-grid" aria-label="Metric trends">
+          <section class="trend-grid" aria-label="指标趋势">
             <article v-for="metric in metrics" :key="metric.column" class="trend-card" data-testid="scorecard-chart">
               <div class="section-heading trend-heading">
-                <div><p class="eyebrow">Trend · {{ period }} days</p><h2>{{ metric.column }}</h2></div>
-                <span>{{ metric.summary.trend.length }} data points</span>
+                <div><p class="eyebrow">趋势 · {{ period }} 天</p><h2>{{ metric.column }}</h2></div>
+                <span>{{ metric.summary.trend.length }} 个数据点</span>
               </div>
               <svg v-if="metric.summary.trend.length" viewBox="0 0 640 220" role="img" :aria-label="`${metric.column} time series`">
                 <line class="chart-grid-line" x1="30" y1="32" x2="610" y2="32" />
@@ -173,13 +191,13 @@
                 <text class="chart-axis-label" x="30" y="207">{{ metric.summary.trend[0]?.label }}</text>
                 <text class="chart-axis-label" x="610" y="207" text-anchor="end">{{ metric.summary.trend.at(-1)?.label }}</text>
               </svg>
-              <p v-else class="no-chart-data">No values fall within this reporting period.</p>
+              <p v-else class="no-chart-data">当前日期范围内没有数据。</p>
             </article>
           </section>
         </template>
         <section v-else-if="!dashboardViewsOpen && !segmentChangeMetric" class="empty-metrics" aria-live="polite">
-          <h2>Select numeric measures to create KPI cards</h2>
-          <p>Choose one or more measures above. Their totals or averages will be compared with the previous {{ period }} days.</p>
+          <h2>选择数值指标以创建指标卡</h2>
+          <p>勾选上方的数值列，查看最近 {{ period }} 天的求和或均值。</p>
         </section>
       </template>
       </template>
@@ -224,7 +242,7 @@ import { buildScorecardSnapshot } from './snapshot'
 import type { SnapshotMetric } from './snapshot'
 import DashboardViews from '../dashboard-views/DashboardViews.vue'
 import { buildDashboardViewHtml } from '../dashboard-views/export'
-import SegmentChange, { type SavedSegmentChangeCard } from '../segment-change/SegmentChange.vue'
+import ChangeContributions from '../change-contributions/ChangeContributions.vue'
 import {
   createDashboardView,
   defaultCards,
@@ -243,6 +261,7 @@ const emit = defineEmits<{ close: [] }>()
 const storageKey = 'metricdeck.csv-scorecards.v1'
 const table = ref<CsvTable | null>(null)
 const segmentChangeMetric = ref('')
+const segmentChangeType = ref<'sum' | 'count' | 'average'>('sum')
 const csvText = ref('')
 const fileName = ref('')
 const dateColumn = ref('')
@@ -312,6 +331,16 @@ function importCsv(text: string, name: string): void {
   shareUrl.value = ''
 }
 
+function openMetricAnalysis(column: string): void {
+  segmentChangeMetric.value = column
+  segmentChangeType.value = aggregation.value
+}
+
+function openCountAnalysis(): void {
+  segmentChangeMetric.value = '__record_count__'
+  segmentChangeType.value = 'count'
+}
+
 async function handleFile(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -319,7 +348,7 @@ async function handleFile(event: Event): Promise<void> {
   try {
     importCsv(await file.text(), file.name)
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : 'Could not read this CSV file.'
+    errorMessage.value = error instanceof Error ? error.message : '无法读取此 CSV 文件。'
     table.value = null
     csvText.value = ''
     fileName.value = ''
@@ -327,12 +356,13 @@ async function handleFile(event: Event): Promise<void> {
 }
 
 function formatValue(value: number): string {
-  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
+  return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(value)
 }
 
 function formatChange(value: number | null): string {
-  if (value === null) return 'No previous-period value'
-  return `${value > 0 ? '+' : ''}${value.toFixed(1)}% vs previous period`
+  if (value === null) return '无对比期数据'
+  if (value === 0) return '较对比期持平 0.0%'
+  return `较对比期${value > 0 ? '增长' : '下降'} ${value > 0 ? '+' : ''}${value.toFixed(1)}%`
 }
 
 function changeClass(value: number | null): string {
@@ -344,7 +374,7 @@ function persistViews(): void {
   try {
     localStorage.setItem(viewStorageKey, JSON.stringify(savedViews.value))
   } catch {
-    saveStatus.value = 'Could not save dashboard views locally'
+    saveStatus.value = '无法在本地保存仪表盘视图。'
   }
 }
 
@@ -362,31 +392,6 @@ function saveView(name: string): void {
   draftCards.value = view.cards
   shareUrl.value = ''
   persistViews()
-}
-
-function saveSegmentChangeCard(analysis: SavedSegmentChangeCard): void {
-  const id = ['segment-change', analysis.measureColumn, analysis.dimension, analysis.currentPeriod, analysis.previousPeriod].join(':')
-  const card: DashboardCard = { id, kind: 'segment-change', analysis }
-  const view = activeView.value
-  if (view) {
-    const cards = [...view.cards.filter(item => item.id !== id), card]
-    savedViews.value = savedViews.value.map(item => item.id === view.id
-      ? { ...item, cards, updatedAt: new Date().toISOString() }
-      : item)
-    draftCards.value = cards
-  } else {
-    const newView = createDashboardView({
-      name: `${analysis.measureColumn} by ${analysis.dimension}`,
-      filters: viewFilters.value,
-      cards: [...defaultCards([...selectedMeasures.value, ...selectedDerivedMeasures.value]), card]
-    })
-    savedViews.value = [newView, ...savedViews.value]
-    activeViewId.value = newView.id
-    draftCards.value = newView.cards
-  }
-  persistViews()
-  segmentChangeMetric.value = ''
-  dashboardViewsOpen.value = true
 }
 
 function selectView(id: string): void {
@@ -540,9 +545,9 @@ function persistDashboard(): void {
       aggregation: aggregation.value,
       period: period.value
     }))
-    saveStatus.value = 'Saved on this device'
+    saveStatus.value = '已保存在此设备。'
   } catch {
-    saveStatus.value = 'Could not save locally'
+    saveStatus.value = '无法在本地保存数据。'
   }
 }
 
@@ -569,9 +574,9 @@ function restoreDashboard(): void {
     selectedDerivedMeasures.value = (settings.selectedDerivedMeasures ?? []).filter(id => availableDerivedMeasures.has(id))
     if (settings.aggregation === 'average' || settings.aggregation === 'sum') aggregation.value = settings.aggregation
     if (settings.period === 7 || settings.period === 30 || settings.period === 90) period.value = settings.period
-    saveStatus.value = 'Saved on this device'
+    saveStatus.value = '已从此设备恢复。'
   } catch {
-    saveStatus.value = 'Saved dashboard could not be loaded'
+    saveStatus.value = '无法读取已保存的仪表盘。'
   }
 }
 
@@ -582,7 +587,7 @@ function restoreViews(): void {
     const parsed = JSON.parse(saved) as DashboardView[]
     if (Array.isArray(parsed)) savedViews.value = parsed
   } catch {
-    saveStatus.value = 'Saved dashboard views could not be loaded'
+    saveStatus.value = '无法读取已保存的仪表盘视图。'
   }
 }
 
@@ -683,6 +688,7 @@ onMounted(restoreDashboard)
 .setup-panel,
 .derived-measures-panel,
 .configuration-panel,
+.contribution-entry,
 .data-preview,
 .metric-card,
 .trend-card,
@@ -710,6 +716,10 @@ onMounted(restoreDashboard)
 .error-message { color: var(--accent-danger, #fb7185); }
 
 .configuration-panel { display: grid; grid-template-columns: minmax(140px, 190px) minmax(120px, 160px) minmax(150px, 180px) minmax(300px, 1fr); align-items: start; gap: 18px; padding: 18px 20px; }
+.contribution-entry { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px 20px; }
+.contribution-entry h2 { margin: 2px 0 5px; font-size: 14px; }
+.contribution-entry p:last-child { margin: 0; color: var(--csv-muted); font-size: 12px; }
+.contribution-entry .metric-detail-button { margin: 0; white-space: nowrap; }
 .config-field { display: grid; gap: 8px; min-width: 0; }
 .config-field > label,.field-label { color: var(--csv-muted); font-size: 11px; font-weight: 650; }
 .config-field select { width: 100%; min-width: 0; border: 1px solid var(--csv-border); border-radius: 8px; padding: 9px 10px; color: var(--csv-text); background: var(--csv-panel-raised); font-size: 12px; }
@@ -770,6 +780,7 @@ td { color: var(--csv-soft); }
   .header-actions { margin-left: auto; }
   .save-status { display: none; }
   .setup-panel { grid-template-columns: 1fr; padding: 18px; }
+  .contribution-entry { align-items: start; flex-direction: column; }
   .upload-actions { align-items: start; flex-direction: column; }
   .configuration-panel { grid-template-columns: 1fr 1fr; gap: 14px; padding: 15px; }
   .measures-field { grid-column: 1 / -1; }
