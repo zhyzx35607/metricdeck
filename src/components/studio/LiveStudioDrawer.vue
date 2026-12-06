@@ -267,7 +267,7 @@ const scenarioOptions: Array<{ id: ScenarioId; name: string; desc: string }> = [
     id: 'finance', name:'Financial Risk & Trading',desc:'Low latency transaction controls and synthetic risk telemetry'
   },
   {
-    id: 'revenue-example', name:'Quarterly Revenue Goals',desc:'Seeded cumulative revenue observations for goal pacing'
+    id: 'revenue-example', name:'收入与成本目标',desc:'收入增长与每单成本降低样例'
   },
   {
     id:'agent-eval', name:'Multi-Agent Evaluation',desc:'Synthetic benchmark leaderboard across agent capabilities'

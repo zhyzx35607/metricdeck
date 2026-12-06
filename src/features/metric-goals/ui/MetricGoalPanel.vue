@@ -90,6 +90,9 @@ watch([period, () => props.goals], () => {
   direction.value = goal.value?.direction ?? 'increase'
   target.value = goal.value?.target ?? suggestedTarget(props.currentValue, direction.value)
 }, { immediate: true })
+watch(direction, value => {
+  if (!goal.value) target.value = suggestedTarget(props.currentValue, value)
+})
 
 const draft = computed<MetricGoal>(() => ({
   metricId: props.metricId,

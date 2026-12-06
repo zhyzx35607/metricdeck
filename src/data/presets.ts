@@ -875,23 +875,39 @@ function seededRevenueObservations(): Array<{ date: string; value: number }> {
   return observations
 }
 
+function seededCostObservations(): Array<{ date: string; value: number }> {
+  const today = new Date()
+  const monthStart = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)
+  const todayDate = today.toISOString().slice(0, 10)
+  const firstDate = new Date(monthStart).toISOString().slice(0, 10)
+  if (firstDate === todayDate) return [{ date: todayDate, value: 12.4 }]
+  return [
+    { date: firstDate, value: 15.8 },
+    { date: todayDate, value: 12.4 }
+  ]
+}
+
 export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
   ...BASE,
   finance:specialty('finance','Meridian Market Risk Cockpit','Order flow, matching latency and risk guardrails',['Order rate','Matching latency','Risk coverage','Circuit headroom'],['orders/s','ms','%','%']),
   'agent-eval':specialty('agent-eval','Atlas Multi-Agent Evaluation','Compare simulated agents across six benchmark dimensions',['Evaluated tasks','Pass rate','Judge agreement','Cost per run'],['tasks','%','%','credits']),
   'revenue-example': {
-    ...specialty('finance','Northstar Quarterly Revenue','Cumulative revenue observations and a quarterly target',['Quarterly Revenue','Average order value','Conversion rate','Runway'],['$','$','%','months']),
+    ...specialty('finance','Northstar 收入与成本目标','收入增长与每单成本样例',['季度收入','平均订单金额','转化率','现金跑道'],['$','$','%','个月']),
     id: 'revenue-example',
     organizationTag: 'NORTHSTAR · REVENUE OPS',
     kpis: [{
-      id: 'metric-revenue', label: 'Quarterly Revenue', value: 720000, unit: '$', decimals: 0,
+      id: 'metric-revenue', label: '季度收入', value: 720000, unit: '$', decimals: 0,
       deltaPercent: 18.4, sparkline: [0, 65000, 132000, 280000, 368000, 455000, 640000, 720000],
       accent: '#34d399', cumulative: true,
       observations: seededRevenueObservations()
     }, {
-      id: 'metric-orders', label: 'Quarterly Orders', value: 8000, unit: 'orders', decimals: 0,
+      id: 'metric-orders', label: '季度订单', value: 8000, unit: '单', decimals: 0,
       deltaPercent: 12.6, sparkline: [0, 720, 1500, 3050, 4100, 5200, 7000, 8000],
       accent: '#22d3ee', cumulative: true
+    }, {
+      id: 'metric-cost-per-order', label: '每单成本', value: 12.4, unit: '$ / 单', decimals: 2,
+      deltaPercent: -4.2, sparkline: [16.2, 15.8, 15.1, 14.7, 14.1, 13.5, 12.9, 12.4],
+      accent: '#f59e0b', observations: seededCostObservations()
     }]
   }
 }

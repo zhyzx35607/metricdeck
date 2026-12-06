@@ -120,7 +120,7 @@ describe('dashboard views', () => {
     }, { id: 'derived-view', now: '2025-01-12T00:00:00.000Z' })
     const share = {
       view,
-      sourceName: 'Revenue Goals',
+      sourceName: '收入与成本目标',
       metrics: [{ id: 'derived-revenue-per-order', column: 'Revenue per order', format: 'currency' as const, summary: {
         currentValue: 90,
         previousValue: 85,

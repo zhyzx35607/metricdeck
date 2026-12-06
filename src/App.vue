@@ -101,6 +101,7 @@
               :key="kpi.id"
               :metric="kpi"
               :goal-active="hasGoal(kpi.id)"
+              :goals="goalsFor(kpi.id)"
               :alert-status="metricAlertViews[kpi.id]?.status ?? 'healthy'"
               :alert-reason="metricAlertViews[kpi.id]?.reason ?? 'No threshold configured.'"
               @open-details="openMetricDetail"
@@ -180,30 +181,31 @@
       <template v-if="selectedMetric">
         <header class="metric-detail-header">
           <div>
-            <p class="detail-eyebrow">CUMULATIVE METRIC</p>
+            <p class="detail-eyebrow">指标目标</p>
             <h2 id="metric-detail-title">{{ selectedMetric.label }}</h2>
           </div>
-          <button type="button" aria-label="Close metric details" data-testid="metric-detail-close" @click="closeMetricDetail">×</button>
+          <button type="button" aria-label="关闭指标详情" data-testid="metric-detail-close" @click="closeMetricDetail">×</button>
         </header>
-        <section class="metric-observations" aria-label="Metric observation history">
-          <h3>Historical observations</h3>
-          <p>Goal settings are saved separately from these read-only observations.</p>
+        <section class="metric-observations" aria-label="指标观测历史">
+          <h3>历史观测</h3>
+          <p>目标设置与只读观测记录分别保存。</p>
           <table>
-            <thead><tr><th scope="col">Date</th><th scope="col">Observed value</th></tr></thead>
+            <thead><tr><th scope="col">日期</th><th scope="col">观测值</th></tr></thead>
             <tbody>
               <tr v-for="observation in selectedMetric.observations ?? []" :key="observation.date">
-                <td>{{ observation.date }}</td><td>{{ observation.value.toLocaleString('en-US') }} {{ selectedMetric.unit }}</td>
+                <td>{{ observation.date }}</td><td>{{ observation.value.toLocaleString('zh-CN') }} {{ selectedMetric.unit }}</td>
               </tr>
             </tbody>
           </table>
         </section>
-        <GoalPacingPanel
+        <MetricGoalPanel
           :key="selectedMetric.id"
           :metric-id="selectedMetric.id"
           :metric-label="selectedMetric.label"
           :unit="selectedMetric.unit"
+          :current-value="selectedMetric.value"
           :observations="selectedMetric.observations ?? []"
-          :goal="goalFor(selectedMetric.id)"
+          :goals="goalsFor(selectedMetric.id)"
           @save="handleSaveGoal"
           @close="closeMetricDetail"
         />
@@ -258,12 +260,12 @@ import AutoScaleStage from './components/stage/AutoScaleStage.vue'
 import LiveStudioDrawer from './components/studio/LiveStudioDrawer.vue'
 import MetricAlertCenter from './features/metric-alerts/MetricAlertCenter.vue'
 import CsvScorecards from './features/csv-scorecards/CsvScorecards.vue'
-import GoalPacingPanel from './features/goal-pacing/GoalPacingPanel.vue'
-import GoalPacingCard from './features/goal-pacing/GoalPacingCard.vue'
+import MetricGoalPanel from './features/metric-goals/ui/MetricGoalPanel.vue'
+import MetricGoalCard from './features/metric-goals/ui/MetricGoalCard.vue'
 import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
 import { evaluateFormula, type FormulaEvaluation, type FormulaMetric } from './features/formula-builder/formula'
 import type { SnapshotMetric } from './features/csv-scorecards/snapshot'
-import { loadMetricGoals, saveMetricGoal, type MetricGoal } from './features/goal-pacing/goal'
+import { loadMetricGoals, saveMetricGoal, type MetricGoal } from './features/metric-goals/data/goal'
 import { validateDashboardJson } from './utils/validator'
 import { themes, paletteTokens, type Palette } from './utils/themes'
 import { cloneScenarioDataset } from './data/presets'
@@ -305,7 +307,7 @@ const palette = ref<Palette>({})
 const streamSource = ref<TelemetrySource>({ protocol: 'poll', url: '' })
 const exportMessage = ref('')
 const streamStatus = ref<ConnectionStatus>('stopped')
-const chartComponents = {rose:DonutRoseChart,alerts:AlertFeedTicker,spatial:SpatialGridMap,trend:SparkTrendChart,sankey:SankeyFlowChart,radar:RadarBenchmarkChart,flame:FlameTimelineChart,topology:TopologyGraphChart,box:BoxDistributionChart,gauge:GaugeClusterCard,goal:GoalPacingCard}
+const chartComponents = {rose:DonutRoseChart,alerts:AlertFeedTicker,spatial:SpatialGridMap,trend:SparkTrendChart,sankey:SankeyFlowChart,radar:RadarBenchmarkChart,flame:FlameTimelineChart,topology:TopologyGraphChart,box:BoxDistributionChart,gauge:GaugeClusterCard,goal:MetricGoalCard}
 const cockpitDomRef = ref<HTMLElement | null>(null)
 const metricGoals = ref<MetricGoal[]>(loadMetricGoals())
 const selectedMetric = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
@@ -495,7 +497,7 @@ const quickScenarios: Array<{ id: ScenarioId; label: string }> = [
   { id: 'supply-chain', label: 'Supply Chain' },
   { id: 'finance', label: 'Market Risk' },
   { id: 'agent-eval', label: 'Agent Evaluation' },
-  { id: 'revenue-example', label: 'Revenue Goals' }
+  { id: 'revenue-example', label: '收入与成本目标' }
 ]
 
 const liveClock = ref<string>('10:15:00 UTC')
@@ -544,8 +546,8 @@ function hasGoal(metricId: string): boolean {
   return metricGoals.value.some(goal => goal.metricId === metricId)
 }
 
-function goalFor(metricId: string): MetricGoal | undefined {
-  return metricGoals.value.find(goal => goal.metricId === metricId)
+function goalsFor(metricId: string): MetricGoal[] {
+  return metricGoals.value.filter(goal => goal.metricId === metricId)
 }
 
 async function openMetricDetail(metricId: string): Promise<void> {
@@ -687,7 +689,7 @@ function handleExportSvg() {
 }
 function handleExportHtml() {
   if(cockpitDomRef.value) triggerFileDownload(snapshotName('html'), buildHtmlSnapshotDocument(
-    captureStageSvg(cockpitDomRef.value), dataset.value, themeMode.value), 'text/html')
+    captureStageSvg(cockpitDomRef.value), dataset.value, themeMode.value, metricGoals.value), 'text/html')
 }
 async function handleExportPng() {
   if(!cockpitDomRef.value) return

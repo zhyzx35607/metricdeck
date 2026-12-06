@@ -51,17 +51,19 @@
     </div>
 
     <div class="kpi-footer">
-      <span class="footer-hint">{{ metric.cumulative ? 'Cumulative observations' : 'Rolling 8-window telemetry' }}</span>
+      <span v-if="goalSummary" class="kpi-goal-summary" data-testid="kpi-goal-summary" :title="goalSummary.title">
+        {{ goalSummary.label }}目标 {{ goalSummary.target }} {{ metric.unit }} · {{ goalSummary.gap }}{{ goalSummary.completion }}
+      </span>
+      <span v-else class="footer-hint">{{ metric.cumulative ? '累计指标' : '当前指标值' }}</span>
       <button
-        v-if="metric.cumulative"
         type="button"
         class="metric-detail-trigger"
         :data-testid="`metric-detail-open-${metric.id}`"
         @click="$emit('open-details', metric.id)"
       >
-        {{ goalActive ? 'View goal' : 'Metric details' }}
+        {{ goalActive ? '查看目标' : '设置目标' }}
       </button>
-      <span v-else class="footer-range">Min {{ minSpark }} · Peak {{ maxSpark }}</span>
+      <span v-if="!metric.cumulative" class="footer-range">最低 {{ minSpark }} · 最高 {{ maxSpark }}</span>
     </div>
 
     <div class="metric-state-row" :class="`state-${alertStatus}`" :title="alertReason">
@@ -75,6 +77,8 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { KpiMetric } from '../../types/dashboard'
 import type { MetricAlertStatus } from '../../features/metric-alerts/thresholds'
+import { calculateGoalProgress } from '../../features/metric-goals/data/goal'
+import type { MetricGoal } from '../../features/metric-goals/data/goal'
 import { buildSparklinePolyline } from '../../utils/geometry'
 
 const props = withDefaults(
@@ -84,12 +88,14 @@ const props = withDefaults(
     alertStatus?: MetricAlertStatus
     alertReason?: string
     goalActive?: boolean
+    goals?: MetricGoal[]
   }>(),
   {
     animate: true,
     alertStatus: 'healthy',
     alertReason: '',
-    goalActive: false
+    goalActive: false,
+    goals: () => []
   }
 )
 
@@ -147,6 +153,32 @@ const formattedValue = computed(() => {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals
   })
+})
+
+const goalSummary = computed(() => {
+  const goal = props.goals.find(item => item.period === 'week') ?? props.goals[0]
+  if (!goal) return null
+  const progress = calculateGoalProgress(goal, props.metric.value, props.metric.observations ?? [])
+  const amount = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: props.metric.decimals ?? 2 })
+  let gap: string
+  if (progress.current === null) gap = '暂无本期数据'
+  else if (goal.direction === 'decrease') {
+    gap = progress.gap > 0
+      ? `还需降低 ${amount(progress.gap)}`
+      : progress.gap < 0 ? `已低于目标 ${amount(Math.abs(progress.gap))}` : '已达标'
+  } else {
+    gap = progress.gap > 0
+      ? `还差 ${amount(progress.gap)}`
+      : progress.gap < 0 ? `已超目标 ${amount(Math.abs(progress.gap))}` : '已达标'
+  }
+  const periodLabel = goal.period === 'week' ? '本周' : '本月'
+  return {
+    label: periodLabel,
+    target: amount(goal.target),
+    gap,
+    completion: progress.completionPercent === null ? '' : ` · ${Math.round(progress.completionPercent)}%`,
+    title: `${periodLabel}目标 ${amount(goal.target)} ${props.metric.unit}，${gap}`
+  }
 })
 
 const trendStateClass = computed(() => {
@@ -287,6 +319,16 @@ const maxSpark = computed(() => {
   color: var(--text-muted);
   border-top: 1px dashed var(--grid-line);
   padding-top: 7px;
+}
+
+.kpi-goal-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .footer-range {

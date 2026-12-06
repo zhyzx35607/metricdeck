@@ -6,10 +6,10 @@ test('creates, previews, saves, places, and reloads a derived revenue metric', a
   await page.getByTestId('formula-builder-open').click()
 
   await page.getByTestId('formula-label').fill('Revenue per order')
-  await page.getByTestId('formula-metric-search').fill('Quarterly Revenue')
+  await page.getByTestId('formula-metric-search').fill('季度收入')
   await page.getByTestId('formula-metric-metric-revenue').click()
   await page.getByTestId('formula-operator-divide').click()
-  await page.getByTestId('formula-metric-search').fill('Quarterly Orders')
+  await page.getByTestId('formula-metric-search').fill('季度订单')
   await page.getByTestId('formula-metric-metric-orders').click()
   await expect(page.getByTestId('formula-expression')).toHaveValue('{metric-revenue} / {metric-orders}')
   await page.getByTestId('formula-format').selectOption('currency')

@@ -1,4 +1,6 @@
 import type { DashboardDataset, ThemeMode } from '../types/dashboard'
+import { calculateGoalProgress } from '../features/metric-goals/data/goal'
+import type { MetricGoal } from '../features/metric-goals/data/goal'
 
 /**
  * Serialize all SVG chart primitives within a root container into a standalone Vector Snapshot SVG.
@@ -76,14 +78,32 @@ export function buildCombinedSvgSnapshot(dataset: DashboardDataset, theme: Theme
 export function buildHtmlSnapshotDocument(
   stageMarkup: string,
   dataset: DashboardDataset,
-  theme: ThemeMode
+  theme: ThemeMode,
+  goals: MetricGoal[] = []
 ): string {
   const isDark = theme === 'cyber-dark'
   const bg = isDark ? '#060b16' : '#f1f5f9'
   const text = isDark ? '#f8fafc' : '#0f172a'
+  const goalCards = goals.flatMap(goal => {
+    const metric = dataset.kpis.find(item => item.id === goal.metricId)
+    if (!metric) return []
+    const progress = calculateGoalProgress(goal, metric.value, metric.observations ?? [])
+    const periodLabel = goal.period === 'week' ? '本周' : '本月'
+    const directionLabel = goal.direction === 'increase' ? '越高越好' : '越低越好'
+    const current = progress.current === null ? '暂无数据' : `${formatSnapshotAmount(progress.current, metric.decimals)} ${escapeXml(metric.unit)}`
+    const target = `${formatSnapshotAmount(progress.target, metric.decimals)} ${escapeXml(metric.unit)}`
+    const gap = snapshotGapDescription(goal.direction, progress.gap, progress.current !== null, metric.unit, metric.decimals)
+    const completion = progress.completionPercent === null
+      ? ''
+      : `<p class="goal-completion">完成进度 <strong>${Math.round(progress.completionPercent)}%</strong></p>`
+    return `<article class="goal-card"><h3>${escapeXml(metric.label)}</h3><p class="goal-period">${periodLabel} · ${progress.periodStart} 至 ${progress.periodEnd} · ${directionLabel}</p><dl><div><dt>当前值</dt><dd>${current}</dd></div><div><dt>目标值</dt><dd>${target}</dd></div></dl><p class="goal-gap">${gap}</p>${completion}</article>`
+  }).join('')
+  const goalSection = goalCards
+    ? `<section class="goal-snapshot"><h2>指标目标进度</h2><p class="goal-note">以下数值按导出时的指标计算结果生成。</p><div class="goal-grid">${goalCards}</div></section>`
+    : ''
 
   return `<!DOCTYPE html>
-<html lang="en" data-theme="${theme}">
+<html lang="zh-CN" data-theme="${theme}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -112,6 +132,21 @@ export function buildHtmlSnapshotDocument(
       margin: 0 auto;
       overflow-x: auto;
     }
+    .goal-snapshot { max-width: 1600px; margin: 24px auto 0; }
+    .goal-snapshot h2 { margin: 0 0 5px; font-size: 20px; }
+    .goal-note,.goal-period,.goal-card dt { color: #94a3b8; }
+    .goal-note { margin: 0 0 12px; font-size: 12px; }
+    .goal-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: 12px; }
+    .goal-card { padding: 16px; border: 1px solid rgba(148,163,184,.25); border-radius: 10px; background: rgba(15,23,42,.7); }
+    .goal-card h3 { margin: 0; font-size: 15px; }
+    .goal-period { margin: 5px 0 12px; font-size: 11px; }
+    .goal-card dl { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+    .goal-card dl div { display: grid; gap: 4px; }
+    .goal-card dt { font-size: 10px; }
+    .goal-card dd { margin: 0; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .goal-gap { margin: 12px 0 0; font-size: 12px; }
+    .goal-completion { margin: 8px 0 0; font-size: 12px; color: #94a3b8; }
+    .goal-completion strong { color: inherit; }
   </style>
 </head>
 <body>
@@ -120,11 +155,35 @@ export function buildHtmlSnapshotDocument(
       <strong>${escapeXml(dataset.title)}</strong>
       <div style="font-size: 13px; opacity: 0.75;">${escapeXml(dataset.subtitle)}</div>
     </div>
-    <div style="font-family: monospace; font-size: 13px;">Captured: ${escapeXml(dataset.updatedAt)}</div>
+      <div style="font-family: monospace; font-size: 13px;">导出时间：${escapeXml(dataset.updatedAt)}</div>
   </div>
   <div class="snapshot-stage">${stageMarkup}</div>
+  ${goalSection}
 </body>
 </html>`
+}
+
+function snapshotGapDescription(
+  direction: MetricGoal['direction'],
+  gap: number,
+  hasCurrent: boolean,
+  unit: string,
+  decimals?: number
+): string {
+  if (!hasCurrent) return '暂无本期数据，无法计算与目标的差距。'
+  const amount = `${formatSnapshotAmount(Math.abs(gap), decimals)} ${escapeXml(unit)}`
+  if (direction === 'decrease') {
+    if (gap > 0) return `还需降低 ${amount}`
+    if (gap < 0) return `已低于目标 ${amount}`
+    return '已达到降低目标。'
+  }
+  if (gap > 0) return `还差 ${amount}`
+  if (gap < 0) return `已超出目标 ${amount}`
+  return '已达到目标。'
+}
+
+function formatSnapshotAmount(value: number, decimals = 2): string {
+  return value.toLocaleString('zh-CN', { maximumFractionDigits: decimals })
 }
 
 export function triggerFileDownload(filename: string, content: string, mimeType: string): void {

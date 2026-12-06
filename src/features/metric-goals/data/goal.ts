@@ -55,7 +55,7 @@ export function calculateGoalProgress(
     .filter(item => item.date >= start && item.date <= asOfDate && Number.isFinite(item.value))
     .sort((left, right) => left.date.localeCompare(right.date))
     .at(-1)
-  const current = observation?.value ?? (currentValue !== null && Number.isFinite(currentValue) ? currentValue : null)
+  const current = currentValue !== null && Number.isFinite(currentValue) ? currentValue : observation?.value ?? null
   const gap = current === null
     ? 0
     : goal.direction === 'increase'
