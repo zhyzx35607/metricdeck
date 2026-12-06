@@ -48,14 +48,24 @@ export function calculateGoalProgress(
   goal: MetricGoal,
   currentValue: number | null,
   observations: MetricObservation[],
-  asOfDate = new Date().toISOString().slice(0, 10)
+  asOfDate = new Date().toISOString().slice(0, 10),
+  cumulative = false
 ): GoalProgress {
   const { start, end } = periodBounds(goal.period, asOfDate)
-  const observation = [...observations]
-    .filter(item => item.date >= start && item.date <= asOfDate && Number.isFinite(item.value))
+  const datedObservations = [...observations]
+    .filter(item => item.date <= asOfDate && Number.isFinite(item.value))
     .sort((left, right) => left.date.localeCompare(right.date))
-    .at(-1)
-  const current = currentValue !== null && Number.isFinite(currentValue) ? currentValue : observation?.value ?? null
+  const periodObservation = datedObservations.filter(item => item.date >= start && item.date <= end).at(-1)
+  // A cumulative series without an earlier baseline starts at zero.
+  const baseline = datedObservations.filter(item => item.date < start).at(-1)?.value ?? 0
+  const metricValue = currentValue !== null && Number.isFinite(currentValue) ? currentValue : null
+  const cumulativeTotal = metricValue ?? periodObservation?.value ?? null
+  let current: number | null
+  if (cumulative) {
+    current = cumulativeTotal === null ? null : cumulativeTotal - baseline
+  } else {
+    current = metricValue ?? periodObservation?.value ?? null
+  }
   const gap = current === null
     ? 0
     : goal.direction === 'increase'
