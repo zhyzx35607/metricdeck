@@ -204,6 +204,7 @@
           :metric-label="selectedMetric.label"
           :unit="selectedMetric.unit"
           :current-value="selectedMetric.value"
+          :cumulative="selectedMetric.cumulative ?? false"
           :observations="selectedMetric.observations ?? []"
           :goals="goalsFor(selectedMetric.id)"
           @save="handleSaveGoal"

@@ -158,7 +158,13 @@ const formattedValue = computed(() => {
 const goalSummary = computed(() => {
   const goal = props.goals.find(item => item.period === 'week') ?? props.goals[0]
   if (!goal) return null
-  const progress = calculateGoalProgress(goal, props.metric.value, props.metric.observations ?? [])
+  const progress = calculateGoalProgress(
+    goal,
+    props.metric.value,
+    props.metric.observations ?? [],
+    undefined,
+    props.metric.cumulative ?? false
+  )
   const amount = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: props.metric.decimals ?? 2 })
   let gap: string
   if (progress.current === null) gap = '暂无本期数据'

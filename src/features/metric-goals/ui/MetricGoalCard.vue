@@ -23,7 +23,7 @@
         <span v-if="item.progress.completionPercent !== null">完成进度<strong>{{ Math.round(item.progress.completionPercent) }}%</strong></span>
       </div>
 
-      <div v-if="item.progress.completionPercent !== null" class="goal-card-track" role="progressbar" :aria-label="`${item.metric.label} 目标完成进度`" :aria-valuenow="Math.round(item.progress.completionPercent)" aria-valuemin="0" aria-valuemax="100">
+      <div v-if="item.progress.completionPercent !== null" class="goal-card-track" role="progressbar" :aria-label="`${item.metric.label} 目标完成进度`" :aria-valuenow="Math.round(clampPercent(item.progress.completionPercent))" aria-valuemin="0" aria-valuemax="100">
         <span :style="{ width: `${clampPercent(item.progress.completionPercent)}%` }" />
       </div>
       <p class="goal-card-gap" :data-reached="item.progress.reached">{{ describeGap(item) }}</p>
@@ -45,7 +45,7 @@ const props = defineProps<{
 const goalViews = computed(() => props.goals.flatMap(goal => {
   const metric = props.metrics.find(item => item.id === goal.metricId)
   if (!metric) return []
-  return [{ goal, metric, progress: calculateGoalProgress(goal, metric.value, metric.observations ?? []) }]
+  return [{ goal, metric, progress: calculateGoalProgress(goal, metric.value, metric.observations ?? [], undefined, metric.cumulative ?? false) }]
 }))
 
 function describeGap(item: (typeof goalViews.value)[number]): string {

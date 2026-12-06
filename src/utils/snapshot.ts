@@ -87,7 +87,13 @@ export function buildHtmlSnapshotDocument(
   const goalCards = goals.flatMap(goal => {
     const metric = dataset.kpis.find(item => item.id === goal.metricId)
     if (!metric) return []
-    const progress = calculateGoalProgress(goal, metric.value, metric.observations ?? [])
+    const progress = calculateGoalProgress(
+      goal,
+      metric.value,
+      metric.observations ?? [],
+      undefined,
+      metric.cumulative ?? false
+    )
     const periodLabel = goal.period === 'week' ? '本周' : '本月'
     const directionLabel = goal.direction === 'increase' ? '越高越好' : '越低越好'
     const current = progress.current === null ? '暂无数据' : `${formatSnapshotAmount(progress.current, metric.decimals)} ${escapeXml(metric.unit)}`

@@ -32,14 +32,17 @@ try {
   const panel = page.getByTestId('metric-goal-panel')
 
   await panel.getByTestId('metric-goal-period').selectOption('month')
+  const monthRevenue = parseDisplayedAmount(await panel.getByTestId('metric-goal-current').innerText())
+  assert.ok(monthRevenue >= 0 && monthRevenue < 720000, '季度累计指标应显示本月增量，而非季度累计值')
   await panel.getByTestId('metric-goal-target').fill('900000')
   await panel.getByTestId('metric-goal-save').click()
-  await assertGoal(panel, '720,000', '900,000', '还差 180,000', '80%')
+  await assertGoal(panel, formatAmount(monthRevenue), '900,000', `还差 ${formatAmount(900000 - monthRevenue)}`, `${Math.round(monthRevenue / 900000 * 100)}%`)
 
   await panel.getByTestId('metric-goal-period').selectOption('week')
+  const weekRevenue = parseDisplayedAmount(await panel.getByTestId('metric-goal-current').innerText())
   await panel.getByTestId('metric-goal-target').fill('800000')
   await panel.getByTestId('metric-goal-save').click()
-  await assertGoal(panel, '720,000', '800,000', '还差 80,000', '90%')
+  await assertGoal(panel, formatAmount(weekRevenue), '800,000', `还差 ${formatAmount(800000 - weekRevenue)}`, `${Math.round(weekRevenue / 800000 * 100)}%`)
 
   await page.getByTestId('metric-detail-close').click()
   await openMetric(page, 'metric-cost-per-order')
@@ -76,7 +79,8 @@ try {
   await page.reload()
   await page.getByTestId('scenario-revenue-example').click()
   const revenueCard = page.locator('[data-testid="kpi-ticker-card"]').filter({ hasText: '季度收入' })
-  assert.match(await revenueCard.getByTestId('kpi-goal-summary').innerText(), /本周目标 800,000 \$ · 还差 80,000 · 90%/)
+  const revenueSummary = await revenueCard.getByTestId('kpi-goal-summary').innerText()
+  assert.match(revenueSummary, new RegExp(escapeRegExp(`本周目标 800,000 $ · 还差 ${formatAmount(800000 - weekRevenue)} · ${Math.round(weekRevenue / 800000 * 100)}%`)))
   const costCard = page.locator('[data-testid="kpi-ticker-card"]').filter({ hasText: '每单成本' })
   assert.match(await costCard.getByTestId('kpi-goal-summary').innerText(), /本周目标 11.4 \$ \/ 单 · 还需降低 1/)
   await openMetric(page, 'metric-revenue')
@@ -108,17 +112,22 @@ try {
   assert.match(html, /还需降低 2/)
   assert.match(html, /12\.4/)
   assert.match(html, /10\.4/)
+  assert.ok(html.includes(formatAmount(weekRevenue)), '导出 HTML 应保留导出时的收入周期增量')
   assert.match(html, /季度收入/)
 
   const exportedPage = await context.newPage()
   await exportedPage.goto(pathToFileURL(exportPath).href)
   const exportedGoals = exportedPage.locator('.goal-snapshot')
   await exportedGoals.waitFor({ state: 'visible' })
-  assert.match(await exportedGoals.innerText(), /每单成本/)
-  assert.match(await exportedGoals.innerText(), /越低越好/)
-  assert.match(await exportedGoals.innerText(), /还需降低 2/)
-  assert.match(await exportedGoals.innerText(), /季度收入/)
+  const exportedGoalText = await exportedGoals.innerText()
+  assert.match(exportedGoalText, /每单成本/)
+  assert.match(exportedGoalText, /越低越好/)
+  assert.match(exportedGoalText, /还需降低 2/)
+  assert.match(exportedGoalText, /季度收入/)
+  assert.ok(exportedGoalText.includes(`${formatAmount(weekRevenue)} $`), '导出页面应展示收入周增量')
+  assert.ok(exportedGoalText.includes(`还差 ${formatAmount(800000 - weekRevenue)} $`), '导出页面应展示收入目标差距')
 
+  console.log(`HTML 目标卡片：${exportedGoalText.replaceAll('\n', ' · ')}`)
   console.log('指标目标冒烟验证通过：收入增长、成本降低、周/月切换、刷新保存、仪表盘卡片与离线 HTML 导出均正常。')
   await context.close()
 } finally {
@@ -146,6 +155,20 @@ async function assertGoal(panel, current, target, gap, completion) {
 
 async function assertInput(locator, value) {
   assert.equal(await locator.inputValue(), value)
+}
+
+function parseDisplayedAmount(text) {
+  const value = Number(text.replaceAll(',', '').match(/-?\d+(?:\.\d+)?/)?.[0])
+  assert.ok(Number.isFinite(value), `无法读取指标数值：${text}`)
+  return value
+}
+
+function formatAmount(value) {
+  return value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 async function existingServer(url) {
