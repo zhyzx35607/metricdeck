@@ -231,6 +231,7 @@ import {
   deserializeDashboardView,
   duplicateDashboardView,
   serializeDashboardView,
+  syncDashboardCards,
   type DashboardCard,
   type DashboardFilters,
   type DashboardShare,
@@ -599,9 +600,11 @@ watch([aggregation, selectedMeasures], () => {
 watch([dateColumn, selectedMeasures, selectedDerivedMeasures, aggregation, period], () => {
   const view = activeView.value
   if (!view || readOnlyShare.value) return
+  const cards = syncDashboardCards(view.cards, [...viewFilters.value.selectedMeasures, ...(viewFilters.value.derivedMeasures ?? [])])
   savedViews.value = savedViews.value.map(item => item.id === view.id
-    ? { ...item, filters: viewFilters.value, updatedAt: new Date().toISOString() }
+    ? { ...item, filters: viewFilters.value, cards, updatedAt: new Date().toISOString() }
     : item)
+  draftCards.value = cards
   shareUrl.value = ''
   persistViews()
 }, { deep: true })

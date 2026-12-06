@@ -105,6 +105,14 @@ export function defaultCards(measures: string[]): DashboardCard[] {
   ])
 }
 
+export function syncDashboardCards(cards: DashboardCard[], measures: string[]): DashboardCard[] {
+  const selected = new Set(measures)
+  const retained = cards.filter(card => selected.has(card.kind === 'segment-change' ? card.analysis.measureColumn : card.id))
+  const existing = new Set(retained.map(card => `${card.kind}:${card.id}`))
+  const missing = defaultCards([...selected]).filter(card => !existing.has(`${card.kind}:${card.id}`))
+  return [...retained, ...missing]
+}
+
 export function applyViewFilters(table: CsvTable, filters: DashboardFilters): SnapshotMetric[] {
   return filters.selectedMeasures.flatMap(column => {
     const summary = summarizeMetric(table, filters.dateColumn, column, filters.aggregation, filters.period)

@@ -8,6 +8,7 @@ import {
   deserializeDashboardView,
   duplicateDashboardView,
   serializeDashboardView,
+  syncDashboardCards,
   type DashboardFilters
 } from '../src/features/dashboard-views/views'
 
@@ -94,6 +95,21 @@ describe('dashboard views', () => {
     expect(defaultCards(['revenue'])).toEqual([
       { id: 'revenue', kind: 'kpi' },
       { id: 'revenue', kind: 'chart' }
+    ])
+  })
+
+  it('keeps saved card order while syncing cards to selected measures', () => {
+    const cards = [
+      { id: 'orders', kind: 'chart' as const },
+      { id: 'revenue', kind: 'kpi' as const },
+      { id: 'orders', kind: 'kpi' as const }
+    ]
+
+    expect(syncDashboardCards(cards, ['orders', 'active_subscribers'])).toEqual([
+      { id: 'orders', kind: 'chart' },
+      { id: 'orders', kind: 'kpi' },
+      { id: 'active_subscribers', kind: 'kpi' },
+      { id: 'active_subscribers', kind: 'chart' }
     ])
   })
 
