@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest'
+import { normalizeBusinessEventState, validateBusinessEvent, type BusinessEvent } from '../src/features/business-event-annotations/events'
+import { businessEventMarkers } from '../src/features/business-event-annotations/geometry'
+import { renderBusinessEventMarkers, renderBusinessEventSection } from '../src/features/business-event-annotations/export'
+
+const events: BusinessEvent[] = [
+  { id: 'sale', title: '夏季促销', startDate: '2026-06-02', endDate: '2026-06-04', color: '#f59e0b', description: '全店折扣', metricIds: ['revenue'] },
+  { id: 'release', title: '版本发布', startDate: '2026-06-03', endDate: '2026-06-03', color: '#60a5fa', description: '', metricIds: [] }
+]
+
+describe('业务事件标记', () => {
+  it('验证事件日期，并将含首尾日的区间与单日事件映射到趋势轴', () => {
+    expect(validateBusinessEvent(events[0]!)).toBe('')
+    expect(validateBusinessEvent({ ...events[0]!, endDate: '2026-02-30' })).toContain('有效')
+
+    const points = Array.from({ length: 5 }, (_, index) => ({
+      date: `2026-06-0${index + 1}`,
+      x: 100 + index * 100
+    }))
+    const markers = businessEventMarkers(events, points, { left: 50, right: 550 }, ['revenue'])
+
+    expect(markers).toHaveLength(2)
+    expect(markers[0]).toMatchObject({ event: events[0], range: true, startX: 150, endX: 450 })
+    expect(markers[1]).toMatchObject({ event: events[1], range: false, startX: 300, endX: 300 })
+    expect(businessEventMarkers(events, points, { left: 50, right: 550 }, ['orders'])).toMatchObject([
+      { event: events[1], range: false }
+    ])
+  })
+
+  it('清理无效持久化事件，并在离线导出中保留标记、说明和定位入口', () => {
+    const state = normalizeBusinessEventState({ events: [...events, { ...events[0], id: 'sale', title: '重复' }, { ...events[1], id: 'bad', startDate: '2026-02-30' }], hidden: true })
+    const points = Array.from({ length: 5 }, (_, index) => ({ date: `2026-06-0${index + 1}`, x: 100 + index * 100 }))
+    const markup = renderBusinessEventMarkers(state, points, { left: 50, right: 550 }, { top: 20, bottom: 180 }, ['revenue'], 0)
+    const section = renderBusinessEventSection(state, { revenue: '收入' })
+
+    expect(state.events.map(event => event.id)).toEqual(['sale', 'release'])
+    expect(markup).toContain('class="business-event-range"')
+    expect(markup).toContain('class="business-event-day"')
+    expect(markup).toContain('2026-06-02')
+    expect(section).toContain('全店折扣')
+    expect(section).toContain('定位到图中日期')
+    expect(section).toContain('关联指标：收入')
+  })
+})
