@@ -77,6 +77,10 @@
                 CSV 指标分析
               </button>
 
+              <button type="button" class="ctrl-btn" data-testid="dashboard-pdf-export-open" @click="openPdfExport">
+                导出 PDF 报告
+              </button>
+
               <button type="button" class="ctrl-btn" data-testid="formula-builder-open" @click="formulaBuilderOpen = true">
                 创建公式指标
               </button>
@@ -249,6 +253,15 @@
       @export-html="handleExportHtml"
       @export-png="handleExportPng"
     />
+    <DashboardPdfExport
+      :open="pdfExportOpen"
+      :title="pdfReport.title"
+      :date-range="pdfReport.dateRange"
+      :metric-names="pdfReport.metricNames"
+      :charts="pdfReport.charts"
+      :scenario="pdfReport.scenario"
+      @close="pdfExportOpen = false"
+    />
     <FormulaBuilder
       :open="formulaBuilderOpen"
       :metrics="dataset.kpis"
@@ -270,7 +283,7 @@ import BoxDistributionChart from './components/charts/BoxDistributionChart.vue'
 import GaugeClusterCard from './components/charts/GaugeClusterCard.vue'
 import LayoutEditor from './components/studio/LayoutEditor.vue'
 import { startTelemetry, streamUrl } from './services/telemetryStream'
-import type { ChartKind } from './utils/layout'
+import { chartNames, type ChartKind } from './utils/layout'
 import type { ConnectionStatus, TelemetrySource } from './services/telemetryStream'
 import DonutRoseChart from './components/charts/DonutRoseChart.vue'
 import KpiTickerCard from './components/charts/KpiTickerCard.vue'
@@ -283,6 +296,7 @@ import CsvScorecards from './features/csv-scorecards/CsvScorecards.vue'
 import MetricGoalPanel from './features/metric-goals/ui/MetricGoalPanel.vue'
 import MetricGoalCard from './features/metric-goals/ui/MetricGoalCard.vue'
 import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
+import DashboardPdfExport, { type DashboardPdfChart } from './features/dashboard-pdf-export/DashboardPdfExport.vue'
 import BusinessEventEditor from './features/business-event-annotations/BusinessEventEditor.vue'
 import BusinessEventDetails from './features/business-event-annotations/BusinessEventDetails.vue'
 import { isBusinessEventDate, normalizeBusinessEventState, type BusinessEvent, type BusinessEventState } from './features/business-event-annotations/events'
@@ -319,6 +333,10 @@ const scaleMode = ref<ScaleMode>('fit')
 const liveStreamEnabled = ref<boolean>(false)
 const drawerOpen = ref<boolean>(false)
 const formulaBuilderOpen = ref(false)
+const pdfExportOpen = ref(false)
+const pdfReport = ref<{ title: string; dateRange: string; metricNames: string[]; charts: DashboardPdfChart[]; scenario?: string }>({
+  title: '', dateRange: '', metricNames: [], charts: []
+})
 const editMode = ref(false)
 const help = ref<HTMLDialogElement>()
 const metricDetailDialog = ref<HTMLDialogElement>()
@@ -619,6 +637,50 @@ const quickScenarios: Array<{ id: ScenarioId; label: string }> = [
 
 const liveClock = ref<string>('10:15:00 UTC')
 const advanced = computed(()=>dataset.value.advanced ?? cloneScenarioDataset('smart-campus').advanced!)
+
+function reportDateRange(): string {
+  const points = businessEventTrend.value.points
+  const first = points[0]?.timestamp
+  const last = points.at(-1)?.timestamp
+  const snapshotDate = dataset.value.updatedAt.match(/^\d{4}-\d{2}-\d{2}/)?.[0]
+    ?? new Date().toISOString().slice(0, 10)
+  if (!first || !last) return `数据日期：${snapshotDate}`
+
+  const firstDate = first.match(/^\d{4}-\d{2}-\d{2}/)?.[0]
+  const lastDate = last.match(/^\d{4}-\d{2}-\d{2}/)?.[0]
+  if (firstDate && lastDate) return `${first.replace('T', ' ')} 至 ${last.replace('T', ' ')}`
+
+  const timeOnly = (label: string) => /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(label)
+  if (timeOnly(first) && timeOnly(last)) return `${snapshotDate} ${first} 至 ${snapshotDate} ${last}`
+
+  return `数据日期：${snapshotDate}（${first} 至 ${last}）`
+}
+
+async function openPdfExport(): Promise<void> {
+  await nextTick()
+  const slots = cockpitDomRef.value?.querySelectorAll<HTMLElement>('.dashboard-grid .dashboard-slot') ?? []
+  const charts = Array.from(slots).flatMap(slot => {
+    const id = slot.dataset.cardId
+    const kind = slot.dataset.card as ChartKind | undefined
+    const chart = slot.querySelector<HTMLElement>('.chart-slot')
+    if (!id || !kind || !chart || !chart.innerHTML.trim()) return []
+
+    const copy = chart.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('[data-snapshot-exclude]').forEach(element => element.remove())
+    const name = kind === 'trend' ? businessEventTrend.value.primaryLabel : chartNames[kind]
+    return [{ id, name, description: `当前仪表盘中的${name}图表。`, html: copy.innerHTML }]
+  })
+
+  pdfReport.value = {
+    title: dataset.value.title,
+    dateRange: reportDateRange(),
+    metricNames: [...new Set([...dataset.value.kpis.map(metric => metric.label), businessEventTrend.value.primaryLabel, businessEventTrend.value.secondaryLabel])],
+    charts,
+    scenario: quickScenarios.find(preset => preset.id === activeScenario.value)?.label
+  }
+  pdfExportOpen.value = true
+}
+
 function chartProps(kind:ChartKind):Record<string,unknown>{
   const a=advanced.value
   if(kind==='goal')return {goals:metricGoals.value,metrics:dataset.value.kpis}

@@ -80,7 +80,7 @@ function shortcut(event:KeyboardEvent){
       <output aria-live="polite">{{ status }}</output>
     </div>
     <div ref="grid" class="dashboard-grid" :class="{editing}">
-      <div v-for="card in cards" :key="card.id" class="dashboard-slot" :style="style(card)" :data-card="card.kind">
+      <div v-for="card in cards" :key="card.id" class="dashboard-slot" :style="style(card)" :data-card="card.kind" :data-card-id="card.id">
         <div v-if="editing" class="card-tools" data-snapshot-exclude>
           <button aria-label="拖动以移动卡片" @pointerdown="begin($event,card,false)" @pointermove="move" @pointerup="finish" @pointercancel="drag=undefined">↔</button>
           <select :value="card.kind" aria-label="替换图表" @change="change(card,{kind:($event.target as HTMLSelectElement).value as ChartKind})"><option v-for="k in kinds" :key="k" :value="k">{{ chartNames[k] }}</option></select>

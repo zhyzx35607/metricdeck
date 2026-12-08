@@ -151,6 +151,8 @@ npm run smoke:metric-targets
 
 Playwright 会自动启动本地 Vite 服务，默认使用 5173 端口；若端口已被占用，可在命令前设置 `METRICDECK_TEST_PORT=41738`。若环境中没有默认 Chromium，可用 `METRICDECK_CHROMIUM_PATH` 指定浏览器可执行文件。GitHub Actions 使用 Node.js 22，依次执行 `npm ci`、`npm test`、`npm run lint` 和 `npm run build`。
 
+PDF 导出端到端冒烟会调用 Poppler 的 `pdftotext`、`pdfinfo` 和 `pdftocairo`，从真实生成的 PDF 中核对日期、指标名称、图表内容和页数；运行该用例前请安装 Poppler 工具。
+
 ## 项目结构
 
 ```text
