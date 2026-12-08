@@ -79,7 +79,7 @@ describe('dashboard views', () => {
     expect(deserializeDashboardView('#dashboard-view=not-json')).toBeNull()
     const html = buildDashboardViewHtml(share)
     expect(html).toContain('revenue · region')
-    expect(html).toContain('revenue contribution by region')
+    expect(html).toContain('revenue按region拆解变化')
     expect(html).toContain('West')
 
     const copy = duplicateDashboardView(view, { id: 'weekly-copy', now: '2025-01-13T00:00:00.000Z' })

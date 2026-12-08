@@ -1,5 +1,6 @@
 import type { Aggregation, MetricSummary } from './data'
 import type { GoalPeriod, ImprovementDirection, MetricAggregation } from '../metric-goals/data/goal'
+import type { MonthlyTargetProgress } from '../monthly-targets/monthlyTarget'
 
 export interface SnapshotMetric {
   id?: string
@@ -24,12 +25,21 @@ export interface SnapshotTargetGoal {
   aggregation: MetricAggregation
 }
 
+export interface SnapshotMonthlyTarget {
+  metricId: string
+  column: string
+  aggregation: Aggregation
+  progress: MonthlyTargetProgress
+  filterSummary?: string
+}
+
 export function buildScorecardSnapshot(
   title: string,
   sourceName: string,
   aggregation: Aggregation,
   metrics: SnapshotMetric[],
-  goals: SnapshotTargetGoal[] = []
+  goals: SnapshotTargetGoal[] = [],
+  monthlyTargets: SnapshotMonthlyTarget[] = []
 ): string {
   const cards = metrics.map(({ column, summary }) => {
     const current = formatValue(summary.currentValue)
@@ -68,6 +78,10 @@ export function buildScorecardSnapshot(
   const goalSection = goalCards
     ? `<section class="goal-snapshot"><h2>指标目标进度</h2><div class="goal-grid">${goalCards}</div></section>`
     : ''
+  const monthlyTargetCards = monthlyTargets.map(renderMonthlyTargetSnapshot).join('\n')
+  const monthlyTargetSection = monthlyTargetCards
+    ? `<section class="goal-snapshot"><h2>月度目标进度</h2><div class="goal-grid">${monthlyTargetCards}</div></section>`
+    : ''
 
   return `<!doctype html>
 <html lang="zh-CN">
@@ -101,10 +115,38 @@ export function buildScorecardSnapshot(
     </header>
     <section class="grid">${cards}</section>
     ${goalSection}
+    ${monthlyTargetSection}
     <footer class="footer">本报告为独立 HTML 快照，可脱离 MetricDeck 和网络连接查看。</footer>
   </main>
 </body>
 </html>`
+}
+
+export function renderMonthlyTargetSnapshot(target: SnapshotMonthlyTarget): string {
+  const { progress } = target
+  const [year, month] = progress.month.split('-')
+  const monthLabel = `${year}年${Number(month)}月`
+  const actual = progress.actual === null ? '暂无数据' : formatValue(progress.actual)
+  const result = progress.actual === null
+    ? '暂无月度数据，无法计算与目标的差额。'
+    : progress.remaining > 0
+      ? `还差 ${formatValue(progress.remaining)}`
+      : progress.exceeded > 0
+        ? `超额完成 ${formatValue(progress.exceeded)}`
+        : '已达到目标。'
+  const completion = progress.completionPercent === null
+    ? '暂无数据'
+    : `${progress.completionPercent.toFixed(1)}%`
+  const cutoff = progress.dataCutoffDate ?? '暂无符合条件的数据'
+  const filterSummary = target.filterSummary ? `<p class="goal-method">业务筛选：${escapeHtml(target.filterSummary)}</p>` : ''
+  return `<article class="goal-card" data-testid="monthly-target-snapshot-${escapeHtml(target.metricId)}-${escapeHtml(progress.month)}">
+      <h3>${escapeHtml(target.column)}</h3>
+      <p class="goal-period">${escapeHtml(monthLabel)} · ${escapeHtml(progress.periodStart)} 至 ${escapeHtml(progress.periodEnd)}</p>
+      <p class="goal-method">统计口径：${aggregationLabel(target.aggregation)} · 数据截止日期：${escapeHtml(cutoff)}</p>
+      ${filterSummary}
+      <dl><div><dt>截至当前的实际值</dt><dd>${actual}</dd></div><div><dt>月度目标</dt><dd>${formatValue(progress.target)}</dd></div></dl>
+      <p class="goal-gap">${result}</p><p class="goal-completion">完成率 <strong>${completion}</strong></p>
+    </article>`
 }
 
 function snapshotGapDescription(goal: SnapshotTargetGoal): string {

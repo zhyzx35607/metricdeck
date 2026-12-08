@@ -13,6 +13,13 @@ export interface DashboardFilters {
   derivedMeasures?: string[]
   aggregation: Aggregation
   period: ReportingPeriod
+  monthlyTarget?: {
+    metricColumn: string
+    month: string
+    dimensionColumn: string
+    dimensionValue: string
+    targetValue?: number
+  }
 }
 
 export interface SegmentChangeCardAnalysis {
@@ -143,7 +150,8 @@ function copyFilters(filters: DashboardFilters): DashboardFilters {
     selectedMeasures: [...filters.selectedMeasures],
     derivedMeasures: [...(filters.derivedMeasures ?? [])],
     aggregation: filters.aggregation,
-    period: filters.period
+    period: filters.period,
+    ...(filters.monthlyTarget ? { monthlyTarget: { ...filters.monthlyTarget } } : {})
   }
 }
 
@@ -172,7 +180,16 @@ function isFilters(value: unknown): value is DashboardFilters {
     Array.isArray(value.selectedMeasures) && value.selectedMeasures.every(item => typeof item === 'string') &&
     (value.derivedMeasures === undefined || (Array.isArray(value.derivedMeasures) && value.derivedMeasures.every(item => typeof item === 'string'))) &&
     (value.aggregation === 'sum' || value.aggregation === 'count' || value.aggregation === 'average') &&
-    (value.period === 7 || value.period === 30 || value.period === 90)
+    (value.period === 7 || value.period === 30 || value.period === 90) &&
+    (value.monthlyTarget === undefined || isMonthlyTargetFilter(value.monthlyTarget))
+}
+
+function isMonthlyTargetFilter(value: unknown): value is NonNullable<DashboardFilters['monthlyTarget']> {
+  if (!isRecord(value)) return false
+  return typeof value.metricColumn === 'string' &&
+    typeof value.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value.month) &&
+    typeof value.dimensionColumn === 'string' && typeof value.dimensionValue === 'string' &&
+    (value.targetValue === undefined || (typeof value.targetValue === 'number' && Number.isFinite(value.targetValue) && value.targetValue > 0))
 }
 
 function isCard(value: unknown): value is DashboardCard {

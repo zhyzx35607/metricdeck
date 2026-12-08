@@ -52,6 +52,7 @@
           <input id="csv-file-input" data-testid="csv-file-input" type="file" accept=".csv,text/csv" @change="handleFile" />
           <a class="sample-link" href="/examples/subscription-metrics.csv" download>下载订阅指标样例</a>
           <a class="sample-link" href="/examples/region-month-sales.csv" download>下载地区月度销售样例</a>
+          <a class="sample-link" href="/examples/monthly-targets-sales.csv" download>下载月度目标核算样例</a>
         </div>
         <p v-if="fileName" class="file-name" data-testid="csv-file-name">{{ fileName }} · {{ table?.rows.length ?? 0 }} 行</p>
         <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
@@ -72,7 +73,7 @@
         <PivotTable
           v-if="pivotTableOpen && !readOnlyShare"
           :key="fileName"
-          :table="table"
+          :table="scorecardData!"
           :source-name="fileName"
           @close="pivotTableOpen = false"
         />
@@ -116,13 +117,65 @@
           </div>
         </section>
 
+        <section class="monthly-target-panel" data-testid="monthly-target-panel" aria-labelledby="monthly-target-title">
+          <div class="section-heading">
+            <div><p class="eyebrow">经营复盘</p><h2 id="monthly-target-title">月度目标</h2></div>
+            <span>按所选指标求和</span>
+          </div>
+          <form class="monthly-target-form" @submit.prevent="saveMonthlyTargetValue">
+            <div class="config-field">
+              <label for="monthly-target-metric">可求和指标</label>
+              <select id="monthly-target-metric" v-model="monthlyTargetColumn" data-testid="monthly-target-metric" :disabled="!selectedMeasures.length">
+                <option v-if="!selectedMeasures.length" value="">请先勾选数值指标</option>
+                <option v-for="column in selectedMeasures" :key="column" :value="column">{{ column }}</option>
+              </select>
+            </div>
+            <div class="config-field">
+              <label for="monthly-target-month">目标月份</label>
+              <input id="monthly-target-month" v-model="monthlyTargetMonth" type="month" required data-testid="monthly-target-month" />
+            </div>
+            <div v-if="dimensionColumns.length" class="config-field">
+              <label for="monthly-target-dimension">业务筛选字段</label>
+              <select id="monthly-target-dimension" v-model="businessDimension" data-testid="monthly-target-dimension">
+                <option v-for="column in dimensionColumns" :key="column" :value="column">{{ column }}</option>
+              </select>
+            </div>
+            <div v-if="businessDimension" class="config-field">
+              <label for="monthly-target-region">{{ businessDimension }}</label>
+              <select id="monthly-target-region" v-model="businessValue" data-testid="monthly-target-region">
+                <option value="">全部{{ businessDimension }}</option>
+                <option v-for="value in dimensionValues" :key="value" :value="value">{{ value }}</option>
+              </select>
+            </div>
+            <div class="config-field">
+              <label for="monthly-target-value">正数目标值</label>
+              <input id="monthly-target-value" v-model="monthlyTargetInput" type="number" step="any" min="0" required data-testid="monthly-target-value" placeholder="输入目标值" />
+            </div>
+            <button type="submit" class="primary-button" data-testid="monthly-target-save" :disabled="!canSaveMonthlyTarget">{{ selectedMonthlyTarget ? '保存修改' : '保存月度目标' }}</button>
+          </form>
+          <p class="field-hint">统计口径 · {{ monthlyFilterSummary }}。目标按指标和月份保存，日期与业务筛选同时作用于实际值。</p>
+          <p v-if="monthlyTargetStatus" class="field-hint" role="status">{{ monthlyTargetStatus }}</p>
+          <template v-if="monthlyTargetProgress">
+            <div class="monthly-target-values">
+              <div><span>当月实际值</span><strong data-testid="monthly-target-actual">{{ monthlyTargetProgress.actual === null ? '暂无数据' : formatValue(monthlyTargetProgress.actual) }}</strong></div>
+              <div><span>月度目标值</span><strong>{{ formatValue(monthlyTargetProgress.target) }}</strong></div>
+              <div><span>完成率</span><strong data-testid="monthly-target-completion">{{ monthlyTargetProgress.completionPercent === null ? '暂无数据' : `${monthlyTargetProgress.completionPercent.toFixed(1)}%` }}</strong></div>
+            </div>
+            <p class="monthly-target-cutoff">数据截止日期 · {{ monthlyTargetProgress.dataCutoffDate ?? '暂无符合条件的数据' }}</p>
+            <p v-if="monthlyTargetProgress.actual === null" class="field-hint">当前月份和筛选条件内暂无有效数值。</p>
+            <p v-else-if="monthlyTargetProgress.exceeded > 0" class="monthly-target-gap is-positive" data-testid="monthly-target-exceeded">超出 {{ formatValue(monthlyTargetProgress.exceeded) }}</p>
+            <p v-else class="monthly-target-gap" data-testid="monthly-target-remaining">{{ monthlyTargetProgress.remaining > 0 ? `还差 ${formatValue(monthlyTargetProgress.remaining)}` : '已达到目标' }}</p>
+          </template>
+          <p v-else class="field-hint">选择指标和月份，保存目标后查看实际值、完成率与差额。</p>
+        </section>
+
         <section class="data-preview" aria-labelledby="preview-title">
           <div class="section-heading">
             <div>
               <p class="eyebrow">数据预览</p>
               <h2 id="preview-title">{{ fileName }}</h2>
             </div>
-            <span>{{ table.rows.length }} 行 · {{ table.headers.length }} 列</span>
+            <span>{{ scorecardData?.rows.length }} 行 · {{ table.headers.length }} 列</span>
           </div>
           <div class="table-scroll">
             <table>
@@ -156,7 +209,7 @@
         <ChangeContributions
           v-if="segmentChangeMetric && table"
           :key="segmentChangeMetric"
-          :table="table"
+          :table="scorecardData!"
           :initial-date-column="dateColumn"
           :initial-measure-column="segmentChangeMetric === '__record_count__' ? '' : segmentChangeMetric"
           :initial-metric-type="segmentChangeType"
@@ -291,7 +344,9 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import {
   dateColumns,
+  dateValue,
   numericColumns,
+  numericValue,
   parseCsv,
   summarizeMetric,
   type Aggregation,
@@ -300,13 +355,14 @@ import {
   type TrendPoint
 } from './data'
 import { buildScorecardSnapshot } from './snapshot'
-import type { SnapshotMetric } from './snapshot'
+import type { SnapshotMetric, SnapshotMonthlyTarget } from './snapshot'
 import DashboardViews from '../dashboard-views/DashboardViews.vue'
 import { buildDashboardViewHtml } from '../dashboard-views/export'
 import ChangeContributions from '../change-contributions/ChangeContributions.vue'
 import MetricGoalPanel from '../metric-goals/ui/MetricGoalPanel.vue'
 import { calculateGoalProgress, loadMetricGoals, saveMetricGoal, type MetricGoal, type MetricAggregation } from '../metric-goals/data/goal'
 import { calculateCsvTargetPeriodValues } from '../metric-targets/csv-period'
+import { calculateMonthlyTargetProgress, loadMonthlyTargets, saveMonthlyTarget, type MonthlyTarget } from '../monthly-targets/monthlyTarget'
 import {
   createDashboardView,
   defaultCards,
@@ -334,6 +390,13 @@ const selectedMeasures = ref<string[]>([])
 const selectedDerivedMeasures = ref<string[]>([])
 const aggregation = ref<Aggregation>('sum')
 const period = ref<ReportingPeriod>(30)
+const monthlyTargetColumn = ref('')
+const monthlyTargetMonth = ref('')
+const monthlyTargetInput = ref('')
+const monthlyTargetStatus = ref('')
+const monthlyTargetRecords = ref<MonthlyTarget[]>(loadMonthlyTargets())
+const businessDimension = ref('')
+const businessValue = ref('')
 const errorMessage = ref('')
 const saveStatus = ref('')
 const dashboardViewsOpen = ref(false)
@@ -353,26 +416,41 @@ const aggregationLabel = computed(() => aggregation.value === 'sum' ? '求和' :
 const measureColumns = computed(() => table.value
   ? numericColumns(table.value).filter((column) => column !== dateColumn.value)
   : [])
-const previewRows = computed(() => table.value?.rows.slice(0, 6) ?? [])
+const dimensionColumns = computed(() => {
+  if (!table.value) return []
+  const excluded = new Set([...numericColumns(table.value), ...dateColumns(table.value), dateColumn.value])
+  return table.value.headers.filter(column => !excluded.has(column))
+})
+const dimensionValues = computed(() => [...new Set(table.value?.rows.map(row => row[businessDimension.value] ?? '').filter(Boolean))].sort())
+const scorecardData = computed<CsvTable | null>(() => {
+  if (!table.value) return null
+  return {
+    headers: table.value.headers,
+    rows: businessDimension.value && businessValue.value
+      ? table.value.rows.filter(row => row[businessDimension.value] === businessValue.value)
+      : table.value.rows
+  }
+})
+const previewRows = computed(() => scorecardData.value?.rows.slice(0, 6) ?? [])
 const metrics = computed(() => {
-  if (!table.value || !dateColumn.value) return []
+  if (!scorecardData.value || !dateColumn.value) return []
   return selectedMeasures.value.flatMap((column) => {
-    const summary = summarizeMetric(table.value!, dateColumn.value, column, aggregation.value, period.value)
+    const summary = summarizeMetric(scorecardData.value!, dateColumn.value, column, aggregation.value, period.value)
     return summary ? [{ column, summary }] : []
   })
 })
 const selectedTargetMetric = computed(() => metrics.value.find(metric => metric.column === selectedTargetColumn.value))
 const selectedTargetAggregation = ref<MetricAggregation>('sum')
 const selectedTargetValues = computed(() => {
-  if (!table.value || !selectedTargetMetric.value) return null
-  return calculateCsvTargetPeriodValues(table.value, dateColumn.value, selectedTargetMetric.value.column, selectedTargetAggregation.value as MetricAggregation)
+  if (!scorecardData.value || !selectedTargetMetric.value) return null
+  return calculateCsvTargetPeriodValues(scorecardData.value, dateColumn.value, selectedTargetMetric.value.column, selectedTargetAggregation.value as MetricAggregation)
 })
 const targetProgressViews = computed(() => metrics.value.flatMap(metric => {
   const goals = goalsFor(metric.column)
-  if (!goals.length || !table.value) return []
+  if (!goals.length || !scorecardData.value) return []
   return goals.flatMap(goal => {
     const method = goal.aggregation ?? aggregation.value
-    const values = calculateCsvTargetPeriodValues(table.value!, dateColumn.value, metric.column, method as MetricAggregation)
+    const values = calculateCsvTargetPeriodValues(scorecardData.value!, dateColumn.value, metric.column, method as MetricAggregation)
     if (!values) return []
     return [{
       metric,
@@ -383,12 +461,57 @@ const targetProgressViews = computed(() => metrics.value.flatMap(metric => {
     }]
   })
 }))
+const selectedMonthlyTarget = computed(() => monthlyTargetRecords.value.find(target =>
+  target.metricId === targetMetricId(monthlyTargetColumn.value) && target.month === monthlyTargetMonth.value))
+const monthlyDateWindow = computed(() => {
+  const dates = (scorecardData.value?.rows ?? []).flatMap(row => {
+    const date = dateValue(row[dateColumn.value] ?? '')
+    return date === null ? [] : [date]
+  })
+  if (!dates.length) return null
+  const end = Math.max(...dates)
+  return {
+    dateFrom: new Date(end - (period.value - 1) * 86_400_000).toISOString().slice(0, 10),
+    dateTo: new Date(end).toISOString().slice(0, 10)
+  }
+})
+const monthlyTargetProgress = computed(() => {
+  if (!selectedMonthlyTarget.value || !scorecardData.value) return null
+  const observations = scorecardData.value.rows.flatMap(row => {
+    const date = dateValue(row[dateColumn.value] ?? '')
+    const value = numericValue(row[monthlyTargetColumn.value] ?? '')
+    return date === null || value === null ? [] : [{ date: new Date(date).toISOString().slice(0, 10), value }]
+  })
+  return calculateMonthlyTargetProgress(selectedMonthlyTarget.value, observations, monthlyDateWindow.value ?? {})
+})
+const monthlyFilterSummary = computed(() => {
+  const dimension = businessDimension.value ? `${businessDimension.value}为${businessValue.value || '全部'}` : '全部业务数据'
+  const window = monthlyDateWindow.value
+  const dateRange = window ? `${window.dateFrom} 至 ${window.dateTo}` : '暂无有效日期'
+  return `${monthlyTargetColumn.value || '所选指标'}求和 · 日期列${dateColumn.value} · 目标月份${monthlyTargetMonth.value} · ${dimension} · 最近 ${period.value} 天（${dateRange}）与目标月份的交集`
+})
+const monthlyTargetSnapshots = computed<SnapshotMonthlyTarget[]>(() => selectedMonthlyTarget.value && monthlyTargetProgress.value ? [{
+  metricId: selectedMonthlyTarget.value.metricId,
+  column: monthlyTargetColumn.value,
+  aggregation: 'sum',
+  progress: monthlyTargetProgress.value,
+  filterSummary: monthlyFilterSummary.value
+}] : [])
+const canSaveMonthlyTarget = computed(() => selectedMeasures.value.includes(monthlyTargetColumn.value) &&
+  /^\d{4}-(0[1-9]|1[0-2])$/.test(monthlyTargetMonth.value) && Number.isFinite(Number(monthlyTargetInput.value)) && Number(monthlyTargetInput.value) > 0)
 const viewFilters = computed<DashboardFilters>(() => readOnlyShare.value?.view.filters ?? ({
   dateColumn: dateColumn.value,
   selectedMeasures: [...selectedMeasures.value],
   derivedMeasures: [...selectedDerivedMeasures.value],
   aggregation: aggregation.value,
-  period: period.value
+  period: period.value,
+  ...(monthlyTargetColumn.value && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthlyTargetMonth.value) ? { monthlyTarget: {
+    metricColumn: monthlyTargetColumn.value,
+    month: monthlyTargetMonth.value,
+    dimensionColumn: businessDimension.value,
+    dimensionValue: businessValue.value,
+    ...(selectedMonthlyTarget.value ? { targetValue: selectedMonthlyTarget.value.target } : {})
+  } } : {})
 }))
 const viewMetrics = computed(() => {
   if (readOnlyShare.value) return readOnlyShare.value.metrics
@@ -405,6 +528,67 @@ function setFilters(filters: DashboardFilters): void {
   selectedDerivedMeasures.value = [...(filters.derivedMeasures ?? [])]
   aggregation.value = filters.aggregation
   period.value = filters.period
+  restoreMonthlyTargetFilters(filters.monthlyTarget)
+}
+
+function restoreMonthlyTargetFilters(filters?: DashboardFilters['monthlyTarget']): void {
+  const availableDimensions = dimensionColumns.value
+  const dimension = filters && availableDimensions.includes(filters.dimensionColumn)
+    ? filters.dimensionColumn
+    : availableDimensions[0] ?? ''
+  businessDimension.value = dimension
+  const dimensionValuesForSelection = dimension
+    ? [...new Set(table.value?.rows.map(row => row[dimension] ?? '').filter(Boolean))]
+    : []
+  businessValue.value = filters?.dimensionValue && dimensionValuesForSelection.includes(filters.dimensionValue)
+    ? filters.dimensionValue
+    : ''
+
+  const column = filters?.metricColumn && selectedMeasures.value.includes(filters.metricColumn)
+    ? filters.metricColumn
+    : selectedMeasures.value[0] ?? ''
+  monthlyTargetColumn.value = column
+  monthlyTargetMonth.value = filters?.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(filters.month)
+    ? filters.month
+    : latestDataMonth()
+
+  if (column && filters?.targetValue && Number.isFinite(filters.targetValue) && filters.targetValue > 0) {
+    const metricId = targetMetricId(column)
+    const existing = monthlyTargetRecords.value.find(target => target.metricId === metricId && target.month === monthlyTargetMonth.value)
+    if (existing?.target !== filters.targetValue) {
+      saveMonthlyTarget({ metricId, month: monthlyTargetMonth.value, target: filters.targetValue })
+      monthlyTargetRecords.value = loadMonthlyTargets()
+    }
+  }
+
+  const selected = monthlyTargetRecords.value.find(target =>
+    target.metricId === targetMetricId(column) && target.month === monthlyTargetMonth.value)
+  monthlyTargetInput.value = selected ? String(selected.target) : ''
+}
+
+function latestDataMonth(): string {
+  const dates = (table.value?.rows ?? []).flatMap(row => {
+    const date = dateValue(row[dateColumn.value] ?? '')
+    return date === null ? [] : [date]
+  })
+  if (!dates.length) return ''
+  return new Date(Math.max(...dates)).toISOString().slice(0, 7)
+}
+
+function saveMonthlyTargetValue(): void {
+  if (!canSaveMonthlyTarget.value) return
+  try {
+    saveMonthlyTarget({
+      metricId: targetMetricId(monthlyTargetColumn.value),
+      month: monthlyTargetMonth.value,
+      target: Number(monthlyTargetInput.value)
+    })
+    monthlyTargetRecords.value = loadMonthlyTargets()
+    monthlyTargetInput.value = String(selectedMonthlyTarget.value?.target ?? monthlyTargetInput.value)
+    monthlyTargetStatus.value = `${monthlyTargetMonth.value} 的月度目标已保存。`
+  } catch {
+    monthlyTargetStatus.value = '无法保存月度目标，请检查浏览器本地存储空间。'
+  }
 }
 
 function importCsv(text: string, name: string): void {
@@ -416,6 +600,8 @@ function importCsv(text: string, name: string): void {
   fileName.value = name
   dateColumn.value = dateColumns(parsed)[0] ?? parsed.headers[0] ?? ''
   selectedMeasures.value = []
+  restoreMonthlyTargetFilters()
+  monthlyTargetStatus.value = ''
   errorMessage.value = ''
   activeViewId.value = null
   draftCards.value = []
@@ -633,7 +819,7 @@ async function shareView(): Promise<void> {
 function exportViewHtml(): void {
   const share = currentShare()
   if (!share) return
-  const html = buildDashboardViewHtml(share)
+  const html = buildDashboardViewHtml(share, monthlyTargetSnapshots.value)
   const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = blobUrl
@@ -676,7 +862,7 @@ function exportSnapshot(): void {
     periodEnd: item.progress.periodEnd,
     aggregation: item.goal.aggregation ?? aggregation.value
   }))
-  const html = buildScorecardSnapshot(title, fileName.value, aggregation.value, metrics.value, goals)
+  const html = buildScorecardSnapshot(title, fileName.value, aggregation.value, metrics.value, goals, monthlyTargetSnapshots.value)
   const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = blobUrl
@@ -702,7 +888,14 @@ function persistDashboard(): void {
       selectedMeasures: selectedMeasures.value,
       selectedDerivedMeasures: selectedDerivedMeasures.value,
       aggregation: aggregation.value,
-      period: period.value
+      period: period.value,
+      monthlyTarget: {
+        metricColumn: monthlyTargetColumn.value,
+        month: monthlyTargetMonth.value,
+        dimensionColumn: businessDimension.value,
+        dimensionValue: businessValue.value
+      },
+      monthlyTargetInput: monthlyTargetInput.value
     }))
     saveStatus.value = '已保存在此设备。'
   } catch {
@@ -710,7 +903,7 @@ function persistDashboard(): void {
   }
 }
 
-function restoreDashboard(): void {
+async function restoreDashboard(): Promise<void> {
   try {
     const saved = localStorage.getItem(storageKey)
     if (!saved) return
@@ -723,6 +916,8 @@ function restoreDashboard(): void {
       selectedDerivedMeasures?: string[]
       aggregation?: Aggregation
       period?: ReportingPeriod
+      monthlyTarget?: DashboardFilters['monthlyTarget']
+      monthlyTargetInput?: string
     }
     if (settings.version !== 1 || typeof settings.csvText !== 'string') return
     importCsv(settings.csvText, settings.fileName ?? 'saved-dashboard.csv')
@@ -733,6 +928,9 @@ function restoreDashboard(): void {
     selectedDerivedMeasures.value = (settings.selectedDerivedMeasures ?? []).filter(id => availableDerivedMeasures.has(id))
     if (settings.aggregation === 'average' || settings.aggregation === 'sum' || settings.aggregation === 'count') aggregation.value = settings.aggregation
     if (settings.period === 7 || settings.period === 30 || settings.period === 90) period.value = settings.period
+    restoreMonthlyTargetFilters(settings.monthlyTarget)
+    await nextTick()
+    if (typeof settings.monthlyTargetInput === 'string') monthlyTargetInput.value = settings.monthlyTargetInput
     saveStatus.value = '已从此设备恢复。'
   } catch {
     saveStatus.value = '无法读取已保存的仪表盘。'
@@ -750,7 +948,30 @@ function restoreViews(): void {
   }
 }
 
-watch([csvText, dateColumn, selectedMeasures, selectedDerivedMeasures, aggregation, period], persistDashboard, { deep: true })
+watch([
+  csvText,
+  dateColumn,
+  selectedMeasures,
+  selectedDerivedMeasures,
+  aggregation,
+  period,
+  monthlyTargetColumn,
+  monthlyTargetMonth,
+  monthlyTargetInput,
+  businessDimension,
+  businessValue
+], persistDashboard, { deep: true })
+watch([monthlyTargetColumn, monthlyTargetMonth], () => {
+  const target = selectedMonthlyTarget.value
+  monthlyTargetInput.value = target ? String(target.target) : ''
+  monthlyTargetStatus.value = ''
+})
+watch(selectedMeasures, (columns) => {
+  if (!columns.includes(monthlyTargetColumn.value)) monthlyTargetColumn.value = columns[0] ?? ''
+})
+watch(businessDimension, (dimension) => {
+  if (businessValue.value && !dimensionValues.value.includes(businessValue.value)) businessValue.value = ''
+})
 watch(dateColumn, () => {
   selectedMeasures.value = selectedMeasures.value.filter((column) => measureColumns.value.includes(column))
 })
@@ -761,7 +982,18 @@ watch([aggregation, selectedMeasures], () => {
   }
 })
 
-watch([dateColumn, selectedMeasures, selectedDerivedMeasures, aggregation, period], () => {
+watch([
+  dateColumn,
+  selectedMeasures,
+  selectedDerivedMeasures,
+  aggregation,
+  period,
+  businessDimension,
+  businessValue,
+  monthlyTargetColumn,
+  monthlyTargetMonth,
+  monthlyTargetRecords
+], () => {
   const view = activeView.value
   if (!view || readOnlyShare.value) return
   const cards = syncDashboardCards(view.cards, [...viewFilters.value.selectedMeasures, ...(viewFilters.value.derivedMeasures ?? [])])
@@ -847,6 +1079,7 @@ onMounted(restoreDashboard)
 .setup-panel,
 .derived-measures-panel,
 .configuration-panel,
+.monthly-target-panel,
 .contribution-entry,
 .data-preview,
 .metric-card,
@@ -875,18 +1108,30 @@ onMounted(restoreDashboard)
 .error-message { color: var(--accent-danger, #fb7185); }
 
 .configuration-panel { display: grid; grid-template-columns: minmax(140px, 190px) minmax(120px, 160px) minmax(150px, 180px) minmax(300px, 1fr); align-items: start; gap: 18px; padding: 18px 20px; }
+.monthly-target-panel { display: grid; gap: 12px; padding: 18px 20px; }
+.monthly-target-panel .section-heading { margin-bottom: 0; }
+.monthly-target-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); align-items: end; gap: 14px; }
+.monthly-target-form .primary-button { min-height: 37px; }
 .contribution-entry { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px 20px; }
 .contribution-entry h2 { margin: 2px 0 5px; font-size: 14px; }
 .contribution-entry p:last-child { margin: 0; color: var(--csv-muted); font-size: 12px; }
 .contribution-entry .metric-detail-button { margin: 0; white-space: nowrap; }
 .config-field { display: grid; gap: 8px; min-width: 0; }
 .config-field > label,.field-label { color: var(--csv-muted); font-size: 11px; font-weight: 650; }
-.config-field select { width: 100%; min-width: 0; border: 1px solid var(--csv-border); border-radius: 8px; padding: 9px 10px; color: var(--csv-text); background: var(--csv-panel-raised); font-size: 12px; }
+.config-field select,.config-field input { width: 100%; min-width: 0; border: 1px solid var(--csv-border); border-radius: 8px; padding: 9px 10px; color: var(--csv-text); background: var(--csv-panel-raised); font: inherit; font-size: 12px; }
+.config-field input[type="number"] { font-variant-numeric: tabular-nums; }
 .measure-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .measure-option { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 7px 9px; border: 1px solid var(--csv-border); border-radius: 8px; color: var(--csv-soft); background: var(--csv-panel-raised); font-size: 11px; cursor: pointer; }
 .measure-option input { width: 13px; height: 13px; margin: 0; accent-color: var(--csv-accent); }
 .measure-option span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .field-hint { margin: 0; color: var(--csv-muted); font-size: 12px; }
+.monthly-target-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+.monthly-target-values > div { display: grid; gap: 5px; padding: 12px; border: 1px solid var(--csv-border); border-radius: 9px; background: var(--csv-panel-raised); }
+.monthly-target-values span,.monthly-target-cutoff { color: var(--csv-muted); font-size: 11px; }
+.monthly-target-values strong { font-size: 19px; font-variant-numeric: tabular-nums; }
+.monthly-target-cutoff,.monthly-target-gap { margin: 0; }
+.monthly-target-gap { color: var(--csv-soft); font-size: 12px; font-weight: 650; }
+.monthly-target-gap.is-positive { color: var(--accent-success, #34d399); }
 
 .data-preview { padding: 16px 18px 12px; }
 .section-heading { gap: 12px; margin-bottom: 12px; }
