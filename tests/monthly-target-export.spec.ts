@@ -26,7 +26,7 @@ describe('月度目标 HTML 导出', () => {
   it('在独立 HTML 快照保留求和口径、筛选、截止日和未封顶超额结果', () => {
     const html = buildScorecardSnapshot('销售复盘', 'sales.csv', 'sum', [
       { column: '销售额', summary, chartTrend }
-    ], [], [target], { window: 7, missingDatePolicy: 'leave' })
+    ], [], [target], undefined, { window: 7, missingDatePolicy: 'leave' })
 
     expect(html).toContain('统计口径：求和')
     expect(html).toContain('业务筛选：地区：华东')

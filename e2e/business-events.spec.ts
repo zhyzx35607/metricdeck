@@ -4,6 +4,9 @@ import { expect, test, type Locator } from '@playwright/test'
 
 test('标注促销与发布事件，刷新后保留并离线导出', async ({ page, context }, testInfo) => {
   test.setTimeout(90_000)
+  const pageErrors: string[] = []
+  context.on('page', openedPage => openedPage.on('pageerror', error => pageErrors.push(error.message)))
+  page.on('pageerror', error => pageErrors.push(error.message))
   await page.goto('/')
   await page.getByTestId('csv-scorecards-open').click()
   await page.getByTestId('csv-file-input').setInputFiles(
@@ -111,6 +114,14 @@ test('标注促销与发布事件，刷新后保留并离线导出', async ({ pa
   await expect(page.getByTestId('monthly-target-actual')).toHaveText('15,700')
   await expect(page.getByTestId('monthly-target-completion')).toHaveText('78.5%')
 
+  await page.getByTestId('csv-moving-average-window').selectOption('0')
+  await expect(promotionMarker).toBeVisible()
+  await expect(releaseMarker).toBeVisible()
+  const rawOrdersTrend = await trendValues(ordersChart)
+  expect(Number(await releaseMarker.getByTestId('business-event-day').getAttribute('x1'))).toBeCloseTo(rawOrdersTrend.points[7]!.x, 5)
+  await page.getByTestId('csv-moving-average-window').selectOption('7')
+  expect(await trendValues(salesChart)).toEqual(salesTrendBefore)
+
   await page.getByTestId('dashboard-view-open').click()
   await page.getByTestId('dashboard-view-name').fill('业务事件复盘')
   await page.getByTestId('dashboard-view-save').click()
@@ -132,6 +143,13 @@ test('标注促销与发布事件，刷新后保留并离线导出', async ({ pa
   await restoredEditor.getByTestId('event-description').fill('年末优惠活动已结束，记录复盘结论。')
   await restoredEditor.getByTestId('event-save').click()
   await expect(restoredPromotion).toContainText('年末优惠活动已结束，记录复盘结论。')
+
+  await page.reload()
+  await page.getByTestId('csv-scorecards-open').click()
+  await page.getByTestId('dashboard-view-open').click()
+  await page.locator('[data-testid^="dashboard-view-item-"]').filter({ hasText: '业务事件复盘' }).locator('.saved-view-select').click()
+  const persistedPromotion = page.getByTestId('business-event-editor').getByTestId('business-event-item').filter({ hasText: '三天促销' })
+  await expect(persistedPromotion).toContainText('年末优惠活动已结束，记录复盘结论。')
 
   const [viewDownload] = await Promise.all([
     page.waitForEvent('download'),
@@ -157,6 +175,14 @@ test('标注促销与发布事件，刷新后保留并离线导出', async ({ pa
   await csvRelease.getByRole('button', { name: '删除' }).click()
   await expect(csvRelease).toHaveCount(0)
   await expect(ordersChart.locator('.business-event-marker')).toHaveCount(0)
+  await csvEditor.getByTestId('event-hidden').check()
+  await page.reload()
+  await page.getByTestId('csv-scorecards-open').click()
+  await page.getByTestId('dashboard-view-open').click()
+  await page.locator('[data-testid^="dashboard-view-item-"]').filter({ hasText: '业务事件复盘' }).locator('.saved-view-select').click()
+  await expect(page.getByTestId('business-event-editor').getByTestId('event-hidden')).toBeChecked()
+  await expect(page.getByTestId('business-event-editor').getByTestId('business-event-item')).toHaveCount(1)
+  await expect(page.locator('[data-testid^="view-card-chart-"] .business-event-marker')).toBeHidden()
 
   await context.setOffline(true)
   for (const report of [{ path: viewHtmlPath, hidden: false }, { path: csvHtmlPath, hidden: true }]) {
@@ -186,4 +212,5 @@ test('标注促销与发布事件，刷新后保留并离线导出', async ({ pa
     expect(await offlineReport.locator('script[src],link[rel="stylesheet"],img[src^="http"]').count()).toBe(0)
     await offlineReport.close()
   }
+  expect(pageErrors).toEqual([])
 })
