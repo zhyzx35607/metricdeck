@@ -6,6 +6,8 @@ import {
   type ReportingPeriod
 } from '../csv-scorecards/data'
 import type { SnapshotMetric } from '../csv-scorecards/snapshot'
+import { normalizeBusinessEventState, type BusinessEventState } from '../business-event-annotations/events'
+import type { MissingDatePolicy, MovingAverageWindow } from '../trend-smoothing/calculations'
 
 export interface DashboardFilters {
   dateColumn: string
@@ -13,6 +15,8 @@ export interface DashboardFilters {
   derivedMeasures?: string[]
   aggregation: Aggregation
   period: ReportingPeriod
+  smoothingWindow?: 0 | MovingAverageWindow
+  missingDatePolicy?: MissingDatePolicy
   monthlyTarget?: {
     metricColumn: string
     month: string
@@ -50,6 +54,7 @@ export interface DashboardView {
   filters: DashboardFilters
   cards: DashboardCard[]
   annotations: string[]
+  businessEvents?: BusinessEventState
   createdAt: string
   updatedAt: string
 }
@@ -65,6 +70,7 @@ export interface DashboardViewDraft {
   filters: DashboardFilters
   cards?: DashboardCard[]
   annotations?: string[]
+  businessEvents?: BusinessEventState
 }
 
 export interface DashboardViewOptions {
@@ -83,6 +89,7 @@ export function createDashboardView(
     filters: copyFilters(draft.filters),
     cards: copyCards(draft.cards ?? defaultCards([...draft.filters.selectedMeasures, ...(draft.filters.derivedMeasures ?? [])])),
     annotations: [...(draft.annotations ?? [])],
+    businessEvents: copyBusinessEventState(draft.businessEvents),
     createdAt: now,
     updatedAt: now
   }
@@ -100,6 +107,7 @@ export function duplicateDashboardView(
     filters: copyFilters(view.filters),
     cards: copyCards(view.cards),
     annotations: [...view.annotations],
+    businessEvents: copyBusinessEventState(view.businessEvents),
     createdAt: now,
     updatedAt: now
   }
@@ -151,12 +159,19 @@ function copyFilters(filters: DashboardFilters): DashboardFilters {
     derivedMeasures: [...(filters.derivedMeasures ?? [])],
     aggregation: filters.aggregation,
     period: filters.period,
+    ...(filters.smoothingWindow !== undefined ? { smoothingWindow: filters.smoothingWindow } : {}),
+    ...(filters.missingDatePolicy !== undefined ? { missingDatePolicy: filters.missingDatePolicy } : {}),
     ...(filters.monthlyTarget ? { monthlyTarget: { ...filters.monthlyTarget } } : {})
   }
 }
 
 function copyCards(cards: DashboardCard[]): DashboardCard[] {
   return cards.map(card => ({ ...card }))
+}
+
+function copyBusinessEventState(value: BusinessEventState | undefined): BusinessEventState {
+  const state = normalizeBusinessEventState(value)
+  return { hidden: state.hidden, events: state.events.map(event => ({ ...event, metricIds: [...event.metricIds] })) }
 }
 
 function makeId(): string {
@@ -171,7 +186,10 @@ function isDashboardShare(value: unknown): value is DashboardShare {
   if (typeof view.createdAt !== 'string' || typeof view.updatedAt !== 'string') return false
   if (!isFilters(view.filters) || !Array.isArray(view.cards) || !view.cards.every(isCard)) return false
   if (!Array.isArray(view.annotations) || !view.annotations.every(item => typeof item === 'string')) return false
-  return typeof value.sourceName === 'string' && Array.isArray(value.metrics) && value.metrics.every(isSnapshotMetric)
+  if (view.businessEvents !== undefined && !isRecord(view.businessEvents)) return false
+  if (typeof value.sourceName !== 'string' || !Array.isArray(value.metrics) || !value.metrics.every(isSnapshotMetric)) return false
+  view.businessEvents = normalizeBusinessEventState(view.businessEvents)
+  return true
 }
 
 function isFilters(value: unknown): value is DashboardFilters {
@@ -181,6 +199,8 @@ function isFilters(value: unknown): value is DashboardFilters {
     (value.derivedMeasures === undefined || (Array.isArray(value.derivedMeasures) && value.derivedMeasures.every(item => typeof item === 'string'))) &&
     (value.aggregation === 'sum' || value.aggregation === 'count' || value.aggregation === 'average') &&
     (value.period === 7 || value.period === 30 || value.period === 90) &&
+    (value.smoothingWindow === undefined || value.smoothingWindow === 0 || value.smoothingWindow === 7 || value.smoothingWindow === 30) &&
+    (value.missingDatePolicy === undefined || value.missingDatePolicy === 'leave' || value.missingDatePolicy === 'zero') &&
     (value.monthlyTarget === undefined || isMonthlyTargetFilter(value.monthlyTarget))
 }
 
@@ -218,6 +238,9 @@ function isSnapshotMetric(value: unknown): value is SnapshotMetric {
     (value.id === undefined || typeof value.id === 'string') &&
     (value.format === undefined || ['number', 'currency', 'percent'].includes(String(value.format))) &&
     (value.currentValueMissing === undefined || typeof value.currentValueMissing === 'boolean') &&
+    (value.chartTrend === undefined || (Array.isArray(value.chartTrend) && value.chartTrend.every(point => isRecord(point) &&
+      typeof point.date === 'string' && (point.value === null || Number.isFinite(point.value)) &&
+      (point.movingAverage === null || Number.isFinite(point.movingAverage)) && Number.isFinite(point.daysIncluded)))) &&
     isSummary(value.summary)
 }
 

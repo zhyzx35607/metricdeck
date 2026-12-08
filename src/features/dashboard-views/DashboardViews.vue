@@ -98,6 +98,29 @@
       <button type="button" class="secondary-button" @click="copyShareUrl">复制链接</button>
     </div>
 
+    <BusinessEventEditor
+      v-if="!readOnly && metrics.length"
+      :model-value="displayedBusinessEvents"
+      :metrics="eventMetricOptions"
+      :default-date="latestChartDate"
+      @update:model-value="emit('business-events-change', $event)"
+      @locate="locateEvent"
+    />
+    <section v-else-if="displayedBusinessEvents.events.length" class="readonly-events" aria-label="业务事件">
+      <label><input v-model="readonlyEventsHidden" type="checkbox" /> 隐藏全部事件</label>
+      <button
+        v-for="event in displayedBusinessEvents.events"
+        :key="event.id"
+        type="button"
+        class="secondary-button"
+        @click="locateEvent(event)"
+      >{{ event.title }} · {{ event.startDate }}<template v-if="event.endDate !== event.startDate"> 至 {{ event.endDate }}</template></button>
+    </section>
+    <div v-if="locatedEvent" class="event-location" role="status">
+      <span>已定位 {{ locatedEvent.title }} · {{ locatedEvent.startDate }}<template v-if="locatedEvent.endDate !== locatedEvent.startDate"> 至 {{ locatedEvent.endDate }}</template></span>
+      <button type="button" class="secondary-button" @click="clearEventLocation">显示完整趋势</button>
+    </div>
+
     <div v-if="!metrics.length" class="canvas-empty" role="status">
       至少选择一个数值指标，才能在此画布中查看指标卡。
     </div>
@@ -132,23 +155,34 @@
         <template v-else-if="card.kind === 'chart'">
           <div class="card-heading chart-card-heading">
               <div><span class="chart-eyebrow">趋势 · {{ currentView?.filters.period ?? filters.period }} 天</span><h3>{{ metricFor(card.id)?.column }}</h3></div>
-            <span>{{ metricFor(card.id)?.summary.trend.length ?? 0 }} 个数据点</span>
+            <span>{{ chartTrend(card.id).length }} 个数据点</span>
           </div>
-          <svg v-if="metricFor(card.id)?.summary.trend.length" viewBox="0 0 640 220" role="img" :aria-label="`${card.id}时间序列`">
+          <svg v-if="chartTrend(card.id).length" viewBox="0 0 640 220" role="img" :aria-label="`${card.id}时间序列`">
             <line class="grid-line" x1="30" y1="32" x2="610" y2="32" />
             <line class="grid-line" x1="30" y1="104" x2="610" y2="104" />
             <line class="grid-line" x1="30" y1="176" x2="610" y2="176" />
-            <polyline class="chart-series" :points="chartPoints(card.id)" />
+            <path class="chart-series" :d="chartPath(card.id)" />
             <circle
-              v-for="(point, pointIndex) in metricFor(card.id)?.summary.trend ?? []"
-              :key="`${point.label}-${pointIndex}`"
+              v-for="(coordinate, pointIndex) in chartCoordinates(card.id).filter(point => point.y !== null)"
+              :key="`${coordinate.point.label}-${pointIndex}`"
               class="chart-dot"
-              :cx="chartCoordinates(card.id)[pointIndex]?.x"
-              :cy="chartCoordinates(card.id)[pointIndex]?.y"
+              :cx="coordinate.x"
+              :cy="coordinate.y!"
               r="4"
-            ><title>{{ point.label }} · {{ formatMetricValue(metricFor(card.id), point.value) }}</title></circle>
-            <text class="axis-label" x="30" y="207">{{ metricFor(card.id)?.summary.trend[0]?.label }}</text>
-            <text class="axis-label" x="610" y="207" text-anchor="end">{{ metricFor(card.id)?.summary.trend.at(-1)?.label }}</text>
+            ><title>{{ coordinate.point.label }} · {{ formatMetricValue(metricFor(card.id), coordinate.point.value!) }}</title></circle>
+            <BusinessEventOverlay
+              :events="displayedBusinessEvents.events"
+              :hidden="eventsHidden"
+              :metric-ids="[card.id, metricFor(card.id)?.column ?? card.id]"
+              :points="eventPoints(card.id)"
+              :left="30"
+              :right="610"
+              :top="32"
+              :bottom="176"
+              @select="selectedEventId = $event.id"
+            />
+            <text class="axis-label" x="30" y="207">{{ chartTrend(card.id)[0]?.label }}</text>
+            <text class="axis-label" x="610" y="207" text-anchor="end">{{ chartTrend(card.id).at(-1)?.label }}</text>
           </svg>
           <p v-else class="no-chart-data">此统计期间内没有数据。</p>
         </template>
@@ -171,6 +205,8 @@
       </article>
     </div>
 
+    <BusinessEventDetails :event="selectedEvent" @close="selectedEventId = null" />
+
     <section class="annotations-panel" aria-label="视图注释">
       <div class="annotation-heading">
         <div><span class="summary-label">会议记录</span><h3>注释</h3></div>
@@ -189,8 +225,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { SnapshotMetric } from '../csv-scorecards/snapshot'
+import BusinessEventDetails from '../business-event-annotations/BusinessEventDetails.vue'
+import BusinessEventEditor from '../business-event-annotations/BusinessEventEditor.vue'
+import BusinessEventOverlay from '../business-event-annotations/BusinessEventOverlay.vue'
+import { normalizeBusinessEventState, type BusinessEvent, type BusinessEventState } from '../business-event-annotations/events'
+import type { BusinessEventPoint } from '../business-event-annotations/geometry'
 import type { DashboardCard, DashboardFilters, DashboardView } from './views'
 import { defaultCards } from './views'
 
@@ -199,6 +240,7 @@ const props = withDefaults(defineProps<{
   filters: DashboardFilters
   views: DashboardView[]
   annotations?: string[]
+  businessEvents?: BusinessEventState
   draftCards?: DashboardCard[]
   activeViewId: string | null
   readOnly?: boolean
@@ -221,6 +263,9 @@ const emit = defineEmits<{
   annotation: [note: string]
   share: []
   export: []
+  'business-events-change': [state: BusinessEventState]
+  'event-locate': [event: BusinessEvent]
+  'event-clear': []
 }>()
 
 const newViewName = ref('')
@@ -228,16 +273,35 @@ const renameId = ref<string | null>(null)
 const renameName = ref('')
 const annotationText = ref('')
 const draggedCard = ref<string | null>(null)
+const selectedEventId = ref<string | null>(null)
+const locatedEventId = ref<string | null>(null)
+const readonlyEventsHiddenOverride = ref<boolean | null>(null)
 const currentView = computed(() => props.views.find(view => view.id === props.activeViewId) ?? null)
 const displayedAnnotations = computed(() => currentView.value?.annotations ?? props.annotations)
+const displayedBusinessEvents = computed(() => normalizeBusinessEventState(props.businessEvents ?? currentView.value?.businessEvents))
+const readonlyEventsHidden = computed({
+  get: () => readonlyEventsHiddenOverride.value ?? displayedBusinessEvents.value.hidden,
+  set: (hidden: boolean) => { readonlyEventsHiddenOverride.value = hidden }
+})
+const eventsHidden = computed(() => props.readOnly ? readonlyEventsHidden.value : displayedBusinessEvents.value.hidden)
+const selectedEvent = computed(() => displayedBusinessEvents.value.events.find(event => event.id === selectedEventId.value) ?? null)
+const locatedEvent = computed(() => displayedBusinessEvents.value.events.find(event => event.id === locatedEventId.value) ?? null)
+const eventMetricOptions = computed(() => props.metrics.map(metric => ({ id: metric.id ?? metric.column, label: metric.column })))
+const latestChartDate = computed(() => props.metrics.flatMap(metric => metric.chartTrend?.map(point => point.date) ?? []).sort().at(-1))
+
+watch(() => props.activeViewId, () => {
+  selectedEventId.value = null
+  locatedEventId.value = null
+  readonlyEventsHiddenOverride.value = null
+})
 const aggregationLabel = computed(() => {
   const aggregation = currentView.value?.filters.aggregation ?? props.filters.aggregation
   return aggregation === 'sum' ? 'SUM' : aggregation === 'count' ? 'COUNT' : 'AVG'
 })
 const filterSummary = computed(() => {
   const filters = currentView.value?.filters ?? props.filters
-  const method = filters.aggregation === 'sum' ? 'Sum' : filters.aggregation === 'count' ? 'Count' : 'Average'
-  return `${filters.dateColumn || 'Scenario metrics'} · Last ${filters.period} days · ${method}`
+  const method = filters.aggregation === 'sum' ? '求和' : filters.aggregation === 'count' ? '计数' : '平均值'
+  return `${filters.dateColumn || '场景指标'} · 最近 ${filters.period} 天 · ${method}`
 })
 
 const visibleCards = computed(() => {
@@ -332,21 +396,68 @@ function dropCard(event: DragEvent, targetIndex: number): void {
   draggedCard.value = null
 }
 
-function chartCoordinates(id: string): Array<{ x: number; y: number }> {
-  const points = metricFor(id)?.summary.trend ?? []
+interface CanvasTrendPoint {
+  date: string
+  label: string
+  value: number | null
+}
+
+function chartTrend(id: string): CanvasTrendPoint[] {
+  const metric = metricFor(id)
+  const points: CanvasTrendPoint[] = metric?.chartTrend
+    ? metric.chartTrend.map(point => ({ date: point.date, label: point.date, value: point.value }))
+    : (metric?.summary.trend ?? []).map(point => ({ ...point, date: '' }))
+  if (!locatedEvent.value) return points
+  const start = new Date(`${locatedEvent.value.startDate}T00:00:00Z`)
+  const end = new Date(`${locatedEvent.value.endDate}T00:00:00Z`)
+  start.setUTCDate(start.getUTCDate() - 1)
+  end.setUTCDate(end.getUTCDate() + 1)
+  const from = start.toISOString().slice(0, 10)
+  const to = end.toISOString().slice(0, 10)
+  const focused = points.filter(point => point.date >= from && point.date <= to)
+  return focused.length ? focused : points
+}
+
+function chartCoordinates(id: string): Array<{ x: number; y: number | null; point: CanvasTrendPoint }> {
+  const points = chartTrend(id)
   if (!points.length) return []
-  const values = points.map(point => point.value)
+  const values = points.flatMap(point => point.value === null ? [] : [point.value])
   const low = Math.min(...values)
   const high = Math.max(...values)
   const spread = high - low || Math.abs(high) || 1
   return points.map((point, index) => ({
     x: points.length === 1 ? 320 : 30 + (index / (points.length - 1)) * 580,
-    y: 176 - ((point.value - low) / spread) * 136
+    y: point.value === null ? null : 176 - ((point.value - low) / spread) * 136,
+    point
   }))
 }
 
-function chartPoints(id: string): string {
-  return chartCoordinates(id).map(point => `${point.x},${point.y}`).join(' ')
+function chartPath(id: string): string {
+  let open = false
+  return chartCoordinates(id).flatMap(point => {
+    if (point.y === null) {
+      open = false
+      return []
+    }
+    const command = `${open ? 'L' : 'M'}${point.x},${point.y}`
+    open = true
+    return [command]
+  }).join(' ')
+}
+
+function eventPoints(id: string): BusinessEventPoint[] {
+  return chartCoordinates(id).flatMap(point => point.point.date ? [{ date: point.point.date, x: point.x }] : [])
+}
+
+function locateEvent(event: BusinessEvent): void {
+  selectedEventId.value = event.id
+  locatedEventId.value = event.id
+  emit('event-locate', event)
+}
+
+function clearEventLocation(): void {
+  locatedEventId.value = null
+  emit('event-clear')
 }
 
 function formatValue(value: number): string {
@@ -427,6 +538,9 @@ async function copyShareUrl(): Promise<void> {
 .eyebrow,.chart-eyebrow { margin: 0; color: var(--view-accent); font-size: 9px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
 .source-name { margin: 4px 0 0; color: var(--view-muted); font-size: 11px; }
 .view-actions { justify-content: end; flex-wrap: wrap; }
+.readonly-events,.event-location { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.readonly-events label { display: flex; align-items: center; gap: 4px; }
+.event-location { justify-content: space-between; color: var(--view-soft); }
 
 .primary-button,.secondary-button,.saved-view-tools button,.rename-form button,.annotation-form button,.share-url-row button {
   border: 1px solid var(--view-border);

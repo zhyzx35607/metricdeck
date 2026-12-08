@@ -1,5 +1,6 @@
 import type { MetricAnnotation } from '../features/metric-alerts/annotations'
 import type { MetricThresholdRule } from '../features/metric-alerts/thresholds'
+import type { BusinessEventState } from '../features/business-event-annotations/events'
 
 export type ScaleMode = 'fit' | 'fill' | 'scroll'
 export type ThemeMode = 'cyber-dark' | 'clean-light' | 'emerald-ops' | 'amber-industrial'
@@ -93,6 +94,7 @@ export interface DashboardDataset {
   alerts: AlertEvent[]
   metricThresholds?: MetricThresholdRule[]
   annotations?: MetricAnnotation[]
+  businessEvents?: BusinessEventState
   advanced?: AdvancedCharts
 }
 

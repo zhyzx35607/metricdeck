@@ -81,6 +81,10 @@
                 创建公式指标
               </button>
 
+              <button type="button" class="ctrl-btn" data-testid="business-events-open" @click="openBusinessEvents()">
+                业务事件{{ focusedBusinessEvent ? '（已定位）' : '' }}
+              </button>
+
               <button type="button" class="ctrl-btn" aria-label="键盘快捷键" @click="help?.showModal()">?</button>
               <button type="button" class="ctrl-btn" data-testid="edit-mode-toggle" @click="editMode = !editMode">{{ editMode ? '完成编辑' : '编辑布局' }}</button>
               <button
@@ -163,7 +167,7 @@
 
           <LayoutEditor :editing="editMode" :scenario="String(dataset.id)">
             <template #default="{ kind }">
-              <component :is="chartComponents[kind]" v-bind="chartProps(kind)" />
+              <component :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" />
             </template>
           </LayoutEditor>
         </main>
@@ -212,6 +216,20 @@
           @close="closeMetricDetail"
         />
       </template>
+    </dialog>
+    <dialog ref="businessEventDialog" class="business-event-dialog" aria-labelledby="business-event-dialog-title" data-testid="business-event-dialog">
+      <header class="metric-detail-header">
+        <h2 id="business-event-dialog-title">趋势业务事件</h2>
+        <button type="button" aria-label="关闭业务事件" @click="businessEventDialog?.close()">×</button>
+      </header>
+      <p v-if="!calendarTrendPoints.length" class="business-event-hint">当前趋势使用时刻标签。导入含 YYYY-MM-DD 日期的趋势数据后，图中会显示日历事件。</p>
+      <div v-if="focusedBusinessEvent" class="business-event-location">
+        <span>已定位 {{ focusedBusinessEvent.title }} · {{ focusedBusinessEvent.startDate }} 至 {{ focusedBusinessEvent.endDate }}</span>
+        <button type="button" @click="focusedBusinessEventId = ''">显示全部日期</button>
+      </div>
+      <p v-if="businessEventMessage" class="business-event-hint" role="status">{{ businessEventMessage }}</p>
+      <BusinessEventDetails :event="selectedBusinessEvent" @close="selectedBusinessEventId = ''" />
+      <BusinessEventEditor v-model="businessEvents" :metrics="businessEventMetrics" :default-date="calendarTrendPoints.at(-1)?.date" @locate="locateBusinessEvent" />
     </dialog>
     <LiveStudioDrawer
       :open="drawerOpen"
@@ -265,12 +283,15 @@ import CsvScorecards from './features/csv-scorecards/CsvScorecards.vue'
 import MetricGoalPanel from './features/metric-goals/ui/MetricGoalPanel.vue'
 import MetricGoalCard from './features/metric-goals/ui/MetricGoalCard.vue'
 import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
+import BusinessEventEditor from './features/business-event-annotations/BusinessEventEditor.vue'
+import BusinessEventDetails from './features/business-event-annotations/BusinessEventDetails.vue'
+import { isBusinessEventDate, normalizeBusinessEventState, type BusinessEvent, type BusinessEventState } from './features/business-event-annotations/events'
 import { evaluateFormula, type FormulaEvaluation, type FormulaMetric } from './features/formula-builder/formula'
 import type { SnapshotMetric } from './features/csv-scorecards/snapshot'
 import { loadMetricGoals, saveMetricGoal, type MetricGoal } from './features/metric-goals/data/goal'
 import { validateDashboardJson } from './utils/validator'
 import { themes, paletteTokens, type Palette } from './utils/themes'
-import { cloneScenarioDataset } from './data/presets'
+import { cloneScenarioDataset, SCENARIO_PRESETS } from './data/presets'
 import type { DashboardDataset, KpiMetric, ScaleMode, ScenarioId, ThemeMode } from './types/dashboard'
 import { exportAnnotationsCsv, type MetricAnnotation } from './features/metric-alerts/annotations'
 import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from './features/metric-alerts/thresholds'
@@ -292,9 +313,12 @@ interface DerivedMetricDefinition {
 }
 
 const derivedMetricStorageKey = 'metricdeck.derived-metrics.v1'
+const businessEventStorageKey = 'metricdeck.business-events.v1'
+const businessEventDashboardStorageKey = 'metricdeck.business-event-dashboard.v1'
 const derivedMetricDefinitions = ref<DerivedMetricDefinition[]>(loadDerivedMetricDefinitions())
-const activeScenario = ref<ScenarioId>('smart-campus')
-const dataset = ref<DashboardDataset>(withDerivedMetrics(cloneScenarioDataset('smart-campus'), derivedMetricDefinitions.value))
+const savedBusinessEventStates = loadBusinessEventStates()
+const dataset = ref<DashboardDataset>(withDerivedMetrics(restoreBusinessEvents(loadBusinessEventDashboard()), derivedMetricDefinitions.value))
+const activeScenario = ref<ScenarioId>(scenarioIdFor(dataset.value))
 const csvScorecardsOpen = ref(typeof window !== 'undefined' && window.location.hash.startsWith('#dashboard-view='))
 const themeMode = ref<ThemeMode>('cyber-dark')
 const scaleMode = ref<ScaleMode>('fit')
@@ -304,6 +328,10 @@ const formulaBuilderOpen = ref(false)
 const editMode = ref(false)
 const help = ref<HTMLDialogElement>()
 const metricDetailDialog = ref<HTMLDialogElement>()
+const businessEventDialog = ref<HTMLDialogElement>()
+const selectedBusinessEventId = ref('')
+const focusedBusinessEventId = ref('')
+const businessEventMessage = ref('')
 const selectedMetricId = ref('')
 const palette = ref<Palette>({})
 const streamSource = ref<TelemetrySource>({ protocol: 'poll', url: '' })
@@ -312,6 +340,33 @@ const streamStatus = ref<ConnectionStatus>('stopped')
 const chartComponents = {rose:DonutRoseChart,alerts:AlertFeedTicker,spatial:SpatialGridMap,trend:SparkTrendChart,sankey:SankeyFlowChart,radar:RadarBenchmarkChart,flame:FlameTimelineChart,topology:TopologyGraphChart,box:BoxDistributionChart,gauge:GaugeClusterCard,goal:MetricGoalCard}
 const cockpitDomRef = ref<HTMLElement | null>(null)
 const metricGoals = ref<MetricGoal[]>(loadMetricGoals())
+const businessEvents = computed<BusinessEventState>({
+  get: () => normalizeBusinessEventState(dataset.value.businessEvents),
+  set: value => { dataset.value = { ...dataset.value, businessEvents: normalizeBusinessEventState(value) } }
+})
+const selectedBusinessEvent = computed(() => businessEvents.value.events.find(event => event.id === selectedBusinessEventId.value) ?? null)
+const focusedBusinessEvent = computed(() => businessEvents.value.events.find(event => event.id === focusedBusinessEventId.value) ?? null)
+const businessEventMetrics = computed(() => [
+  { label: dataset.value.trend.primaryLabel, fallbackId: 'trend-primary' },
+  { label: dataset.value.trend.secondaryLabel, fallbackId: 'trend-secondary' }
+].map(series => ({ id: dataset.value.kpis.find(metric => metric.label === series.label)?.id ?? series.fallbackId, label: series.label })))
+const calendarTrendPoints = computed(() => dataset.value.trend.points.flatMap((point, index) => {
+  const date = point.timestamp.slice(0, 10)
+  return isBusinessEventDate(date) ? [{ index, date }] : []
+}))
+const businessEventTrend = computed(() => {
+  const event = focusedBusinessEvent.value
+  if (!event) return dataset.value.trend
+  const dates = calendarTrendPoints.value
+  const firstAfterStart = dates.findIndex(point => point.date >= event.startDate)
+  const firstAfterEnd = dates.findIndex(point => point.date > event.endDate)
+  const startIndex = Math.max(0, firstAfterStart - 1)
+  const endIndex = firstAfterEnd < 0 ? dates.length - 1 : Math.min(dates.length - 1, firstAfterEnd)
+  const first = dates[startIndex]
+  const last = dates[endIndex]
+  if (!first || !last) return dataset.value.trend
+  return { ...dataset.value.trend, points: dataset.value.trend.points.slice(first.index, last.index + 1) }
+})
 const selectedMetric = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
 const activeGoalsOnDataset = computed(() => metricGoals.value.filter(goal => dataset.value.kpis.some(metric => metric.id === goal.metricId)))
 const scenarioDerivedMetrics = computed(() => {
@@ -355,6 +410,71 @@ function loadDerivedMetricDefinitions(): DerivedMetricDefinition[] {
   } catch {
     return []
   }
+}
+
+function loadBusinessEventStates(): Record<string, BusinessEventState> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(businessEventStorageKey) ?? '{}')
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
+    return Object.fromEntries(Object.entries(saved).map(([id, state]) => [id, normalizeBusinessEventState(state)]))
+  } catch {
+    return {}
+  }
+}
+
+function loadBusinessEventDashboard(): DashboardDataset {
+  try {
+    const saved = localStorage.getItem(businessEventDashboardStorageKey)
+    if (saved) return validateDashboardJson(saved).data ?? cloneScenarioDataset('smart-campus')
+  } catch {
+    // 无法读取浏览器存储时继续使用内置示例。
+  }
+  return cloneScenarioDataset('smart-campus')
+}
+
+function restoreBusinessEvents(source: DashboardDataset): DashboardDataset {
+  return { ...source, businessEvents: normalizeBusinessEventState(source.businessEvents ?? savedBusinessEventStates[source.id]) }
+}
+
+function scenarioIdFor(source: DashboardDataset): ScenarioId {
+  return Object.hasOwn(SCENARIO_PRESETS, source.id) ? source.id as ScenarioId : 'smart-campus'
+}
+
+watch(() => dataset.value.businessEvents, state => {
+  savedBusinessEventStates[dataset.value.id] = normalizeBusinessEventState(state)
+  try {
+    const derivedIds = new Set(derivedMetricDefinitions.value.map(metric => metric.id))
+    localStorage.setItem(businessEventStorageKey, JSON.stringify(savedBusinessEventStates))
+    localStorage.setItem(businessEventDashboardStorageKey, JSON.stringify({
+      ...dataset.value,
+      kpis: dataset.value.kpis.filter(metric => !derivedIds.has(metric.id))
+    }))
+  } catch {
+    businessEventMessage.value = '浏览器未能保存业务事件，请导出 HTML 或数据集备份。'
+  }
+}, { deep: true })
+
+async function openBusinessEvents(event?: BusinessEvent): Promise<void> {
+  selectedBusinessEventId.value = event?.id ?? ''
+  businessEventMessage.value = ''
+  await nextTick()
+  if (businessEventDialog.value && !businessEventDialog.value.open) businessEventDialog.value.showModal()
+}
+
+function locateBusinessEvent(event: BusinessEvent): void {
+  const dates = calendarTrendPoints.value.map(point => point.date)
+  if (!dates.length) {
+    businessEventMessage.value = '当前趋势缺少日历日期，请先导入含 YYYY-MM-DD 日期的趋势数据。'
+    return
+  }
+  if (event.endDate < dates[0]! || event.startDate > dates.at(-1)!) {
+    businessEventMessage.value = '当前趋势没有覆盖该事件日期的数据。'
+    return
+  }
+  focusedBusinessEventId.value = event.id
+  selectedBusinessEventId.value = event.id
+  businessEventMessage.value = ''
+  businessEventDialog.value?.close()
 }
 
 function withDerivedMetrics(source: DashboardDataset, definitions: DerivedMetricDefinition[]): DashboardDataset {
@@ -512,10 +632,13 @@ function chartProps(kind:ChartKind):Record<string,unknown>{
   if(kind==='alerts')return {title:dataset.value.alertsTitle,alerts:dataset.value.alerts}
   if(kind==='spatial')return {title:dataset.value.spatialTitle,subtitle:dataset.value.spatialSubtitle,columns:dataset.value.spatialColumns,cells:dataset.value.spatialCells}
   if(kind==='trend')return {
-    config: dataset.value.trend,
+    config: businessEventTrend.value,
     alertState: overallAlertStatus.value,
     alertReason: activeAlertCount.value ? `${topAlertReason.value}，有 ${activeAlertCount.value} 项指标告警。` : '所有已配置的指标阈值均正常。',
-    annotations: annotationList.value
+    annotations: annotationList.value,
+    events: businessEvents.value.events,
+    eventsHidden: businessEvents.value.hidden,
+    metricIds: businessEventMetrics.value.map(metric => metric.id)
   }
   if(kind==='sankey')return {links:a.flows}
   if(kind==='radar')return {dimensions:a.dimensions,series:a.series}
@@ -550,7 +673,9 @@ watch(themeMode, (next) => syncDocumentTheme(next), { immediate: true })
 
 function switchScenario(id: ScenarioId): void {
   activeScenario.value = id
-  dataset.value = withDerivedMetrics(cloneScenarioDataset(id), derivedMetricDefinitions.value)
+  focusedBusinessEventId.value = ''
+  selectedBusinessEventId.value = ''
+  dataset.value = withDerivedMetrics(restoreBusinessEvents(cloneScenarioDataset(id)), derivedMetricDefinitions.value)
 }
 
 function hasGoal(metricId: string): boolean {
@@ -587,7 +712,10 @@ function cycleScaleMode(): void {
 }
 
 function handleApplyCustomDataset(custom: DashboardDataset): void {
-  dataset.value = withDerivedMetrics(JSON.parse(JSON.stringify(custom)) as DashboardDataset, derivedMetricDefinitions.value)
+  focusedBusinessEventId.value = ''
+  selectedBusinessEventId.value = ''
+  dataset.value = withDerivedMetrics(restoreBusinessEvents(JSON.parse(JSON.stringify(custom)) as DashboardDataset), derivedMetricDefinitions.value)
+  activeScenario.value = scenarioIdFor(dataset.value)
 }
 
 function closeCsvScorecards(): void {
@@ -700,7 +828,7 @@ function handleExportSvg() {
 }
 function handleExportHtml() {
   if(cockpitDomRef.value) triggerFileDownload(snapshotName('html'), buildHtmlSnapshotDocument(
-    captureStageSvg(cockpitDomRef.value), dataset.value, themeMode.value, metricGoals.value), 'text/html')
+    captureStageSvg(cockpitDomRef.value, true), dataset.value, themeMode.value, metricGoals.value), 'text/html')
 }
 async function handleExportPng() {
   if(!cockpitDomRef.value) return
@@ -714,8 +842,8 @@ async function handleExportPng() {
 }
 function keyboard(event: KeyboardEvent) {
   if (event.ctrlKey || event.altKey || event.metaKey || (event.target as HTMLElement | null)?.closest?.('input,textarea,select,[contenteditable]')) return
-  if (event.key === '?') { event.preventDefault(); if (!help.value?.open) help.value?.showModal() }
-  if (event.key.toLowerCase() === 'e' && !help.value?.open && !drawerOpen.value) editMode.value = !editMode.value
+  if (event.key === '?' && !businessEventDialog.value?.open && !metricDetailDialog.value?.open) { event.preventDefault(); if (!help.value?.open) help.value?.showModal() }
+  if (event.key.toLowerCase() === 'e' && !help.value?.open && !drawerOpen.value && !businessEventDialog.value?.open && !metricDetailDialog.value?.open) editMode.value = !editMode.value
   if (event.key === 'Escape' && !help.value?.open) drawerOpen.value = false
 }
 onMounted(() => window.addEventListener('keydown', keyboard))
@@ -883,6 +1011,13 @@ onBeforeUnmount(() => {
   padding: 18px;
   box-shadow: var(--shadow-panel);
 }
+.business-event-dialog {
+  width: min(920px, calc(100vw - 32px));
+  max-height: min(92vh, 900px);
+  overflow: auto;
+  padding: 18px;
+  box-shadow: var(--shadow-panel);
+}
 .metric-detail-header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
 .metric-detail-header h2 { margin:2px 0 0; font-size:18px; }
 .metric-detail-header button { border:0; background:transparent; color:var(--text-muted); font-size:24px; cursor:pointer; }
@@ -892,6 +1027,10 @@ onBeforeUnmount(() => {
 .metric-observations p { margin:4px 0 8px; color:var(--text-muted); font-size:10px; }
 .metric-observations table { width:100%; border-collapse:collapse; font-size:10px; font-variant-numeric:tabular-nums; }
 .metric-observations th,.metric-observations td { padding:4px 6px; border-top:1px solid var(--grid-line); text-align:left; }
+.business-event-hint { margin:8px 0; padding:9px 11px; border-left:3px solid var(--accent-primary); border-radius:4px; background:var(--bg-subtle); color:var(--text-secondary); font-size:12px; }
+.business-event-location { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:10px 0; padding:9px 11px; border:1px solid var(--border-panel); border-radius:8px; background:var(--bg-subtle); color:var(--text-secondary); font-size:12px; }
+.business-event-location button { flex:none; padding:6px 9px; border:1px solid var(--border-panel); border-radius:6px; background:var(--bg-panel); color:var(--text-primary); font:inherit; cursor:pointer; }
+.business-event-location button:hover { border-color:var(--accent-primary); }
 
 .derived-metrics-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:12px; min-height:142px; max-height:190px; }
 .derived-metric-card { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); align-items:center; gap:20px; min-width:0; padding:12px 16px; overflow:hidden; }
@@ -919,4 +1058,9 @@ dialog {
   padding: 24px;
 }
 dialog::backdrop { background: var(--drawer-backdrop); }
+
+@media (max-width: 680px) {
+  .business-event-dialog { padding:14px; }
+  .business-event-location { align-items:flex-start; flex-direction:column; }
+}
 </style>

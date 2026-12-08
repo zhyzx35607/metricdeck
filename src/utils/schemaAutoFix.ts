@@ -1,5 +1,6 @@
 import { cloneScenarioDataset, demoCharts } from '../data/presets'
 import type { DashboardDataset, ScenarioId } from '../types/dashboard'
+import { normalizeBusinessEventState } from '../features/business-event-annotations/events'
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
@@ -125,6 +126,7 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
   const data = merge(base,source,'') as DashboardDataset
   if (isRecord(source)) {
     if (!Array.isArray(source.metricThresholds)) data.metricThresholds = []
+    if (source.businessEvents !== undefined) data.businessEvents = normalizeBusinessEventState(source.businessEvents)
   }
   for (const group of [data.kpis,data.roseSectors,data.spatialCells,data.alerts,data.advanced!.nodes]) {
     const used = new Set<string>()

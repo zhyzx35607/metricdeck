@@ -1,6 +1,12 @@
 import type { DashboardDataset, ThemeMode } from '../types/dashboard'
 import { calculateGoalProgress } from '../features/metric-goals/data/goal'
 import type { MetricGoal } from '../features/metric-goals/data/goal'
+import {
+  businessEventBodyClass,
+  businessEventExportScript,
+  businessEventExportStyles,
+  renderBusinessEventSection
+} from '../features/business-event-annotations/export'
 
 /**
  * Serialize all SVG chart primitives within a root container into a standalone Vector Snapshot SVG.
@@ -20,7 +26,7 @@ export function buildCombinedSvgSnapshot(dataset: DashboardDataset, theme: Theme
       const x = 40 + idx * 465
       const y = 110
       const sign = kpi.deltaPercent >= 0 ? '+' : ''
-      const formatted = kpi.value.toLocaleString('en-US', {
+      const formatted = kpi.value === null ? '暂无数据' : kpi.value.toLocaleString('zh-CN', {
         minimumFractionDigits: kpi.decimals ?? 0,
         maximumFractionDigits: kpi.decimals ?? 1
       })
@@ -130,7 +136,7 @@ export function buildHtmlSnapshotDocument(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeXml(dataset.title)} — MetricDeck Snapshot</title>
+  <title>${escapeXml(dataset.title)} — MetricDeck 离线快照</title>
   <style>
     body {
       margin: 0;
@@ -177,9 +183,11 @@ export function buildHtmlSnapshotDocument(
     .goal-gap { margin: 12px 0 0; font-size: 12px; }
     .goal-completion { margin: 8px 0 0; font-size: 12px; color: #94a3b8; }
     .goal-completion strong { color: inherit; }
+    ${businessEventExportStyles}
+    .business-event-section { max-width: 1600px; margin: 24px auto 0; }
   </style>
 </head>
-<body>
+<body class="${businessEventBodyClass(dataset.businessEvents)}">
   <div class="snapshot-banner">
     <div>
       <strong>${escapeXml(dataset.title)}</strong>
@@ -189,6 +197,8 @@ export function buildHtmlSnapshotDocument(
   </div>
   <div class="snapshot-stage">${stageMarkup}</div>
   ${goalSection}
+  ${renderBusinessEventSection(dataset.businessEvents, Object.fromEntries(dataset.kpis.map(metric => [metric.id, metric.label])))}
+  <script>${businessEventExportScript}</script>
 </body>
 </html>`
 }
@@ -266,7 +276,8 @@ export function captureStageSvg(stage: HTMLElement): string {
   function scan(node: Element) {
     if (node.matches('[data-snapshot-exclude], script, style, input, select, textarea')) return
     const css = getComputedStyle(node)
-    if (css.display === 'none' || css.visibility === 'hidden') return
+    const isBusinessEventOverlay = node.classList.contains('business-event-overlay')
+    if ((css.display === 'none' && !isBusinessEventOverlay) || css.visibility === 'hidden') return
     const {x,y,w,h} = point(node.getBoundingClientRect())
     if (node instanceof SVGSVGElement) {
       const copy = node.cloneNode(true) as SVGSVGElement
@@ -274,10 +285,15 @@ export function captureStageSvg(stage: HTMLElement): string {
       ;[copy, ...copy.querySelectorAll('*')].forEach((target,i) => {
         const resolved = getComputedStyle(originals[i]!)
         for (const key of visualStyles) {
+          if (isBusinessEventOverlay && key === 'display') continue
           const val = resolved.getPropertyValue(key).replace(/url\(["']?[^#"')]*#([^"')]+)["']?\)/g,'url(#$1)')
           if (val) (target as SVGElement).style.setProperty(key,val)
         }
         target.removeAttribute('tabindex')
+        if (target.classList.contains('business-event-overlay')) {
+          target.classList.remove('business-events-hidden')
+          ;(target as SVGElement).style.setProperty('display', 'inline')
+        }
         if(target.localName === 'animateMotion') target.remove()
       })
       copy.style.setProperty('width', 'auto')

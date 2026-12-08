@@ -17,6 +17,7 @@
         <span class="legend-chip threshold-chip">
           阈值 {{ config.warningThreshold }} {{ config.primaryUnit }}
         </span>
+        <button type="button" class="event-manager-button" data-testid="trend-manage-events" @click="emit('manage-events')">业务事件</button>
       </div>
     </header>
 
@@ -145,6 +146,19 @@
           <path :d="`M ${marker.x - 5} ${padding.top + 2} L ${marker.x + 5} ${padding.top + 2} L ${marker.x} ${padding.top + 10} Z`" :fill="marker.annotation.color" />
         </g>
 
+        <BusinessEventOverlay
+          v-if="calendarEventPoints.length"
+          :events="events"
+          :hidden="eventsHidden"
+          :metric-ids="metricIds"
+          :points="calendarEventPoints"
+          :left="padding.left"
+          :right="svgWidth - padding.right"
+          :top="padding.top"
+          :bottom="svgHeight - padding.bottom"
+          @select="emit('event-select', $event)"
+        />
+
         <!-- Crosshair vertical guide -->
         <line
           v-if="activeCoord"
@@ -185,6 +199,8 @@ import { computed, ref } from 'vue'
 import type { TrendSeriesConfig } from '../../types/dashboard'
 import type { MetricAnnotation } from '../../features/metric-alerts/annotations'
 import type { MetricAlertStatus } from '../../features/metric-alerts/thresholds'
+import type { BusinessEvent } from '../../features/business-event-annotations/events'
+import BusinessEventOverlay from '../../features/business-event-annotations/BusinessEventOverlay.vue'
 import { computeDualAxisTrend } from '../../utils/geometry'
 
 const props = withDefaults(defineProps<{
@@ -192,11 +208,22 @@ const props = withDefaults(defineProps<{
   alertState?: MetricAlertStatus
   alertReason?: string
   annotations?: MetricAnnotation[]
+  events?: BusinessEvent[]
+  eventsHidden?: boolean
+  metricIds?: string[]
 }>(), {
   alertState: 'healthy',
   alertReason: '当前没有超过阈值的指标。',
-  annotations: () => []
+  annotations: () => [],
+  events: () => [],
+  eventsHidden: false,
+  metricIds: () => []
 })
+
+const emit = defineEmits<{
+  'event-select': [event: BusinessEvent]
+  'manage-events': []
+}>()
 
 const svgWidth = 680
 const svgHeight = 228
@@ -229,6 +256,11 @@ const geometry = computed(() =>
     warningThreshold: props.config.warningThreshold
   })
 )
+
+const calendarEventPoints = computed(() => geometry.value.coordinates.flatMap(coord => {
+  const date = coord.timestamp.match(/^\d{4}-\d{2}-\d{2}/)?.[0]
+  return date ? [{ date, x: coord.x }] : []
+}))
 
 const annotationMarkers = computed(() => {
   const coords = geometry.value.coordinates
@@ -306,6 +338,17 @@ const tooltipStyle = computed(() => {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.event-manager-button {
+  border: 1px solid var(--border-panel);
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: var(--text-secondary);
+  background: var(--bg-panel-elevated);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
 }
 
 .legend-chip {
