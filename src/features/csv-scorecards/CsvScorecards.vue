@@ -52,6 +52,7 @@
           <input id="csv-file-input" data-testid="csv-file-input" type="file" accept=".csv,text/csv" @change="handleFile" />
           <a class="sample-link" href="/examples/subscription-metrics.csv" download>下载订阅指标样例</a>
           <a class="sample-link" href="/examples/region-month-sales.csv" download>下载地区月度销售样例</a>
+          <a class="sample-link" href="/examples/period-comparison-sales.csv" download>下载周期比较销售样例</a>
         </div>
         <p v-if="fileName" class="file-name" data-testid="csv-file-name">{{ fileName }} · {{ table?.rows.length ?? 0 }} 行</p>
         <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
@@ -139,19 +140,38 @@
         <section class="contribution-entry" aria-label="指标变化拆解">
           <div>
             <p class="eyebrow">业务复盘</p>
-            <h2>拆解指标变化</h2>
-            <p>按日期范围对比总和或记录数，查看各分类的拉动与拖累。</p>
+            <h2>比较周期与拆解变化</h2>
+            <p>并排比较两期总值、差额和涨跌比例，也可按分类查看变化来源。</p>
           </div>
-          <button
-            type="button"
-            class="metric-detail-button"
-            data-testid="contribution-open-count"
-            :disabled="dateColumns(table).length === 0"
-            @click="openCountAnalysis"
-          >
-            拆解记录数变化
-          </button>
+          <div class="analysis-actions">
+            <button
+              type="button"
+              class="metric-detail-button"
+              data-testid="period-comparison-open"
+              :disabled="dateColumns(table).length === 0 || measureColumns.length === 0"
+              @click="openPeriodComparison"
+            >并排比较周期</button>
+            <button
+              type="button"
+              class="metric-detail-button"
+              data-testid="contribution-open-count"
+              :disabled="dateColumns(table).length === 0"
+              @click="openCountAnalysis"
+            >拆解记录数变化</button>
+          </div>
         </section>
+
+        <PeriodComparison
+          v-if="periodComparisonOpen && table"
+          :key="`period-${fileName}`"
+          :table="table"
+          :source-name="fileName"
+          :initial-date-column="dateColumn"
+          :initial-measure-column="selectedMeasures[0] ?? measureColumns[0] ?? ''"
+          :aggregation="aggregation"
+          :default-period="period"
+          @close="periodComparisonOpen = false"
+        />
 
         <ChangeContributions
           v-if="segmentChangeMetric && table"
@@ -163,7 +183,7 @@
           @close="segmentChangeMetric = ''"
         />
 
-        <template v-if="metrics.length && !dashboardViewsOpen && !segmentChangeMetric">
+        <template v-if="metrics.length && !dashboardViewsOpen && !segmentChangeMetric && !periodComparisonOpen">
           <section class="period-summary" aria-label="指标日期区间">
             <div><span class="period-label">当前期间</span><strong>{{ metrics[0]?.summary.currentLabel }}</strong></div>
             <div><span class="period-label">对比期间</span><strong data-testid="previous-period-label">{{ metrics[0]?.summary.previousLabel }}</strong></div>
@@ -237,7 +257,7 @@
             </article>
           </section>
         </template>
-        <section v-else-if="!dashboardViewsOpen && !segmentChangeMetric" class="empty-metrics" aria-live="polite">
+        <section v-else-if="!dashboardViewsOpen && !segmentChangeMetric && !periodComparisonOpen" class="empty-metrics" aria-live="polite">
           <h2>选择数值指标以创建指标卡</h2>
           <p>勾选上方的数值列，查看最近 {{ period }} 天的求和或均值。</p>
         </section>
@@ -305,6 +325,8 @@ import DashboardViews from '../dashboard-views/DashboardViews.vue'
 import { buildDashboardViewHtml } from '../dashboard-views/export'
 import PivotTable from '../pivot-table/PivotTable.vue'
 import ChangeContributions from '../change-contributions/ChangeContributions.vue'
+import PeriodComparison from '../period-comparison/PeriodComparison.vue'
+import PivotTable from '../pivot-table/PivotTable.vue'
 import MetricGoalPanel from '../metric-goals/ui/MetricGoalPanel.vue'
 import { calculateGoalProgress, loadMetricGoals, saveMetricGoal, type MetricGoal, type MetricAggregation } from '../metric-goals/data/goal'
 import { calculateCsvTargetPeriodValues } from '../metric-targets/csv-period'
@@ -326,6 +348,7 @@ const emit = defineEmits<{ close: [] }>()
 const storageKey = 'metricdeck.csv-scorecards.v1'
 const table = ref<CsvTable | null>(null)
 const segmentChangeMetric = ref('')
+const periodComparisonOpen = ref(false)
 const pivotTableOpen = ref(false)
 const segmentChangeType = ref<'sum' | 'count' | 'average'>('sum')
 const csvText = ref('')
@@ -412,6 +435,7 @@ function importCsv(text: string, name: string): void {
   const parsed = parseCsv(text)
   table.value = parsed
   segmentChangeMetric.value = ''
+  periodComparisonOpen.value = false
   pivotTableOpen.value = false
   csvText.value = text
   fileName.value = name
@@ -425,13 +449,20 @@ function importCsv(text: string, name: string): void {
 }
 
 function openMetricAnalysis(column: string): void {
+  periodComparisonOpen.value = false
   segmentChangeMetric.value = column
   segmentChangeType.value = aggregation.value
 }
 
 function openCountAnalysis(): void {
+  periodComparisonOpen.value = false
   segmentChangeMetric.value = '__record_count__'
   segmentChangeType.value = 'count'
+}
+
+function openPeriodComparison(): void {
+  segmentChangeMetric.value = ''
+  periodComparisonOpen.value = true
 }
 
 async function handleFile(event: Event): Promise<void> {
@@ -880,6 +911,7 @@ onMounted(restoreDashboard)
 .contribution-entry h2 { margin: 2px 0 5px; font-size: 14px; }
 .contribution-entry p:last-child { margin: 0; color: var(--csv-muted); font-size: 12px; }
 .contribution-entry .metric-detail-button { margin: 0; white-space: nowrap; }
+.analysis-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .config-field { display: grid; gap: 8px; min-width: 0; }
 .config-field > label,.field-label { color: var(--csv-muted); font-size: 11px; font-weight: 650; }
 .config-field select { width: 100%; min-width: 0; border: 1px solid var(--csv-border); border-radius: 8px; padding: 9px 10px; color: var(--csv-text); background: var(--csv-panel-raised); font-size: 12px; }
@@ -961,6 +993,7 @@ td { color: var(--csv-soft); }
   .save-status { display: none; }
   .setup-panel { grid-template-columns: 1fr; padding: 18px; }
   .contribution-entry { align-items: start; flex-direction: column; }
+  .analysis-actions { width: 100%; }
   .upload-actions { align-items: start; flex-direction: column; }
   .configuration-panel { grid-template-columns: 1fr 1fr; gap: 14px; padding: 15px; }
   .measures-field { grid-column: 1 / -1; }
