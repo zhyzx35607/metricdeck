@@ -1,6 +1,20 @@
 import type { Aggregation, MetricSummary } from './data'
 import type { GoalPeriod, ImprovementDirection, MetricAggregation } from '../metric-goals/data/goal'
 import type { MonthlyTargetProgress } from '../monthly-targets/monthlyTarget'
+import type { MissingDatePolicy } from '../trend-smoothing/calculations'
+
+export interface ScorecardTrendPoint {
+  date: string
+  label: string
+  value: number | null
+  movingAverage: number | null
+  daysIncluded: number
+}
+
+export interface ScorecardSmoothing {
+  window: 0 | 7 | 30
+  missingDatePolicy: MissingDatePolicy
+}
 
 export interface SnapshotMetric {
   id?: string
@@ -9,21 +23,6 @@ export interface SnapshotMetric {
   format?: 'number' | 'currency' | 'percent'
   currentValueMissing?: boolean
   chartTrend?: ScorecardTrendPoint[]
-}
-
-export interface SnapshotTargetGoal {
-  metricId: string
-  column: string
-  period: GoalPeriod
-  target: number
-  direction: ImprovementDirection
-  current: number | null
-  gap: number
-  reached: boolean
-  completionPercent: number | null
-  periodStart: string
-  periodEnd: string
-  aggregation: MetricAggregation
 }
 
 export interface SnapshotTargetGoal {
@@ -55,7 +54,8 @@ export function buildScorecardSnapshot(
   aggregation: Aggregation,
   metrics: SnapshotMetric[],
   goals: SnapshotTargetGoal[] = [],
-  monthlyTargets: SnapshotMonthlyTarget[] = []
+  monthlyTargets: SnapshotMonthlyTarget[] = [],
+  smoothing: ScorecardSmoothing = { window: 0, missingDatePolicy: 'leave' }
 ): string {
   const cards = metrics.map(({ column, summary, chartTrend }) => {
     const current = formatValue(summary.currentValue)
@@ -98,6 +98,12 @@ export function buildScorecardSnapshot(
   const monthlyTargetSection = monthlyTargetCards
     ? `<section class="goal-snapshot"><h2>月度目标进度</h2><div class="goal-grid">${monthlyTargetCards}</div></section>`
     : ''
+  const smoothingLabel = smoothing.window
+    ? `${smoothing.window} 日移动平均 · 缺失日期${smoothing.missingDatePolicy === 'zero' ? '补零' : '留空'}`
+    : '未启用移动平均'
+  const smoothingMethod = smoothing.window
+    ? `每日${aggregationLabel(aggregation)}后计算最近 ${smoothing.window} 个日历日的均值；缺失日期${smoothing.missingDatePolicy === 'zero' ? '按 0 计入分母' : '不参与分子和分母'}，窗口内实际参与天数见图表提示。`
+    : '未启用移动平均。'
 
   return `<!doctype html>
 <html lang="zh-CN">
@@ -129,7 +135,7 @@ export function buildScorecardSnapshot(
 <body>
   <main>
     <header class="masthead"><div><div class="eyebrow">MetricDeck · CSV 指标卡</div><h1>${escapeHtml(title)}</h1><div class="meta">${escapeHtml(metrics[0]?.summary.currentLabel ?? '')}<br>${escapeHtml(metrics[0]?.summary.previousLabel ?? '')}</div></div>
-      <div class="meta">数据来源：${escapeHtml(sourceName)}<br>指标算法：${aggregationLabel(aggregation)}<br>导出时间：${new Date().toLocaleString('zh-CN')}</div>
+      <div class="meta">数据来源：${escapeHtml(sourceName)}<br>指标算法：${aggregationLabel(aggregation)}<br>${escapeHtml(smoothingLabel)}<br>导出时间：${new Date().toLocaleString('zh-CN')}</div>
     </header>
     <p class="calculation-note">计算口径：${escapeHtml(smoothingMethod)}</p>
     <section class="grid">${cards}</section>
@@ -187,8 +193,23 @@ function aggregationLabel(aggregation: Aggregation): string {
   return '求和'
 }
 
-function renderChart(column: string, summary: MetricSummary): string {
-  const points = summary.trend
+function renderChart(
+  column: string,
+  summary: MetricSummary,
+  chartTrend: ScorecardTrendPoint[] | undefined,
+  aggregation: Aggregation,
+  smoothing: ScorecardSmoothing
+): string {
+  const enabled = smoothing.window > 0 && aggregation !== 'average'
+  const points: ScorecardTrendPoint[] = enabled && chartTrend?.length
+    ? chartTrend
+    : summary.trend.map(point => ({
+      date: point.label,
+      label: point.label,
+      value: point.value,
+      movingAverage: null,
+      daysIncluded: 0
+    }))
   if (points.length === 0) return '<p class="prior">此日期范围内没有数据。</p>'
   const values = points.flatMap(({ value, movingAverage }) => enabled ? [value, movingAverage] : [value])
     .filter((value): value is number => value !== null && Number.isFinite(value))
