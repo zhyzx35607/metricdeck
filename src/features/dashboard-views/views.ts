@@ -171,7 +171,7 @@ function isFilters(value: unknown): value is DashboardFilters {
   return typeof value.dateColumn === 'string' &&
     Array.isArray(value.selectedMeasures) && value.selectedMeasures.every(item => typeof item === 'string') &&
     (value.derivedMeasures === undefined || (Array.isArray(value.derivedMeasures) && value.derivedMeasures.every(item => typeof item === 'string'))) &&
-    (value.aggregation === 'sum' || value.aggregation === 'average') &&
+    (value.aggregation === 'sum' || value.aggregation === 'count' || value.aggregation === 'average') &&
     (value.period === 7 || value.period === 30 || value.period === 90)
 }
 

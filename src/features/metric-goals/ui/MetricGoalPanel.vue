@@ -18,7 +18,7 @@
         </select>
       </label>
       <label>
-        目标值（{{ unit }}）
+        目标值<span v-if="unit">（{{ unit }}）</span>
         <input v-model.number="target" data-testid="metric-goal-target" type="number" step="any" required>
       </label>
       <label>
@@ -26,6 +26,12 @@
         <select v-model="direction" data-testid="metric-goal-direction">
           <option value="increase">越高越好</option>
           <option value="decrease">越低越好</option>
+        </select>
+      </label>
+      <label v-if="aggregationOptions?.length">
+        目标统计口径
+        <select :value="aggregation ?? 'sum'" data-testid="metric-goal-aggregation" @change="changeAggregation">
+          <option v-for="method in aggregationOptions" :key="method" :value="method">{{ aggregationName(method) }}</option>
         </select>
       </label>
       <button class="goal-save" type="submit" data-testid="metric-goal-save" :disabled="!canSave">
@@ -37,11 +43,11 @@
       <div class="goal-summary">
         <div class="goal-current">
           <span>本期当前值</span>
-          <strong data-testid="metric-goal-current">{{ progress.current === null ? '暂无数据' : `${formatAmount(progress.current)} ${unit}` }}</strong>
+          <strong data-testid="metric-goal-current">{{ progress.current === null ? '暂无数据' : formatWithUnit(progress.current) }}</strong>
         </div>
         <div class="goal-target">
           <span>目标值</span>
-          <strong data-testid="metric-goal-target-value">{{ formatAmount(progress.target) }} {{ unit }}</strong>
+          <strong data-testid="metric-goal-target-value">{{ formatWithUnit(progress.target) }}</strong>
         </div>
         <div v-if="progress.completionPercent !== null" class="goal-completion" data-testid="metric-goal-completion">
           <span>完成进度</span>
@@ -57,6 +63,7 @@
         {{ gapDescription }}
       </p>
       <p class="goal-period-note">{{ period === 'week' ? '本周' : '本月' }}：{{ progress.periodStart }} 至 {{ progress.periodEnd }}</p>
+      <p class="goal-method-note">统计口径：{{ calculationLabel }}</p>
     </div>
   </section>
 </template>
@@ -64,7 +71,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { calculateGoalProgress } from '../data/goal'
-import type { GoalPeriod, ImprovementDirection, MetricGoal, MetricObservation } from '../data/goal'
+import type { GoalPeriod, ImprovementDirection, MetricAggregation, MetricGoal, MetricObservation } from '../data/goal'
 
 const props = defineProps<{
   metricId: string
@@ -73,11 +80,16 @@ const props = defineProps<{
   currentValue: number | null
   observations: MetricObservation[]
   cumulative?: boolean
+  aggregation?: MetricAggregation
+  aggregationOptions?: MetricAggregation[]
+  periodValues?: Record<GoalPeriod, number | null>
+  asOfDate?: string
   goals: MetricGoal[]
 }>()
 
 const emit = defineEmits<{
   (event: 'save', goal: MetricGoal): void
+  (event: 'aggregation-change', aggregation: MetricAggregation): void
   (event: 'close'): void
 }>()
 
@@ -92,7 +104,8 @@ const draft = computed<MetricGoal>(() => ({
   target: Number(target.value),
   direction: direction.value
 }))
-const progress = computed(() => calculateGoalProgress(draft.value, props.currentValue, props.observations, undefined, props.cumulative ?? false))
+const currentValueForPeriod = computed(() => props.periodValues ? props.periodValues[period.value] : props.currentValue)
+const progress = computed(() => calculateGoalProgress(draft.value, currentValueForPeriod.value, props.observations, props.asOfDate, props.cumulative ?? false))
 
 watch([period, () => props.goals], () => {
   direction.value = goal.value?.direction ?? 'increase'
@@ -104,12 +117,29 @@ watch(direction, value => {
 
 const canSave = computed(() => Number.isFinite(target.value))
 const periodLabel = computed(() => `${period.value === 'week' ? '本周' : '本月'}目标`)
+const calculationLabel = computed(() => {
+  const method = props.aggregation ? aggregationName(props.aggregation) : ''
+  if (method && props.cumulative) return `${method}，按本期累计值差计算`
+  if (method) return method
+  return props.cumulative ? '累计值按本期起点差计算' : '沿用现有指标计算结果'
+})
+
+function aggregationName(method: MetricAggregation): string {
+  if (method === 'sum') return '求和'
+  if (method === 'count') return '计数'
+  return '平均值'
+}
+
+function changeAggregation(event: Event): void {
+  const value = (event.target as HTMLSelectElement).value
+  if (value === 'sum' || value === 'count' || value === 'average') emit('aggregation-change', value)
+}
 const gapDescription = computed(() => {
   if (progress.value.current === null) return '暂无本期数据，暂时无法计算与目标的差距。'
   const gap = progress.value.gap
   if (direction.value === 'decrease') {
-    if (gap > 0) return `还需降低 ${formatAmount(gap)} ${props.unit}`
-    if (gap < 0) return `已低于目标 ${formatAmount(Math.abs(gap))} ${props.unit}`
+    if (gap > 0) return `超过上限 ${formatAmount(gap)} ${props.unit}`
+    if (gap < 0) return `已低于上限 ${formatAmount(Math.abs(gap))} ${props.unit}`
     return '已达到降低目标。'
   }
   if (gap > 0) return `还差 ${formatAmount(gap)} ${props.unit}`
@@ -125,6 +155,10 @@ function suggestedTarget(value: number | null, improvement: ImprovementDirection
 
 function formatAmount(value: number): string {
   return value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+}
+
+function formatWithUnit(value: number): string {
+  return props.unit ? `${formatAmount(value)} ${props.unit}` : formatAmount(value)
 }
 
 function clampPercent(value: number): number {
@@ -143,7 +177,7 @@ function saveGoal(): void {
 .goal-eyebrow { margin: 0; color: var(--text-muted); font: 700 9px ui-monospace, monospace; letter-spacing: .1em; }
 .goal-period-label { margin: 4px 0 0; color: var(--text-secondary); font-size: 11px; }
 .goal-close { border: 0; background: transparent; color: var(--text-muted); font-size: 24px; line-height: 1; cursor: pointer; }
-.goal-setup { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 9px; align-items: end; padding-bottom: 13px; border-bottom: 1px solid var(--grid-line); }
+.goal-setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)) auto; gap: 9px; align-items: end; padding-bottom: 13px; border-bottom: 1px solid var(--grid-line); }
 .goal-setup label { display: grid; gap: 5px; color: var(--text-muted); font-size: 10px; font-weight: 600; }
 .goal-setup input, .goal-setup select { width: 100%; min-width: 0; height: 34px; border: 1px solid var(--border-panel); border-radius: 6px; padding: 6px 8px; background: var(--bg-subtle); color: var(--text-primary); font-size: 12px; }
 .goal-save { height: 34px; border: 1px solid var(--border-strong); border-radius: 6px; padding: 0 12px; background: color-mix(in srgb, var(--accent-primary) 15%, var(--bg-subtle)); color: var(--text-primary); font-size: 11px; font-weight: 700; cursor: pointer; }
@@ -157,7 +191,7 @@ function saveGoal(): void {
 .goal-progress-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary)); }
 .goal-gap { margin: 0; padding: 9px 11px; border-radius: 7px; background: var(--bg-subtle); color: var(--text-secondary); font-size: 11px; }
 .goal-gap[data-reached="true"] { color: var(--accent-success); }
-.goal-period-note { margin: 0; color: var(--text-muted); font-size: 9px; }
+.goal-period-note, .goal-method-note { margin: 0; color: var(--text-muted); font-size: 9px; }
 @media (max-width: 760px) {
   .goal-setup { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .goal-save { grid-column: 1 / -1; }

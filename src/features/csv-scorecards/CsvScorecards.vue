@@ -70,6 +70,7 @@
             <label for="csv-aggregation">指标算法</label>
             <select id="csv-aggregation" data-testid="csv-aggregation" v-model="aggregation">
               <option value="sum">求和</option>
+              <option value="count">计数</option>
               <option value="average">均值</option>
             </select>
           </div>
@@ -155,7 +156,7 @@
             <article v-for="metric in metrics" :key="metric.column" class="metric-card" :data-testid="`csv-kpi-${metric.column}`">
               <div class="metric-card-heading">
                 <h2>{{ metric.column }}</h2>
-                <span class="aggregation-tag">{{ aggregation === 'sum' ? '求和' : '均值' }}</span>
+                <span class="aggregation-tag">{{ aggregationLabel }}</span>
               </div>
               <p class="metric-value" :title="formatValue(metric.summary.currentValue)">{{ formatValue(metric.summary.currentValue) }}</p>
               <p class="metric-change" :class="changeClass(metric.summary.changePercent)">{{ formatChange(metric.summary.changePercent) }}</p>
@@ -163,7 +164,31 @@
                 <span>{{ metric.summary.previousLabel }}</span>
                 <strong>{{ metric.summary.previousValue === null ? '无数据' : formatValue(metric.summary.previousValue) }}</strong>
               </div>
+              <button type="button" class="metric-detail-button" :data-testid="`csv-target-open-${metric.column}`" @click="openTarget(metric.column)">
+                {{ goalsFor(metric.column).length ? '查看目标' : '配置目标' }}
+              </button>
               <button type="button" class="metric-detail-button" :data-testid="`segment-change-open-${metric.column}`" @click="openMetricAnalysis(metric.column)">拆解涨跌</button>
+            </article>
+          </section>
+
+          <section v-if="targetProgressViews.length" class="target-progress-grid" aria-label="指标目标进度" data-testid="csv-target-progress">
+            <article v-for="item in targetProgressViews" :key="`${item.metricId}-${item.goal.period}`" class="target-progress-card" :data-testid="`csv-target-progress-${item.metric.column}-${item.goal.period}`">
+              <header>
+                <div><p class="eyebrow">{{ item.goal.period === 'week' ? '本周' : '本月' }}目标 · {{ item.methodLabel }}</p><h2>{{ item.metric.column }}</h2></div>
+                <span>{{ item.goal.direction === 'increase' ? '越高越好' : '越低越好' }}</span>
+              </header>
+              <p class="target-period">{{ item.progress.periodStart }} 至 {{ item.progress.periodEnd }}</p>
+              <div class="target-values">
+                <span>当前值<strong>{{ item.progress.current === null ? '暂无数据' : formatValue(item.progress.current) }}</strong></span>
+                <span>{{ item.goal.direction === 'decrease' ? '目标上限' : '目标值' }}<strong>{{ formatValue(item.progress.target) }}</strong></span>
+                <span v-if="item.progress.completionPercent !== null">完成进度<strong>{{ Math.round(item.progress.completionPercent) }}%</strong></span>
+              </div>
+              <div class="target-scale" role="img" :aria-label="`${item.metric.column} 当前值与目标线`">
+                <span class="target-scale-line" :style="{ left: `${targetScalePosition(item.progress.current, item.progress.target)}%` }" />
+                <span v-if="item.progress.current !== null" class="target-scale-current" :style="{ left: `${currentScalePosition(item.progress.current, item.progress.target)}%` }" />
+              </div>
+              <p class="target-scale-legend"><span>● 当前值</span><span>│ 目标线</span></p>
+              <p class="target-gap" :data-reached="item.progress.reached">{{ describeTargetGap(item) }}</p>
             </article>
           </section>
 
@@ -223,11 +248,30 @@
         @export="exportViewHtml"
       />
     </main>
+    <dialog ref="targetDialog" class="target-dialog" aria-label="指标目标设置" data-testid="csv-target-dialog">
+      <MetricGoalPanel
+        v-if="selectedTargetMetric && selectedTargetValues"
+        :key="selectedTargetMetric.column"
+        :metric-id="targetMetricId(selectedTargetMetric.column)"
+        :metric-label="selectedTargetMetric.column"
+        unit=""
+        :current-value="selectedTargetMetric.summary.currentValue"
+        :period-values="selectedTargetValues.values"
+        :as-of-date="selectedTargetValues.asOfDate"
+        :observations="[]"
+        :aggregation="selectedTargetAggregation"
+        :aggregation-options="['sum', 'count', 'average']"
+        :goals="goalsFor(selectedTargetMetric.column)"
+        @save="saveTarget"
+        @aggregation-change="selectedTargetAggregation = $event"
+        @close="closeTarget"
+      />
+    </dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import {
   dateColumns,
   numericColumns,
@@ -243,6 +287,9 @@ import type { SnapshotMetric } from './snapshot'
 import DashboardViews from '../dashboard-views/DashboardViews.vue'
 import { buildDashboardViewHtml } from '../dashboard-views/export'
 import ChangeContributions from '../change-contributions/ChangeContributions.vue'
+import MetricGoalPanel from '../metric-goals/ui/MetricGoalPanel.vue'
+import { calculateGoalProgress, loadMetricGoals, saveMetricGoal, type MetricGoal, type MetricAggregation } from '../metric-goals/data/goal'
+import { calculateCsvTargetPeriodValues } from '../metric-targets/csv-period'
 import {
   createDashboardView,
   defaultCards,
@@ -278,8 +325,12 @@ const draftCards = ref<DashboardCard[]>([])
 const draftAnnotations = ref<string[]>([])
 const shareUrl = ref('')
 const readOnlyShare = ref<DashboardShare | null>(typeof window === 'undefined' ? null : deserializeDashboardView(window.location.href))
+const metricGoals = ref<MetricGoal[]>(loadMetricGoals())
+const targetDialog = ref<HTMLDialogElement>()
+const selectedTargetColumn = ref('')
 const viewStorageKey = 'metricdeck.dashboard-views.v1'
 const derivedMetrics = computed(() => props.derivedMetrics)
+const aggregationLabel = computed(() => aggregation.value === 'sum' ? '求和' : aggregation.value === 'count' ? '计数' : '平均值')
 
 const measureColumns = computed(() => table.value
   ? numericColumns(table.value).filter((column) => column !== dateColumn.value)
@@ -292,6 +343,28 @@ const metrics = computed(() => {
     return summary ? [{ column, summary }] : []
   })
 })
+const selectedTargetMetric = computed(() => metrics.value.find(metric => metric.column === selectedTargetColumn.value))
+const selectedTargetAggregation = ref<MetricAggregation>('sum')
+const selectedTargetValues = computed(() => {
+  if (!table.value || !selectedTargetMetric.value) return null
+  return calculateCsvTargetPeriodValues(table.value, dateColumn.value, selectedTargetMetric.value.column, selectedTargetAggregation.value as MetricAggregation)
+})
+const targetProgressViews = computed(() => metrics.value.flatMap(metric => {
+  const goals = goalsFor(metric.column)
+  if (!goals.length || !table.value) return []
+  return goals.flatMap(goal => {
+    const method = goal.aggregation ?? aggregation.value
+    const values = calculateCsvTargetPeriodValues(table.value!, dateColumn.value, metric.column, method as MetricAggregation)
+    if (!values) return []
+    return [{
+      metric,
+      metricId: targetMetricId(metric.column),
+      goal,
+      progress: calculateGoalProgress(goal, values.values[goal.period], [], values.asOfDate),
+      methodLabel: method === 'sum' ? '求和' : method === 'count' ? '计数' : '平均值'
+    }]
+  })
+}))
 const viewFilters = computed<DashboardFilters>(() => readOnlyShare.value?.view.filters ?? ({
   dateColumn: dateColumn.value,
   selectedMeasures: [...selectedMeasures.value],
@@ -363,6 +436,59 @@ function formatChange(value: number | null): string {
   if (value === null) return '无对比期数据'
   if (value === 0) return '较对比期持平 0.0%'
   return `较对比期${value > 0 ? '增长' : '下降'} ${value > 0 ? '+' : ''}${value.toFixed(1)}%`
+}
+
+function targetMetricId(column: string): string {
+  return `csv:${fileName.value}:${column}`
+}
+
+function goalsFor(column: string): MetricGoal[] {
+  const metricId = targetMetricId(column)
+  return metricGoals.value.filter(goal => goal.metricId === metricId)
+}
+
+async function openTarget(column: string): Promise<void> {
+  selectedTargetColumn.value = column
+  selectedTargetAggregation.value = goalsFor(column).find(goal => goal.aggregation)?.aggregation ?? aggregation.value
+  await nextTick()
+  if (targetDialog.value && !targetDialog.value.open) targetDialog.value.showModal()
+}
+
+function closeTarget(): void {
+  if (targetDialog.value?.open) targetDialog.value.close()
+}
+
+function saveTarget(goal: MetricGoal): void {
+  const metricGoalsForColumn = goalsFor(selectedTargetColumn.value)
+  for (const existing of metricGoalsForColumn.filter(item => item.period !== goal.period)) {
+    saveMetricGoal({ ...existing, aggregation: selectedTargetAggregation.value })
+  }
+  saveMetricGoal({ ...goal, aggregation: selectedTargetAggregation.value })
+  metricGoals.value = loadMetricGoals()
+}
+
+function currentScalePosition(current: number, target: number): number {
+  const padding = Math.max(Math.abs(current - target) * 0.15, Math.max(Math.abs(current), Math.abs(target), 1) * 0.08)
+  const minimum = Math.min(current, target) - padding
+  const maximum = Math.max(current, target) + padding
+  return 8 + (current - minimum) / (maximum - minimum) * 84
+}
+
+function targetScalePosition(current: number | null, target: number): number {
+  return current === null ? 50 : currentScalePosition(target, current)
+}
+
+function describeTargetGap(item: (typeof targetProgressViews.value)[number]): string {
+  const { current, gap } = item.progress
+  if (current === null) return '暂无本期数据，无法计算与目标的差距。'
+  if (item.goal.direction === 'decrease') {
+    if (gap > 0) return `超过上限 ${formatValue(gap)}`
+    if (gap < 0) return `已低于上限 ${formatValue(Math.abs(gap))}`
+    return '已达到降低目标。'
+  }
+  if (gap > 0) return `还差 ${formatValue(gap)}`
+  if (gap < 0) return `超额完成 ${formatValue(Math.abs(gap))}`
+  return '已达到目标。'
 }
 
 function changeClass(value: number | null): string {
@@ -517,7 +643,21 @@ function chartPoints(points: TrendPoint[]): string {
 function exportSnapshot(): void {
   if (!metrics.value.length) return
   const title = fileName.value.replace(/\.csv$/i, '') || 'CSV scorecards'
-  const html = buildScorecardSnapshot(title, fileName.value, aggregation.value, metrics.value)
+  const goals = targetProgressViews.value.map(item => ({
+    metricId: item.metricId,
+    column: item.metric.column,
+    period: item.goal.period,
+    target: item.goal.target,
+    direction: item.goal.direction,
+    current: item.progress.current,
+    gap: item.progress.gap,
+    reached: item.progress.reached,
+    completionPercent: item.progress.completionPercent,
+    periodStart: item.progress.periodStart,
+    periodEnd: item.progress.periodEnd,
+    aggregation: item.goal.aggregation ?? aggregation.value
+  }))
+  const html = buildScorecardSnapshot(title, fileName.value, aggregation.value, metrics.value, goals)
   const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = blobUrl
@@ -572,7 +712,7 @@ function restoreDashboard(): void {
     selectedMeasures.value = (settings.selectedMeasures ?? []).filter((column) => availableMeasures.includes(column))
     const availableDerivedMeasures = new Set(props.derivedMetrics.map(metric => metric.id ?? metric.column))
     selectedDerivedMeasures.value = (settings.selectedDerivedMeasures ?? []).filter(id => availableDerivedMeasures.has(id))
-    if (settings.aggregation === 'average' || settings.aggregation === 'sum') aggregation.value = settings.aggregation
+    if (settings.aggregation === 'average' || settings.aggregation === 'sum' || settings.aggregation === 'count') aggregation.value = settings.aggregation
     if (settings.period === 7 || settings.period === 30 || settings.period === 90) period.value = settings.period
     saveStatus.value = '已从此设备恢复。'
   } catch {
@@ -767,6 +907,26 @@ td { color: var(--csv-soft); }
 .empty-metrics { padding: 28px; text-align: center; }
 .empty-metrics h2 { margin: 0 0 8px; font-size: 15px; }
 .empty-metrics p { margin: 0; color: var(--csv-muted); font-size: 12px; }
+.target-progress-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; margin-top: 16px; }
+.target-progress-card { display: grid; gap: 9px; padding: 17px; border: 1px solid var(--csv-border); border-radius: 12px; background: var(--csv-panel); color: var(--csv-text); }
+.target-progress-card header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.target-progress-card h2 { margin: 2px 0 0; font-size: 16px; }
+.target-progress-card header > span { color: var(--csv-muted); font-size: 10px; white-space: nowrap; }
+.target-progress-card .eyebrow { margin: 0; color: var(--csv-muted); font: 700 9px ui-monospace, monospace; letter-spacing: .08em; }
+.target-period { margin: -5px 0 0; color: var(--csv-muted); font-size: 10px; }
+.target-values { display: flex; justify-content: space-between; gap: 10px; color: var(--csv-muted); font-size: 9px; }
+.target-values span { display: grid; gap: 4px; }
+.target-values strong { color: var(--csv-text); font-size: 13px; font-variant-numeric: tabular-nums; }
+.target-scale { position: relative; height: 12px; margin: 3px 6px 0; border-radius: 99px; background: color-mix(in srgb, var(--csv-muted) 18%, transparent); }
+.target-scale-line { position: absolute; top: -4px; height: 20px; width: 2px; background: var(--csv-accent-alt); transform: translateX(-50%); }
+.target-scale-current { position: absolute; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--csv-accent); box-shadow: 0 0 0 2px var(--csv-panel); transform: translateX(-50%); }
+.target-scale-legend { display: flex; justify-content: space-between; margin: -7px 0 0; color: var(--csv-muted); font-size: 9px; }
+.target-scale-legend span:first-child { color: var(--csv-accent); }
+.target-scale-legend span:last-child { color: var(--csv-accent-alt); }
+.target-gap { margin: 0; color: var(--csv-soft); font-size: 11px; }
+.target-gap[data-reached="true"] { color: var(--accent-success, #34d399); }
+.target-dialog { width: min(760px, calc(100vw - 28px)); max-width: 760px; padding: 0; border: 1px solid var(--csv-border); border-radius: 14px; background: var(--csv-bg); color: var(--csv-text); }
+.target-dialog::backdrop { background: rgba(2, 6, 23, .76); backdrop-filter: blur(4px); }
 
 @media (max-width: 980px) {
   .configuration-panel { grid-template-columns: repeat(3, minmax(130px, 1fr)); }
@@ -786,5 +946,6 @@ td { color: var(--csv-soft); }
   .measures-field { grid-column: 1 / -1; }
   .period-summary { align-items: start; flex-direction: column; gap: 12px; }
   .period-summary strong { font-size: 11px; }
+  .target-values { flex-wrap: wrap; }
 }
 </style>

@@ -1,7 +1,7 @@
 {
   "name": "metricdeck",
   "version": "2.0.0",
-  "description": "Zero-bloat Vue 3 + TypeScript executive telemetry & spatial operations dashboard studio with custom SVG/Canvas chart primitives",
+  "description": "Vue 3 与 TypeScript 构建的本地业务指标看板与数据分析工作台",
   "type": "module",
   "license": "MIT",
   "keywords": [
@@ -27,7 +27,8 @@
     "test": "vitest run",
     "lint": "eslint --quiet src tests e2e",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "smoke:metric-targets": "node scripts/smoke-metric-targets.mjs"
   },
   "dependencies": {
     "vue": "^3.5.13"

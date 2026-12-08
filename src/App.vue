@@ -8,7 +8,7 @@
       :design-height="1080"
     >
       <template #default="{ toggleFullscreen }">
-        <main ref="cockpitDomRef" class="cockpit-canvas">
+        <main ref="cockpitDomRef" class="cockpit-canvas" :class="{ 'has-metric-goals': activeGoalsOnDataset.length > 0 }">
           <!-- Top Executive Masthead -->
           <header class="cockpit-topbar">
             <div class="brand-cluster">
@@ -204,6 +204,7 @@
           :metric-label="selectedMetric.label"
           :unit="selectedMetric.unit"
           :current-value="selectedMetric.value"
+          :aggregation="selectedMetric.aggregation"
           :cumulative="selectedMetric.cumulative ?? false"
           :observations="selectedMetric.observations ?? []"
           :goals="goalsFor(selectedMetric.id)"
@@ -312,6 +313,7 @@ const chartComponents = {rose:DonutRoseChart,alerts:AlertFeedTicker,spatial:Spat
 const cockpitDomRef = ref<HTMLElement | null>(null)
 const metricGoals = ref<MetricGoal[]>(loadMetricGoals())
 const selectedMetric = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
+const activeGoalsOnDataset = computed(() => metricGoals.value.filter(goal => dataset.value.kpis.some(metric => metric.id === goal.metricId)))
 const scenarioDerivedMetrics = computed(() => {
   const ids = new Set(derivedMetricDefinitions.value.filter(item => item.scenarioId === dataset.value.id).map(item => item.id))
   return dataset.value.kpis.filter(metric => ids.has(metric.id))
@@ -729,6 +731,10 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-rows: 68px 132px 88px auto minmax(0, 1fr);
   gap: 16px;
+}
+
+.cockpit-canvas.has-metric-goals {
+  grid-template-rows: 68px 184px 88px auto minmax(0, 1fr);
 }
 
 .cockpit-topbar {

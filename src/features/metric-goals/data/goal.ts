@@ -1,11 +1,13 @@
 export type GoalPeriod = 'week' | 'month'
 export type ImprovementDirection = 'increase' | 'decrease'
+export type MetricAggregation = 'sum' | 'count' | 'average'
 
 export interface MetricGoal {
   metricId: string
   period: GoalPeriod
   target: number
   direction: ImprovementDirection
+  aggregation?: MetricAggregation
 }
 
 export interface MetricObservation {
@@ -92,14 +94,18 @@ export function loadMetricGoals(): MetricGoal[] {
     if (!Array.isArray(saved)) return []
     return saved.flatMap((item): MetricGoal[] => {
       if (typeof item !== 'object' || item === null) return []
-      const value = item as { metricId?: unknown; target?: unknown; period?: unknown; direction?: unknown }
+      const value = item as { metricId?: unknown; target?: unknown; period?: unknown; direction?: unknown; aggregation?: unknown }
       if (typeof value.metricId !== 'string' || typeof value.target !== 'number' || !Number.isFinite(value.target)) return []
       const period: GoalPeriod = value.period === 'week' ? 'week' : 'month'
+      const aggregation = value.aggregation === 'sum' || value.aggregation === 'count' || value.aggregation === 'average'
+        ? value.aggregation
+        : undefined
       return [{
         metricId: value.metricId,
         period,
         target: value.target,
-        direction: value.direction === 'decrease' ? 'decrease' : 'increase'
+        direction: value.direction === 'decrease' ? 'decrease' : 'increase',
+        ...(aggregation ? { aggregation } : {})
       }]
     })
   } catch {

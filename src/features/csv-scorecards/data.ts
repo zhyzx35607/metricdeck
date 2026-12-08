@@ -1,5 +1,5 @@
 export type CsvRecord = Record<string, string>
-export type Aggregation = 'sum' | 'average'
+export type Aggregation = 'sum' | 'count' | 'average'
 export type ReportingPeriod = 7 | 30 | 90
 
 export interface CsvTable {
@@ -161,6 +161,7 @@ function uniqueHeaders(source: string[]): string[] {
 
 function aggregate(values: number[], aggregation: Aggregation): number | null {
   if (values.length === 0) return null
+  if (aggregation === 'count') return values.length
   const sum = values.reduce((total, value) => total + value, 0)
   return aggregation === 'sum' ? sum : sum / values.length
 }
