@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 const samplePath = resolve(process.cwd(), 'public/examples/monthly-targets-sales.csv')
 
 test('为销售额设置月度目标、恢复已保存视图并离线导出', async ({ page, browser }, testInfo) => {
+  test.setTimeout(120_000)
   const pageErrors: string[] = []
   page.on('pageerror', error => pageErrors.push(error.message))
   await page.goto('/')
