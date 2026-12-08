@@ -8,7 +8,7 @@ describe('metric threshold evaluation', () => {
     }
 
     expect(evaluateMetricThreshold(rule, 84, { unit: '%' })).toEqual({
-      status: 'warning', reason: '84% is above warning threshold 80%.'
+      status: 'warning', reason: '84%已达到或超过预警阈值 80%。'
     })
     expect(evaluateMetricThreshold(rule, 96, { unit: '%' }).status).toBe('critical')
     expect(evaluateMetricThreshold(rule, 70, { unit: '%' }).status).toBe('healthy')
@@ -20,7 +20,7 @@ describe('metric threshold evaluation', () => {
     }
 
     expect(evaluateMetricThreshold(rule, 100, { deltaPercent: -7 }).status).toBe('warning')
-    expect(evaluateMetricThreshold(rule, 100, { deltaPercent: -12 }).reason).toContain('12% decrease')
+    expect(evaluateMetricThreshold(rule, 100, { deltaPercent: -12 }).reason).toContain('下降 12%')
     expect(evaluateMetricThreshold(rule, 100, { deltaPercent: 7 }).status).toBe('healthy')
   })
 

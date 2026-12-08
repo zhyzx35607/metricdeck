@@ -3,14 +3,14 @@ import type { DashboardDataset, ScenarioId } from '../types/dashboard'
 const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-example">, DashboardDataset> = {
   'smart-campus': {
     id: 'smart-campus',
-    title: 'Aurora Eco-Park Spatial & Energy Cockpit',
-    subtitle: 'Real-time spatial occupancy, microgrid load dispatch, and HVAC carbon efficiency telemetry',
-    organizationTag: 'AURORA ECO-PARK · GRID OPS',
+    title: '极光生态园区空间与能源驾驶舱',
+    subtitle: '实时空间占用、微电网负载调度与暖通碳效遥测',
+    organizationTag: '极光生态园区 · 电网运维',
     updatedAt: '2026-11-27 10:15:00 UTC',
     kpis: [
       {
         id: 'kpi-occupancy',
-        label: 'Active Spatial Utilization',
+        label: '园区空间利用率',
         value: 84.6,
         unit: '%',
         decimals: 1,
@@ -20,7 +20,7 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
       },
       {
         id: 'kpi-power',
-        label: 'Net Microgrid Demand',
+        label: '微电网净需量',
         value: 3420,
         unit: 'kW',
         decimals: 0,
@@ -31,7 +31,7 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
       },
       {
         id: 'kpi-solar',
-        label: 'PV Rooftop Yield Ratio',
+        label: '屋顶光伏发电占比',
         value: 41.8,
         unit: '%',
         decimals: 1,
@@ -41,7 +41,7 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
       },
       {
         id: 'kpi-sla',
-        label: 'Facility Work-Order SLA',
+        label: '设施工单服务达标率',
         value: 98.4,
         unit: '%',
         decimals: 1,
@@ -50,56 +50,56 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
         accent: '#818cf8'
       }
     ],
-    roseTitle: 'Spatial Allocation by Functional Zone',
-    roseSubtitle: 'Nightingale polar distribution across 168,000 m² gross floor area',
+    roseTitle: '功能区域空间分布',
+    roseSubtitle: '以南丁格尔玫瑰图展示 168,000 平方米总建筑面积的空间分布',
     roseSectors: [
       {
         id: 'sec-rd',
-        name: 'R&D Clean Labs',
+        name: '研发洁净实验室',
         value: 54200,
         unit: 'm²',
         color: '#22d3ee',
-        description: 'Precision prototyping & robotics validation bays'
+        description: '精密原型开发与机器人验证区'
       },
       {
         id: 'sec-collab',
-        name: 'Agile Studios',
+        name: '敏捷工作室',
         value: 41800,
         unit: 'm²',
         color: '#38bdf8',
-        description: 'Modular hot-desking & acoustic collaboration pods'
+        description: '灵活共享办公区与声学协作空间'
       },
       {
         id: 'sec-hub',
-        name: 'Atrium & Auditorium',
+        name: '中庭与礼堂',
         value: 28600,
         unit: 'm²',
         color: '#818cf8',
-        description: 'Conference halls, town-hall amphitheater & lounges'
+        description: '会议厅、全员大会剧场与休息区'
       },
       {
         id: 'sec-energy',
-        name: 'Thermal & Storage Plant',
+        name: '热能与储能站',
         value: 23400,
         unit: 'm²',
         color: '#34d399',
-        description: 'Battery storage vaults, heat pumps & greywater recycling'
+        description: '电池储能室、热泵与中水回用设施'
       },
       {
         id: 'sec-logistics',
-        name: 'Automated Dock & Transit',
+        name: '自动化装卸与交通区',
         value: 20000,
         unit: 'm²',
         color: '#f59e0b',
-        description: 'AGV staging corridors & EV charging superhubs'
+        description: 'AGV 调度通道与电动汽车充电枢纽'
       }
     ],
     trend: {
-      title: '24H Dual-Axis Microgrid Load & Dispatch Orders',
-      subtitle: 'Primary: HVAC + Facility Load (kW) · Secondary: Automated Maintenance Dispatches',
-      primaryLabel: 'Grid Load',
+      title: '24 小时微电网负载与调度次数双轴趋势',
+      subtitle: '主轴：暖通与设施负载（kW）· 次轴：自动维护调度次数',
+      primaryLabel: '电网负载',
       primaryUnit: 'kW',
-      secondaryLabel: 'Dispatches',
+      secondaryLabel: '调度次数',
       secondaryUnit: 'ops/h',
       warningThreshold: 3850,
       points: [
@@ -113,181 +113,181 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
         { timestamp: '21:00', primary: 2690, secondary: 13 }
       ]
     },
-    spatialTitle: 'Campus Pavilion Spatial Heatmap Matrix',
-    spatialSubtitle: 'Click any block to inspect sub-meter environmental & occupancy telemetry',
+    spatialTitle: '园区楼宇空间热力矩阵',
+    spatialSubtitle: '点击任一区块查看分项环境与空间占用遥测',
     spatialColumns: 4,
     spatialCells: [
       {
         id: 'blk-a1',
         code: 'PAV-A1',
-        name: 'Photonics Lab North',
-        zone: 'North Ring',
+        name: '北区光子实验室',
+        zone: '北环区',
         utilization: 92.4,
         loadValue: 610,
         loadUnit: 'kW',
-        capacityLabel: '442 / 478 seats',
+        capacityLabel: '442 / 478 个座位',
         subMetrics: [
-          { label: 'Indoor CO₂', value: '612 ppm', status: 'elevated' },
-          { label: 'Chiller COP', value: '5.42', status: 'optimal' },
-          { label: 'Cleanroom ΔP', value: '+18.5 Pa', status: 'optimal' }
+          { label: '室内 CO₂', value: '612 ppm', status: 'elevated' },
+          { label: '冷水机组 COP', value: '5.42', status: 'optimal' },
+          { label: '洁净室压差 ΔP', value: '+18.5 Pa', status: 'optimal' }
         ]
       },
       {
         id: 'blk-a2',
         code: 'PAV-A2',
-        name: 'Autonomous Robotics Bay',
-        zone: 'North Ring',
+        name: '自主机器人实验区',
+        zone: '北环区',
         utilization: 86.0,
         loadValue: 540,
         loadUnit: 'kW',
-        capacityLabel: '310 / 360 seats',
+        capacityLabel: '310 / 360 个座位',
         subMetrics: [
-          { label: 'Indoor CO₂', value: '535 ppm', status: 'optimal' },
-          { label: 'Harmonic THD', value: '2.1%', status: 'optimal' },
-          { label: 'Active AGVs', value: '28 units', status: 'optimal' }
+          { label: '室内 CO₂', value: '535 ppm', status: 'optimal' },
+          { label: '谐波总畸变率', value: '2.1%', status: 'optimal' },
+          { label: '运行中的 AGV', value: '28 台', status: 'optimal' }
         ]
       },
       {
         id: 'blk-b1',
         code: 'PAV-B1',
-        name: 'Cloud Architecture Tower',
-        zone: 'Central Core',
+        name: '云架构大楼',
+        zone: '中央核心区',
         utilization: 79.5,
         loadValue: 485,
         loadUnit: 'kW',
-        capacityLabel: '636 / 800 seats',
+        capacityLabel: '636 / 800 个座位',
         subMetrics: [
-          { label: 'Indoor CO₂', value: '490 ppm', status: 'optimal' },
-          { label: 'Daylight Harvest', value: '68%', status: 'optimal' },
-          { label: 'Smart Desks', value: '636 active', status: 'optimal' }
+          { label: '室内 CO₂', value: '490 ppm', status: 'optimal' },
+          { label: '自然采光利用率', value: '68%', status: 'optimal' },
+          { label: '智能工位', value: '636 个已启用', status: 'optimal' }
         ]
       },
       {
         id: 'blk-b2',
         code: 'PAV-B2',
-        name: 'Design Synthesis Studio',
-        zone: 'Central Core',
+        name: '设计综合工作室',
+        zone: '中央核心区',
         utilization: 73.2,
         loadValue: 320,
         loadUnit: 'kW',
-        capacityLabel: '293 / 400 seats',
+        capacityLabel: '293 / 400 个座位',
         subMetrics: [
-          { label: 'Indoor CO₂', value: '468 ppm', status: 'optimal' },
-          { label: 'Acoustic Avg', value: '44 dBA', status: 'optimal' },
-          { label: 'Pod Bookings', value: '19 / 24', status: 'optimal' }
+          { label: '室内 CO₂', value: '468 ppm', status: 'optimal' },
+          { label: '平均噪声', value: '44 dBA', status: 'optimal' },
+          { label: '协作舱预订数', value: '19 / 24', status: 'optimal' }
         ]
       },
       {
         id: 'blk-c1',
         code: 'PAV-C1',
-        name: 'Executive Summit Forum',
-        zone: 'West Terrace',
+        name: '高管会议中心',
+        zone: '西侧露台区',
         utilization: 64.8,
         loadValue: 295,
         loadUnit: 'kW',
-        capacityLabel: '389 / 600 seats',
+        capacityLabel: '389 / 600 个座位',
         subMetrics: [
-          { label: 'AV Matrix Sync', value: '99.98%', status: 'optimal' },
-          { label: 'Fresh Air Flow', value: '42 m³/h·p', status: 'optimal' },
-          { label: 'Stage Lighting', value: 'Scene Eco', status: 'optimal' }
+          { label: '视听矩阵同步率', value: '99.98%', status: 'optimal' },
+          { label: '新风量', value: '42 m³/h·p', status: 'optimal' },
+          { label: '舞台照明', value: '节能场景', status: 'optimal' }
         ]
       },
       {
         id: 'blk-c2',
         code: 'PAV-C2',
-        name: 'Bio-Materials Conservatory',
-        zone: 'West Terrace',
+        name: '生物材料温室',
+        zone: '西侧露台区',
         utilization: 88.7,
         loadValue: 465,
         loadUnit: 'kW',
-        capacityLabel: '213 / 240 seats',
+        capacityLabel: '213 / 240 个座位',
         subMetrics: [
-          { label: 'Humidity Lock', value: '48.0% RH', status: 'optimal' },
-          { label: 'Fume Hood Flow', value: '0.52 m/s', status: 'elevated' },
-          { label: 'Cold Storage', value: '-79.8 °C', status: 'optimal' }
+          { label: '湿度控制', value: '48.0% RH', status: 'optimal' },
+          { label: '通风柜风速', value: '0.52 m/s', status: 'elevated' },
+          { label: '低温储存', value: '-79.8 °C', status: 'optimal' }
         ]
       },
       {
         id: 'blk-d1',
         code: 'PAV-D1',
-        name: 'BESS Microgrid Substation',
-        zone: 'South Utility',
+        name: '电池储能微电网变电站',
+        zone: '南侧公用设施区',
         utilization: 94.1,
         loadValue: 420,
         loadUnit: 'kW',
         capacityLabel: '18.8 / 20.0 MWh',
         subMetrics: [
-          { label: 'Cell Temp Max', value: '33.4 °C', status: 'critical' },
-          { label: 'State of Charge', value: '94.1%', status: 'elevated' },
-          { label: 'Grid Frequency', value: '50.01 Hz', status: 'optimal' }
+          { label: '电芯最高温度', value: '33.4 °C', status: 'critical' },
+          { label: '荷电状态', value: '94.1%', status: 'elevated' },
+          { label: '电网频率', value: '50.01 Hz', status: 'optimal' }
         ]
       },
       {
         id: 'blk-d2',
         code: 'PAV-D2',
-        name: 'EV V2G Mobility Hub',
-        zone: 'South Utility',
+        name: '电动汽车 V2G 枢纽',
+        zone: '南侧公用设施区',
         utilization: 58.3,
         loadValue: 285,
         loadUnit: 'kW',
-        capacityLabel: '70 / 120 stalls',
+        capacityLabel: '70 / 120 个车位',
         subMetrics: [
-          { label: 'V2G Export', value: '145 kW', status: 'optimal' },
-          { label: 'Fast Chargers', value: '18 / 24', status: 'optimal' },
-          { label: 'Queue Wait', value: '0 min', status: 'optimal' }
+          { label: 'V2G 反向送电', value: '145 kW', status: 'optimal' },
+          { label: '快速充电桩', value: '18 / 24', status: 'optimal' },
+          { label: '队列等待时间', value: '0 min', status: 'optimal' }
         ]
       }
     ],
-    alertsTitle: 'Live Telemetry Event Stream',
+    alertsTitle: '实时遥测事件流',
     alerts: [
       {
         id: 'alt-101',
         time: '10:14:22',
         severity: 'critical',
-        source: 'PAV-D1 · BESS Rack 04',
-        message: 'Peak shaving discharge threshold reached; cooling loop B boosted to 85%.'
+        source: 'PAV-D1 · BESS 电池架 04',
+        message: '已达到削峰放电阈值，冷却回路 B 已提升至 85% 功率。'
       },
       {
         id: 'alt-102',
         time: '10:09:48',
         severity: 'warning',
-        source: 'PAV-A1 · Cleanroom East',
-        message: 'Occupancy exceeded 92% nominal density; fresh-air damper widened +15%.'
+        source: 'PAV-A1 · 洁净室东侧',
+        message: '空间占用超过额定密度的 92%，新风风阀开度已增加 15%。'
       },
       {
         id: 'alt-103',
         time: '09:58:10',
         severity: 'info',
-        source: 'PV Array · Canopy West',
-        message: 'Solar generation surpassed 1.42 MW; autonomous export to V2G fleet enabled.'
+        source: '光伏阵列 · 西侧顶棚',
+        message: '光伏发电功率超过 1.42 MW，已启用向 V2G 车队自动送电。'
       },
       {
         id: 'alt-104',
         time: '09:42:05',
         severity: 'warning',
-        source: 'PAV-C2 · Fume Exhaust',
-        message: 'Differential filter pressure trending upward; scheduled cartridge swap in 36h.'
+        source: 'PAV-C2 · 废气排放',
+        message: '过滤器压差持续上升，已安排在 36 小时后更换滤芯。'
       },
       {
         id: 'alt-105',
         time: '09:25:33',
         severity: 'info',
-        source: 'Central BMS Scheduler',
-        message: 'Pre-cooling optimization saved 410 kWh during morning tariff window.'
+        source: '中央 BMS 调度器',
+        message: '预冷优化在早间电价时段节省了 410 kWh。'
       }
     ]
   },
 
   'ai-compute': {
     id: 'ai-compute',
-    title: 'Hyperion AI Compute Fabric Telemetry',
-    subtitle: 'GPU tensor utilization, liquid-cooling PUE, InfiniBand fabric throughput & training job scheduler',
-    organizationTag: 'HYPERION AI · CLUSTER US-WEST-4',
+    title: 'Hyperion AI 算力集群遥测',
+    subtitle: 'GPU 张量利用率、液冷 PUE、InfiniBand 网络吞吐量与训练任务调度',
+    organizationTag: 'Hyperion AI · US-WEST-4 集群',
     updatedAt: '2026-11-27 10:15:00 UTC',
     kpis: [
       {
         id: 'kpi-gpu-util',
-        label: 'Fleet Tensor Core Duty',
+        label: '集群张量核心利用率',
         value: 91.8,
         unit: '%',
         decimals: 1,
@@ -297,7 +297,7 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
       },
       {
         id: 'kpi-pue',
-        label: 'Direct-to-Chip Liquid PUE',
+        label: '芯片直冷 PUE',
         value: 1.09,
         unit: 'ratio',
         decimals: 2,
@@ -308,7 +308,7 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
       },
       {
         id: 'kpi-rdma',
-        label: 'RDMA East-West Throughput',
+        label: 'RDMA 东西向吞吐量',
         value: 28.4,
         unit: 'Tbps',
         decimals: 1,
@@ -318,7 +318,7 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
       },
       {
         id: 'kpi-tokens',
-        label: 'Inference Serving Rate',
+        label: '推理服务速率',
         value: 642,
         unit: 'k tok/s',
         decimals: 0,
@@ -327,56 +327,56 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
         accent: '#f59e0b'
       }
     ],
-    roseTitle: 'VRAM Pool Allocation by Workload Tier',
-    roseSubtitle: '4,096 H-Series accelerators partitioned across active compute queues',
+    roseTitle: '按工作负载层级划分的显存分配',
+    roseSubtitle: '4,096 张 H 系列加速卡分配至各活动计算队列',
     roseSectors: [
       {
         id: 'sec-pretrain',
-        name: 'Foundation Pre-Training',
+        name: '基础模型预训练',
         value: 1840,
         unit: 'GPUs',
         color: '#22d3ee',
-        description: 'Multi-node 3D parallel dense & MoE pre-training runs'
+        description: '多节点 3D 并行稠密模型与 MoE 预训练任务'
       },
       {
         id: 'sec-rlhf',
-        name: 'Post-Training & RL',
+        name: '后训练与强化学习',
         value: 920,
         unit: 'GPUs',
         color: '#818cf8',
-        description: 'Reasoning rollout generation & verifier reward scoring'
+        description: '推理轨迹生成与验证器奖励评分'
       },
       {
         id: 'sec-infer',
-        name: 'Low-Latency Inference',
+        name: '低延迟推理',
         value: 780,
         unit: 'GPUs',
         color: '#34d399',
-        description: 'Disaggregated prefill/decode production endpoints'
+        description: '分离式预填充与解码生产端点'
       },
       {
         id: 'sec-eval',
-        name: 'Synthetic Eval & Safety',
+        name: '模拟评测与安全',
         value: 340,
         unit: 'GPUs',
         color: '#fbbf24',
-        description: 'Continuous benchmark regression & red-team sweeps'
+        description: '持续基准回归测试与红队扫描'
       },
       {
         id: 'sec-warm',
-        name: 'Hot Failover Spare',
+        name: '热备故障切换节点',
         value: 216,
         unit: 'GPUs',
         color: '#38bdf8',
-        description: 'Zero-downtime checkpoint migration standby nodes'
+        description: '用于检查点迁移的零停机备用节点'
       }
     ],
     trend: {
-      title: 'Cluster Power Envelope vs P99 TTFT Latency',
-      subtitle: 'Primary: Rack Manifold Power (MW) · Secondary: P99 Time-to-First-Token (ms)',
-      primaryLabel: 'Cluster Power',
+      title: '集群功耗与 P99 首字延迟',
+      subtitle: '主轴：机架歧管功率（MW）· 次轴：P99 首字延迟（毫秒）',
+      primaryLabel: '集群功率',
       primaryUnit: 'MW',
-      secondaryLabel: 'P99 TTFT',
+      secondaryLabel: 'P99 首字延迟',
       secondaryUnit: 'ms',
       warningThreshold: 14.2,
       points: [
@@ -390,174 +390,174 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
         { timestamp: '21:00', primary: 12.6, secondary: 149 }
       ]
     },
-    spatialTitle: 'SuperPod Liquid-Cooled Rack Topology',
-    spatialSubtitle: 'Inspect per-pod NVLink saturation, coolant inlet/outlet delta, and ECC health',
+    spatialTitle: 'SuperPod 液冷机架拓扑',
+    spatialSubtitle: '查看各 Pod 的 NVLink 饱和度、冷却液进出口温差与 ECC 健康状态',
     spatialColumns: 4,
     spatialCells: [
       {
         id: 'pod-01',
         code: 'POD-01',
-        name: 'Frontier MoE Spine A',
-        zone: 'Hall Alpha',
+        name: 'Frontier MoE 主干 A',
+        zone: '阿尔法机房',
         utilization: 97.2,
         loadValue: 2.15,
         loadUnit: 'MW',
-        capacityLabel: '512 / 512 GPUs',
+        capacityLabel: '512 / 512 张 GPU',
         subMetrics: [
-          { label: 'Coolant Outlet', value: '41.8 °C', status: 'critical' },
-          { label: 'NVLink BW', value: '864 GB/s', status: 'optimal' },
-          { label: 'SRAM ECC', value: '0 uncorr', status: 'optimal' }
+          { label: '冷却液出口温度', value: '41.8 °C', status: 'critical' },
+          { label: 'NVLink 带宽', value: '864 GB/s', status: 'optimal' },
+          { label: 'SRAM ECC', value: '0 次不可纠正错误', status: 'optimal' }
         ]
       },
       {
         id: 'pod-02',
         code: 'POD-02',
-        name: 'Frontier MoE Spine B',
-        zone: 'Hall Alpha',
+        name: 'Frontier MoE 主干 B',
+        zone: '阿尔法机房',
         utilization: 95.8,
         loadValue: 2.08,
         loadUnit: 'MW',
-        capacityLabel: '512 / 512 GPUs',
+        capacityLabel: '512 / 512 张 GPU',
         subMetrics: [
-          { label: 'Coolant Outlet', value: '39.6 °C', status: 'elevated' },
-          { label: 'NVLink BW', value: '851 GB/s', status: 'optimal' },
-          { label: 'Step Time Jitter', value: '1.2%', status: 'optimal' }
+          { label: '冷却液出口温度', value: '39.6 °C', status: 'elevated' },
+          { label: 'NVLink 带宽', value: '851 GB/s', status: 'optimal' },
+          { label: '迭代耗时抖动', value: '1.2%', status: 'optimal' }
         ]
       },
       {
         id: 'pod-03',
         code: 'POD-03',
-        name: 'Multimodal Vision Pod',
-        zone: 'Hall Alpha',
+        name: '多模态视觉 Pod',
+        zone: '阿尔法机房',
         utilization: 88.4,
         loadValue: 1.84,
         loadUnit: 'MW',
-        capacityLabel: '496 / 512 GPUs',
+        capacityLabel: '496 / 512 张 GPU',
         subMetrics: [
-          { label: 'Coolant Outlet', value: '36.9 °C', status: 'optimal' },
-          { label: 'Storage IOPS', value: '4.8M', status: 'optimal' },
-          { label: 'Ckpt Save Time', value: '4.3 s', status: 'optimal' }
+          { label: '冷却液出口温度', value: '36.9 °C', status: 'optimal' },
+          { label: '存储 IOPS', value: '4.8M', status: 'optimal' },
+          { label: '检查点保存耗时', value: '4.3 s', status: 'optimal' }
         ]
       },
       {
         id: 'pod-04',
         code: 'POD-04',
-        name: 'RL Rollout Actor Pool',
-        zone: 'Hall Beta',
+        name: '强化学习轨迹生成 Actor 池',
+        zone: '贝塔机房',
         utilization: 84.0,
         loadValue: 1.72,
         loadUnit: 'MW',
-        capacityLabel: '448 / 512 GPUs',
+        capacityLabel: '448 / 512 张 GPU',
         subMetrics: [
-          { label: 'KV Cache Hit', value: '87.4%', status: 'optimal' },
-          { label: 'Policy Sync', value: '380 ms', status: 'optimal' },
-          { label: 'Coolant Outlet', value: '35.8 °C', status: 'optimal' }
+          { label: 'KV 缓存命中率', value: '87.4%', status: 'optimal' },
+          { label: '策略同步耗时', value: '380 ms', status: 'optimal' },
+          { label: '冷却液出口温度', value: '35.8 °C', status: 'optimal' }
         ]
       },
       {
         id: 'pod-05',
         code: 'POD-05',
-        name: 'Realtime Prefill Cluster',
-        zone: 'Hall Beta',
+        name: '实时预填充集群',
+        zone: '贝塔机房',
         utilization: 91.5,
         loadValue: 1.92,
         loadUnit: 'MW',
-        capacityLabel: '512 / 512 GPUs',
+        capacityLabel: '512 / 512 张 GPU',
         subMetrics: [
-          { label: 'P99 Prefill', value: '184 ms', status: 'elevated' },
-          { label: 'Queue Depth', value: '19 reqs', status: 'elevated' },
-          { label: 'RDMA Drops', value: '0.000%', status: 'optimal' }
+          { label: 'P99 预填充延迟', value: '184 ms', status: 'elevated' },
+          { label: '队列深度', value: '19 个请求', status: 'elevated' },
+          { label: 'RDMA 丢包率', value: '0.000%', status: 'optimal' }
         ]
       },
       {
         id: 'pod-06',
         code: 'POD-06',
-        name: 'High-Batch Decode Pool',
-        zone: 'Hall Beta',
+        name: '高批量解码池',
+        zone: '贝塔机房',
         utilization: 79.2,
         loadValue: 1.56,
         loadUnit: 'MW',
-        capacityLabel: '440 / 512 GPUs',
+        capacityLabel: '440 / 512 张 GPU',
         subMetrics: [
-          { label: 'Inter-Token', value: '11.4 ms', status: 'optimal' },
-          { label: 'Speculative Acc', value: '81.2%', status: 'optimal' },
-          { label: 'Coolant Outlet', value: '34.5 °C', status: 'optimal' }
+          { label: '令牌间隔', value: '11.4 ms', status: 'optimal' },
+          { label: '推测解码准确率', value: '81.2%', status: 'optimal' },
+          { label: '冷却液出口温度', value: '34.5 °C', status: 'optimal' }
         ]
       },
       {
         id: 'pod-07',
         code: 'POD-07',
-        name: 'Parallel Lustre NVMe Tier',
-        zone: 'Hall Gamma',
+        name: '并行 Lustre NVMe 存储层',
+        zone: '伽马机房',
         utilization: 72.6,
         loadValue: 0.98,
         loadUnit: 'MW',
         capacityLabel: '38.4 / 52.0 PB',
         subMetrics: [
-          { label: 'Read BW', value: '1.62 TB/s', status: 'optimal' },
-          { label: 'Write BW', value: '890 GB/s', status: 'optimal' },
-          { label: 'Wear Level Max', value: '6%', status: 'optimal' }
+          { label: '读取带宽', value: '1.62 TB/s', status: 'optimal' },
+          { label: '写入带宽', value: '890 GB/s', status: 'optimal' },
+          { label: '最高磨损度', value: '6%', status: 'optimal' }
         ]
       },
       {
         id: 'pod-08',
         code: 'POD-08',
-        name: 'Canary & Hot Standby',
-        zone: 'Hall Gamma',
+        name: '金丝雀与热备节点',
+        zone: '伽马机房',
         utilization: 42.2,
         loadValue: 0.75,
         loadUnit: 'MW',
-        capacityLabel: '216 / 512 GPUs',
+        capacityLabel: '216 / 512 张 GPU',
         subMetrics: [
-          { label: 'Ready Spare', value: '296 GPUs', status: 'optimal' },
-          { label: 'Burn-in Pass', value: '100%', status: 'optimal' },
-          { label: 'Coolant Outlet', value: '30.2 °C', status: 'optimal' }
+          { label: '就绪备用卡', value: '296 张 GPU', status: 'optimal' },
+          { label: '老化测试通过率', value: '100%', status: 'optimal' },
+          { label: '冷却液出口温度', value: '30.2 °C', status: 'optimal' }
         ]
       }
     ],
-    alertsTitle: 'Cluster Scheduler & Fabric Events',
+    alertsTitle: '集群调度器与网络事件',
     alerts: [
       {
         id: 'ai-alt-1',
         time: '10:14:51',
         severity: 'critical',
-        source: 'POD-01 · CDU Manifold 2',
-        message: 'Coolant outlet reached 41.8 °C under dense GEMM sweep; primary pump RPM raised to 92%.'
+        source: 'POD-01 · CDU 歧管 2',
+        message: '密集 GEMM 测试期间冷却液出口温度达到 41.8 °C，主泵转速已提升至 92%。'
       },
       {
         id: 'ai-alt-2',
         time: '10:11:19',
         severity: 'warning',
-        source: 'POD-05 · Prefill Router',
-        message: 'Long-context 128k prompt burst detected; autoscaling 32 warm GPUs from POD-08.'
+        source: 'POD-05 · 预填充路由器',
+        message: '检测到 128k 长上下文提示突增，已从 POD-08 自动扩容 32 张预热 GPU。'
       },
       {
         id: 'ai-alt-3',
         time: '10:04:02',
         severity: 'info',
-        source: 'Checkpoint Daemon',
-        message: 'Async distributed checkpoint #14,800 committed to NVMe tier in 4.18 seconds.'
+        source: '检查点守护进程',
+        message: '异步分布式检查点 #14,800 已在 4.18 秒内写入 NVMe 存储层。'
       },
       {
         id: 'ai-alt-4',
         time: '09:51:44',
         severity: 'info',
-        source: 'InfiniBand Adaptive Routing',
-        message: 'Congestion control rebalanced spine leaf 07 with zero packet retransmission.'
+        source: 'InfiniBand 自适应路由',
+        message: '拥塞控制已重新平衡主干叶节点 07，未发生数据包重传。'
       }
     ]
   },
 
   'supply-chain': {
     id: 'supply-chain',
-    title: 'Meridian Global Cross-Border Logistics Tower',
-    subtitle: 'Automated port berth throughput, cold-chain container telemetry & customs clearance velocity',
-    organizationTag: 'MERIDIAN FREIGHT · GLOBAL OPS',
+    title: 'Meridian 全球跨境物流指挥中心',
+    subtitle: '自动化港口泊位吞吐量、冷链集装箱遥测与海关清关效率',
+    organizationTag: 'Meridian 货运 · 全球运营',
     updatedAt: '2026-11-27 10:15:00 UTC',
     kpis: [
       {
         id: 'kpi-teu',
-        label: '24H Automated Berth Throughput',
+        label: '24 小时自动化泊位吞吐量',
         value: 18450,
         unit: 'TEU',
         decimals: 0,
@@ -567,7 +567,7 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
       },
       {
         id: 'kpi-customs',
-        label: 'Median Customs Clearance',
+        label: '海关清关中位耗时',
         value: 14.2,
         unit: 'min',
         decimals: 1,
@@ -578,7 +578,7 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
       },
       {
         id: 'kpi-otd',
-        label: 'On-Time Multimodal SLA',
+        label: '多式联运准时服务达标率',
         value: 96.7,
         unit: '%',
         decimals: 1,
@@ -588,7 +588,7 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
       },
       {
         id: 'kpi-cold',
-        label: 'Reefer Thermal Compliance',
+        label: '冷藏集装箱温控合规率',
         value: 99.92,
         unit: '%',
         decimals: 2,
@@ -597,56 +597,56 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
         accent: '#fbbf24'
       }
     ],
-    roseTitle: 'Cargo Volume Mix by Corridor Mode',
-    roseSubtitle: 'Active freight tonnage split across intermodal trade lanes',
+    roseTitle: '按运输通道划分的货运量构成',
+    roseSubtitle: '当前货运量在多式联运贸易通道中的分布',
     roseSectors: [
       {
         id: 'sec-ocean',
-        name: 'Ultra-Large Ocean Express',
+        name: '超大型远洋快线',
         value: 6840,
         unit: 'TEU',
         color: '#22d3ee',
-        description: 'Automated gantry quay crane vessels on trans-oceanic trunk lines'
+        description: '由自动化岸桥处理的跨洋干线船舶'
       },
       {
         id: 'sec-rail',
-        name: 'Continental Block Rail',
+        name: '大陆铁路班列',
         value: 4620,
         unit: 'TEU',
         color: '#38bdf8',
-        description: 'Electrified double-stack intermodal rail shuttles'
+        description: '电气化双层集装箱多式联运铁路接驳'
       },
       {
         id: 'sec-air',
-        name: 'Priority Air Charter',
+        name: '优先航空包机',
         value: 2890,
         unit: 'TEU-eq',
         color: '#818cf8',
-        description: 'High-value semiconductor & biologics air cargo belly/freighters'
+        description: '高价值半导体与生物制品航空货运'
       },
       {
         id: 'sec-reefer',
-        name: 'Cold-Chain Bio & Fresh',
+        name: '冷链生鲜与生物制品',
         value: 2350,
         unit: 'TEU',
         color: '#34d399',
-        description: 'IoT-monitored -25 °C to +4 °C active pharmaceutical containers'
+        description: '由 IoT 监测、温度维持在 -25 °C 至 +4 °C 的药品集装箱'
       },
       {
         id: 'sec-drayage',
-        name: 'Zero-Emission e-Drayage',
+        name: '零排放电动短驳',
         value: 1750,
         unit: 'TEU',
         color: '#f59e0b',
-        description: 'Regional autonomous & hydrogen fuel-cell distribution fleets'
+        description: '区域自动驾驶与氢燃料电池配送车队'
       }
     ],
     trend: {
-      title: 'Hourly Vessel Crane Moves vs Gate Dwell Time',
-      subtitle: 'Primary: Automated Crane Moves (TEU/h) · Secondary: Gate Turnaround (min)',
-      primaryLabel: 'Crane Moves',
+      title: '每小时船舶岸桥作业量与闸口停留时间',
+      subtitle: '主轴：自动化岸桥作业量（TEU/h）· 次轴：闸口周转时间（分钟）',
+      primaryLabel: '岸桥作业量',
       primaryUnit: 'TEU/h',
-      secondaryLabel: 'Gate Dwell',
+      secondaryLabel: '闸口停留时间',
       secondaryUnit: 'min',
       warningThreshold: 920,
       points: [
@@ -660,160 +660,160 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
         { timestamp: '21:00', primary: 720, secondary: 17 }
       ]
     },
-    spatialTitle: 'Bonded Fulfilment & Terminal Yard Matrix',
-    spatialSubtitle: 'Click any terminal sector to inspect stack density, crane cadence & reefer telemetry',
+    spatialTitle: '保税履约与码头堆场矩阵',
+    spatialSubtitle: '点击任一码头区域查看堆场密度、岸桥节奏与冷藏集装箱遥测',
     spatialColumns: 4,
     spatialCells: [
       {
         id: 'yard-q1',
         code: 'QUAY-01',
-        name: 'Deepwater Megaship Berth 1',
-        zone: 'Marine Quay',
+        name: '深水大型船舶泊位 1',
+        zone: '海港码头',
         utilization: 93.5,
         loadValue: 268,
         loadUnit: 'mv/h',
-        capacityLabel: '24,000 TEU Vessel',
+        capacityLabel: '24,000 TEU 船舶',
         subMetrics: [
-          { label: 'STS Cranes', value: '8 / 8 active', status: 'elevated' },
-          { label: 'Wind Gust', value: '11.2 kn', status: 'optimal' },
-          { label: 'Shore Power', value: '6.4 MW', status: 'optimal' }
+          { label: '岸桥', value: '8 / 8 台运行中', status: 'elevated' },
+          { label: '阵风速度', value: '11.2 kn', status: 'optimal' },
+          { label: '岸电功率', value: '6.4 MW', status: 'optimal' }
         ]
       },
       {
         id: 'yard-q2',
         code: 'QUAY-02',
-        name: 'Feeder & Ro-Ro Terminal',
-        zone: 'Marine Quay',
+        name: '支线船与滚装船码头',
+        zone: '海港码头',
         utilization: 78.4,
         loadValue: 174,
         loadUnit: 'mv/h',
-        capacityLabel: '3 Vessels Docked',
+        capacityLabel: '3 艘船舶已靠泊',
         subMetrics: [
-          { label: 'STS Cranes', value: '5 / 6 active', status: 'optimal' },
-          { label: 'Berth Slack', value: '45 min', status: 'optimal' },
-          { label: 'AGV Dispatch', value: '34 units', status: 'optimal' }
+          { label: '岸桥', value: '5 / 6 台运行中', status: 'optimal' },
+          { label: '泊位空闲时间', value: '45 min', status: 'optimal' },
+          { label: 'AGV 调度', value: '34 台', status: 'optimal' }
         ]
       },
       {
         id: 'yard-r1',
         code: 'REEF-01',
-        name: 'Pharma Cold-Chain Vault',
-        zone: 'Bonded Zone',
+        name: '药品冷链仓库',
+        zone: '保税区',
         utilization: 87.9,
         loadValue: 1120,
         loadUnit: 'plugs',
-        capacityLabel: '1,120 / 1,274 plugs',
+        capacityLabel: '1,120 / 1,274 个插口',
         subMetrics: [
-          { label: 'Temp Drift', value: '±0.12 °C', status: 'optimal' },
-          { label: 'Backup Gen', value: 'Armed', status: 'optimal' },
-          { label: 'Door Seals', value: '100% locked', status: 'optimal' }
+          { label: '温度偏差', value: '±0.12 °C', status: 'optimal' },
+          { label: '备用发电机', value: '已就绪', status: 'optimal' },
+          { label: '舱门密封状态', value: '100% 已锁定', status: 'optimal' }
         ]
       },
       {
         id: 'yard-asrs',
         code: 'ASRS-04',
-        name: 'High-Bay Shuttle Warehouse',
-        zone: 'Bonded Zone',
+        name: '高架穿梭车仓库',
+        zone: '保税区',
         utilization: 81.2,
         loadValue: 4300,
         loadUnit: 'pallets/h',
-        capacityLabel: '64,960 / 80,000 bins',
+        capacityLabel: '64,960 / 80,000 个货位',
         subMetrics: [
-          { label: 'Shuttle Fleet', value: '118 / 120', status: 'optimal' },
-          { label: 'Pick Accuracy', value: '99.994%', status: 'optimal' },
-          { label: 'Order Cut-Off', value: 'On schedule', status: 'optimal' }
+          { label: '穿梭车队', value: '118 / 120', status: 'optimal' },
+          { label: '拣选准确率', value: '99.994%', status: 'optimal' },
+          { label: '订单截单时间', value: '按计划进行', status: 'optimal' }
         ]
       },
       {
         id: 'yard-rail',
         code: 'RAIL-02',
-        name: 'Intermodal Rail Gantry Siding',
-        zone: 'Inland Link',
+        name: '多式联运铁路龙门吊侧线',
+        zone: '内陆联运区',
         utilization: 89.6,
         loadValue: 195,
         loadUnit: 'TEU/h',
-        capacityLabel: '6 / 6 tracks occupied',
+        capacityLabel: '6 / 6 条轨道已占用',
         subMetrics: [
-          { label: 'Next Departure', value: '18 min', status: 'elevated' },
-          { label: 'RMG Utilization', value: '89.6%', status: 'elevated' },
-          { label: 'Manifest EDI', value: 'Verified', status: 'optimal' }
+          { label: '下次发车', value: '18 min', status: 'elevated' },
+          { label: '轨道式龙门吊利用率', value: '89.6%', status: 'elevated' },
+          { label: '舱单 EDI', value: '已验证', status: 'optimal' }
         ]
       },
       {
         id: 'yard-air',
         code: 'AIR-ULD',
-        name: 'Express Air ULD Cross-Dock',
-        zone: 'Airside Hub',
+        name: '航空货运 ULD 快速越库中心',
+        zone: '空侧枢纽',
         utilization: 69.5,
         loadValue: 310,
         loadUnit: 'ULD/h',
-        capacityLabel: '194 / 280 positions',
+        capacityLabel: '194 / 280 个位置',
         subMetrics: [
-          { label: 'X-Ray Screening', value: '3.8 min', status: 'optimal' },
-          { label: 'Tarmac Dolly', value: '22 active', status: 'optimal' },
-          { label: 'SLA Buffer', value: '+52 min', status: 'optimal' }
+          { label: 'X 光安检', value: '3.8 min', status: 'optimal' },
+          { label: '停机坪拖车', value: '22 台运行中', status: 'optimal' },
+          { label: 'SLA 缓冲时间', value: '+52 min', status: 'optimal' }
         ]
       },
       {
         id: 'yard-cust',
         code: 'GATE-AI',
-        name: 'Smart OCR Customs Portal',
-        zone: 'Landside Gate',
+        name: '智能 OCR 海关通道',
+        zone: '陆侧闸口',
         utilization: 62.0,
         loadValue: 412,
         loadUnit: 'trucks/h',
-        capacityLabel: '16 / 16 e-Lanes open',
+        capacityLabel: '16 / 16 条电子通道已开放',
         subMetrics: [
-          { label: 'Auto-Release', value: '94.8%', status: 'optimal' },
-          { label: 'OCR Confidence', value: '99.7%', status: 'optimal' },
-          { label: 'Manual Inspect', value: '5.2%', status: 'optimal' }
+          { label: '自动放行率', value: '94.8%', status: 'optimal' },
+          { label: 'OCR 识别置信度', value: '99.7%', status: 'optimal' },
+          { label: '人工查验率', value: '5.2%', status: 'optimal' }
         ]
       },
       {
         id: 'yard-ev',
         code: 'FLEET-H2',
-        name: 'Hydrogen & Megawatt Depot',
-        zone: 'Landside Gate',
+        name: '氢能与兆瓦级充电站',
+        zone: '陆侧闸口',
         utilization: 54.0,
         loadValue: 54,
         loadUnit: 'tractors',
-        capacityLabel: '54 / 100 bays active',
+        capacityLabel: '54 / 100 个车位已启用',
         subMetrics: [
-          { label: 'MCS Chargers', value: '1.2 MW peak', status: 'optimal' },
-          { label: 'H2 Pressure', value: '700 bar', status: 'optimal' },
-          { label: 'Fleet Ready', value: '92%', status: 'optimal' }
+          { label: '兆瓦级充电桩', value: '峰值 1.2 MW', status: 'optimal' },
+          { label: '氢气压力', value: '700 bar', status: 'optimal' },
+          { label: '车队就绪率', value: '92%', status: 'optimal' }
         ]
       }
     ],
-    alertsTitle: 'Global Trade Lane & Terminal Alerts',
+    alertsTitle: '全球贸易通道与码头提醒',
     alerts: [
       {
         id: 'sc-alt-1',
         time: '10:13:09',
         severity: 'warning',
-        source: 'QUAY-01 · Berth Planner',
-        message: 'Stowage bay 42 dense discharge surge; 2 auxiliary AGVs routed to Quay Crane 03.'
+        source: 'QUAY-01 · 泊位规划器',
+        message: '42 号堆位出现集中卸货，已调度 2 台辅助 AGV 前往 03 号岸桥。'
       },
       {
         id: 'sc-alt-2',
         time: '10:06:45',
         severity: 'info',
-        source: 'GATE-AI · Customs EDI',
-        message: 'Pre-arrival electronic manifest cleared 380 containers with zero manual holds.'
+        source: 'GATE-AI · 海关 EDI',
+        message: '抵港前电子舱单已自动放行 380 个集装箱，无需人工拦截。'
       },
       {
         id: 'sc-alt-3',
         time: '09:54:18',
         severity: 'critical',
-        source: 'RAIL-02 · Siding Track 4',
-        message: 'Block train #EU-408 departure window in 18 min; priority gantry lock engaged.'
+        source: 'RAIL-02 · 侧线 4',
+        message: 'EU-408 班列将在 18 分钟后发车，已启用优先龙门吊锁定。'
       },
       {
         id: 'sc-alt-4',
         time: '09:39:00',
         severity: 'info',
-        source: 'REEF-01 · Cold Vault',
-        message: 'Automated thermal audit verified all 1,120 biologics reefers within ±0.2 °C band.'
+        source: 'REEF-01 · 冷藏库',
+        message: '自动温控审计确认全部 1,120 个生物制品冷藏箱温差均在 ±0.2 °C 范围内。'
       }
     ]
   }
@@ -821,12 +821,12 @@ const BASE: Record<Exclude<ScenarioId, "finance" | "agent-eval" | "revenue-examp
 
 
 const industry = {
-  'smart-campus': ['Grid intake', 'Solar array', 'Battery', 'Building load'],
-  'ai-compute': ['Token gateway', 'KV cache', 'GPU pool', 'Token egress'],
-  'supply-chain': ['Port intake', 'Cold storage', 'Rail transfer', 'Delivery'],
-  finance: ['Order ingress', 'Risk engine', 'Matching', 'Trade ledger'],
-  'agent-eval': ['Test queue', 'Agent runner', 'Judge pool', 'Score store'],
-  'revenue-example': ['Revenue intake', 'Sales pipeline', 'Bookings', 'Revenue ledger']
+  'smart-campus': ['电网接入', '光伏阵列', '电池储能', '建筑负载'],
+  'ai-compute': ['令牌网关', 'KV 缓存', 'GPU 池', '令牌输出'],
+  'supply-chain': ['港口接入', '冷藏仓储', '铁路转运', '配送'],
+  finance: ['订单接入', '风险引擎', '交易撮合', '交易台账'],
+  'agent-eval': ['测试队列', '智能体执行器', '评审池', '评分存储'],
+  'revenue-example': ['收入接入', '销售管道', '订单预订', '收入台账']
 } satisfies Record<ScenarioId, string[]>
 
 export function demoCharts(id: ScenarioId): NonNullable<DashboardDataset['advanced']> {
@@ -836,9 +836,9 @@ export function demoCharts(id: ScenarioId): NonNullable<DashboardDataset['advanc
   return {
     flows, edges:flows,
     nodes:[a,b,c,d].map((id,i)=>({id,health:i===2?76+offset:99-i})),
-    spans:[a,b,c,d,'Queue wait','Fan-out worker','Commit'].map((name,i)=>({name,start:[0,4,24,117,13,28,142][i]!+offset,duration:[165,27,94,28,12,85,14][i]!+offset*3,depth:[0,1,1,1,2,2,2][i]!})),
-    dimensions:['Accuracy','Speed','Stability','Efficiency','Coverage','Safety'],
-    series:['Atlas','Cinder','Meridian','Nimbus','Quartz'].slice(0,id==='agent-eval'?5:3).map((name,i)=>({name,color:['#22d3ee','#f59e0b','#a78bfa','#34d399','#fb7185'][i]!,values:Array.from({length:6},(_,j)=>62+(i*13+j*19+offset*7)%38)})),
+    spans:[a,b,c,d,'队列等待','扇出工作进程','提交'].map((name,i)=>({name,start:[0,4,24,117,13,28,142][i]!+offset,duration:[165,27,94,28,12,85,14][i]!+offset*3,depth:[0,1,1,1,2,2,2][i]!})),
+    dimensions:['准确率','速度','稳定性','效率','覆盖度','安全性'],
+    series:['阿特拉斯','烬火','子午线','云雀','石英'].slice(0,id==='agent-eval'?5:3).map((name,i)=>({name,color:['#22d3ee','#f59e0b','#a78bfa','#34d399','#fb7185'][i]!,values:Array.from({length:6},(_,j)=>62+(i*13+j*19+offset*7)%38)})),
     distributions:[b,c,d].map((name,i)=>({name,samples:Array.from({length:96},(_,j)=>3+(j*17%31)*.7+i*18+offset+(j%13===0?35+i*8:0))})),
     gauges:[a,b,c].map((name,i)=>({name,value:[99.98,97.2,96.5][i]!,threshold:[99.95,95,99][i]!}))
   }
@@ -847,14 +847,14 @@ function specialty(id: 'finance' | 'agent-eval', title: string, subtitle: string
   const stages = industry[id]
   const values = id==='finance' ? [18420,1.82,99.98,32] : [1280,93.4,87.2,4.6]
   return {
-    id,title,subtitle,organizationTag:id==='finance'?'MERIDIAN · MARKET RISK':'ATLAS · BENCHMARK LAB',updatedAt:'2026-04-01 10:15:00 UTC',
+    id,title,subtitle,organizationTag:id==='finance'?'Meridian · 市场风控':'Atlas · 基准评测实验室',updatedAt:'2026-04-01 10:15:00 UTC',
     kpis:labels.map((label,i)=>({id:`metric-${i}`,label,unit:units[i]!,value:values[i]!,decimals:i===0?0:2,deltaPercent:[4.2,-2.1,1.4,3.3][i]!,sparkline:Array.from({length:20},(_,j)=>values[i]!*(.88+(j*17%19)/130))})),
-    roseTitle:'Workload mix',roseSubtitle:'Synthetic workload distribution',
+    roseTitle:'工作负载构成',roseSubtitle:'模拟工作负载分布',
     roseSectors:stages.map((name,i)=>({id:`slice-${i}`,name,value:30+i*11,unit:'%',color:['#22d3ee','#a78bfa','#34d399','#f59e0b'][i]!})),
-    trend:{title:'Workload and variance',subtitle:'Trailing hour',primaryLabel:labels[0]!,primaryUnit:units[0]!,secondaryLabel:labels[1]!,secondaryUnit:units[1]!,warningThreshold:values[1]!*1.25,points:Array.from({length:16},(_,i)=>({timestamp:`10:${String(i*3).padStart(2,'0')}`,primary:values[0]!*(.91+i/140),secondary:values[1]!*(.88+(i*11%15)/100)}))},
-    spatialTitle:'Processing lanes',spatialSubtitle:'Synthetic capacity model',spatialColumns:2,
-    spatialCells:stages.map((name,i)=>({id:`lane-${i}`,code:`L-0${i+1}`,name,zone:'Simulation',utilization:73+i*7,loadValue:values[0]!/(i+1),loadUnit:units[0]!,capacityLabel:'Nominal capacity',subMetrics:[{label:labels[1]!,value:`${values[1]} ${units[1]}`}]})),
-    alertsTitle:'Operations log',alerts:[{id:'demo-alert',time:'10:12:03',severity:'warning',source:stages[2]!,message:id==='finance'?'Matching tail latency exceeded its simulation budget.':'Judge disagreement triggered a second scoring pass.'}]
+    trend:{title:'工作负载与波动',subtitle:'最近一小时',primaryLabel:labels[0]!,primaryUnit:units[0]!,secondaryLabel:labels[1]!,secondaryUnit:units[1]!,warningThreshold:values[1]!*1.25,points:Array.from({length:16},(_,i)=>({timestamp:`10:${String(i*3).padStart(2,'0')}`,primary:values[0]!*(.91+i/140),secondary:values[1]!*(.88+(i*11%15)/100)}))},
+    spatialTitle:'处理通道',spatialSubtitle:'模拟容量模型',spatialColumns:2,
+    spatialCells:stages.map((name,i)=>({id:`lane-${i}`,code:`L-0${i+1}`,name,zone:'模拟环境',utilization:73+i*7,loadValue:values[0]!/(i+1),loadUnit:units[0]!,capacityLabel:'标称容量',subMetrics:[{label:labels[1]!,value:`${values[1]} ${units[1]}`}]})),
+    alertsTitle:'运行日志',alerts:[{id:'demo-alert',time:'10:12:03',severity:'warning',source:stages[2]!,message:id==='finance'?'撮合尾部延迟超出模拟预算。':'评审意见不一致，已触发第二轮评分。'}]
   }
 }
 function seededRevenueObservations(): Array<{ date: string; value: number }> {
@@ -889,12 +889,12 @@ function seededCostObservations(): Array<{ date: string; value: number }> {
 
 export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
   ...BASE,
-  finance:specialty('finance','Meridian Market Risk Cockpit','Order flow, matching latency and risk guardrails',['Order rate','Matching latency','Risk coverage','Circuit headroom'],['orders/s','ms','%','%']),
-  'agent-eval':specialty('agent-eval','Atlas Multi-Agent Evaluation','Compare simulated agents across six benchmark dimensions',['Evaluated tasks','Pass rate','Judge agreement','Cost per run'],['tasks','%','%','credits']),
+  finance:specialty('finance','Meridian 市场风控驾驶舱','订单流、撮合延迟与风险防护',['订单速率','撮合延迟','风险覆盖率','熔断余量'],['orders/s','ms','%','%']),
+  'agent-eval':specialty('agent-eval','Atlas 多智能体评测','从六个基准维度比较模拟智能体',['已评测任务数','通过率','评审一致率','单次运行成本'],['tasks','%','%','credits']),
   'revenue-example': {
     ...specialty('finance','Northstar 收入与成本目标','收入增长与每单成本样例',['季度收入','平均订单金额','转化率','现金跑道'],['$','$','%','个月']),
     id: 'revenue-example',
-    organizationTag: 'NORTHSTAR · REVENUE OPS',
+    organizationTag: 'Northstar · 收入运营',
     kpis: [{
       id: 'metric-revenue', label: '季度收入', value: 720000, unit: '$', aggregation: 'sum', decimals: 0,
       deltaPercent: 18.4, sparkline: [0, 65000, 132000, 280000, 368000, 455000, 640000, 720000],
@@ -956,8 +956,8 @@ SCENARIO_PRESETS['smart-campus'].metricThresholds![0] = {
 SCENARIO_PRESETS['smart-campus'].annotations = [{
   id: 'demo-battery-drill',
   timestamp: '2026-11-27T10:12:00.000Z',
-  author: 'Grid Ops',
-  text: 'Battery islanding drill completed; reserve dispatch verified.',
+  author: '电网运维',
+  text: '电池孤岛运行演练已完成，备用电源调度验证通过。',
   color: '#34d399',
   metricId: '',
   chartId: 'trend'

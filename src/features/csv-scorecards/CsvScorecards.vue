@@ -57,7 +57,7 @@
         <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
       </section>
 
-      <section v-if="derivedMetrics.length" class="derived-measures-panel" aria-label="Derived metrics for dashboard views">
+      <section v-if="derivedMetrics.length" class="derived-measures-panel" aria-label="用于仪表盘视图的派生指标">
         <div>
           <p class="eyebrow">公式指标</p>
           <h2>将已保存的派生指标加入仪表盘视图</h2>
@@ -215,7 +215,7 @@
                 <div><p class="eyebrow">趋势 · {{ period }} 天</p><h2>{{ metric.column }}</h2></div>
                 <span>{{ metric.summary.trend.length }} 个数据点</span>
               </div>
-              <svg v-if="metric.summary.trend.length" viewBox="0 0 640 220" role="img" :aria-label="`${metric.column} time series`">
+              <svg v-if="metric.summary.trend.length" viewBox="0 0 640 220" role="img" :aria-label="`${metric.column}时间序列`">
                 <line class="chart-grid-line" x1="30" y1="32" x2="610" y2="32" />
                 <line class="chart-grid-line" x1="30" y1="104" x2="610" y2="104" />
                 <line class="chart-grid-line" x1="30" y1="176" x2="610" y2="176" />
@@ -303,6 +303,7 @@ import { buildScorecardSnapshot } from './snapshot'
 import type { SnapshotMetric } from './snapshot'
 import DashboardViews from '../dashboard-views/DashboardViews.vue'
 import { buildDashboardViewHtml } from '../dashboard-views/export'
+import PivotTable from '../pivot-table/PivotTable.vue'
 import ChangeContributions from '../change-contributions/ChangeContributions.vue'
 import MetricGoalPanel from '../metric-goals/ui/MetricGoalPanel.vue'
 import { calculateGoalProgress, loadMetricGoals, saveMetricGoal, type MetricGoal, type MetricAggregation } from '../metric-goals/data/goal'

@@ -24,7 +24,7 @@ export interface MetricThresholdContext {
 }
 
 function numberText(value: number): string {
-  return Number(value.toFixed(2)).toLocaleString('en-US')
+  return Number(value.toFixed(2)).toLocaleString('zh-CN')
 }
 
 function alertResult(status: MetricAlertStatus, reason: string): MetricThresholdResult {
@@ -38,55 +38,55 @@ export function evaluateMetricThreshold(
 ): MetricThresholdResult {
   if (rule.type === 'missing-data') {
     if (typeof value === 'number' && Number.isFinite(value)) {
-      return alertResult('healthy', 'Metric data is available.')
+      return alertResult('healthy', '指标数据正常。')
     }
 
     const missingCount = Math.max(1, context.missingCount ?? 1)
     const warningAfter = rule.warningAfterMissing ?? 1
     const criticalAfter = rule.criticalAfterMissing ?? 3
     if (missingCount >= criticalAfter) {
-      return alertResult('critical', `No data for ${missingCount} consecutive readings (critical after ${criticalAfter}).`)
+      return alertResult('critical', `连续 ${missingCount} 次未收到数据（达到 ${criticalAfter} 次触发严重告警）。`)
     }
     if (missingCount >= warningAfter) {
-      return alertResult('warning', `No data for ${missingCount} consecutive reading${missingCount === 1 ? '' : 's'} (warning after ${warningAfter}).`)
+      return alertResult('warning', `连续 ${missingCount} 次未收到数据（达到 ${warningAfter} 次触发预警）。`)
     }
-    return alertResult('healthy', `No data for ${missingCount} consecutive reading${missingCount === 1 ? '' : 's'}; warning begins after ${warningAfter}.`)
+    return alertResult('healthy', `连续 ${missingCount} 次未收到数据；达到 ${warningAfter} 次触发预警。`)
   }
 
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return alertResult('warning', 'No numeric value is available to evaluate this threshold.')
+    return alertResult('warning', '当前没有可用于判断此阈值的数值。')
   }
 
   const direction = rule.direction ?? 'above'
-  const comparator = direction === 'above' ? 'above' : 'below'
+  const comparator = direction === 'above' ? '达到或超过' : '低于或等于'
   const isBreached = (observed: number, threshold: number) =>
     direction === 'above' ? observed >= threshold : observed <= threshold
 
   if (rule.type === 'percentage-change') {
     const delta = context.deltaPercent
     if (typeof delta !== 'number' || !Number.isFinite(delta)) {
-      return alertResult('warning', 'No percentage change is available to evaluate this threshold.')
+      return alertResult('warning', '当前没有可用于判断此阈值的变化百分比。')
     }
 
     const observed = direction === 'above' ? delta : Math.abs(Math.min(0, delta))
-    const changeLabel = direction === 'above' ? 'increase' : 'decrease'
+    const changeLabel = direction === 'above' ? '上升' : '下降'
     if (rule.critical !== undefined && observed >= rule.critical) {
-      return alertResult('critical', `${numberText(observed)}% ${changeLabel} meets critical limit of ${numberText(rule.critical)}%.`)
+      return alertResult('critical', `${changeLabel} ${numberText(observed)}% 已达到严重阈值 ${numberText(rule.critical)}%。`)
     }
     if (rule.warning !== undefined && observed >= rule.warning) {
-      return alertResult('warning', `${numberText(observed)}% ${changeLabel} meets warning limit of ${numberText(rule.warning)}%.`)
+      return alertResult('warning', `${changeLabel} ${numberText(observed)}% 已达到预警阈值 ${numberText(rule.warning)}%。`)
     }
-    const label = direction === 'above' ? 'increase' : 'decrease'
-    return alertResult('healthy', `${numberText(Math.abs(delta))}% change is within configured ${label} thresholds.`)
+    const label = direction === 'above' ? '上升' : '下降'
+    return alertResult('healthy', `变化 ${numberText(Math.abs(delta))}% 在已配置的${label}阈值范围内。`)
   }
 
   const unit = context.unit ? `${context.unit === '%' ? '' : ' '}${context.unit}` : ''
   const observed = `${numberText(value)}${unit}`
   if (rule.critical !== undefined && isBreached(value, rule.critical)) {
-    return alertResult('critical', `${observed} is ${comparator} critical threshold ${numberText(rule.critical)}${unit}.`)
+    return alertResult('critical', `${observed}已${comparator}严重阈值 ${numberText(rule.critical)}${unit}。`)
   }
   if (rule.warning !== undefined && isBreached(value, rule.warning)) {
-    return alertResult('warning', `${observed} is ${comparator} warning threshold ${numberText(rule.warning)}${unit}.`)
+    return alertResult('warning', `${observed}已${comparator}预警阈值 ${numberText(rule.warning)}${unit}。`)
   }
-  return alertResult('healthy', `${observed} is within configured thresholds.`)
+  return alertResult('healthy', `${observed}在已配置的阈值范围内。`)
 }

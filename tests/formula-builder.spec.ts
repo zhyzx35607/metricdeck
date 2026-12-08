@@ -49,7 +49,7 @@ describe('formula builder evaluation', () => {
 
     expect(missing.value).toBeNull()
     expect(missing.sparkline).toEqual([null, null, null])
-    expect(unknown.error).toContain('Unknown metric')
+    expect(unknown.error).toContain('未知指标')
     expect(unknown.dependencies).toEqual(['missing'])
   })
 })

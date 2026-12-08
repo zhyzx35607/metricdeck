@@ -5,11 +5,11 @@ import AdvancedFrame from './AdvancedFrame.vue'
 const props=defineProps<{ gauges: GaugeReading[] }>()
 const hover=ref(''), selection=ref('')
 const rings=computed(()=>props.gauges.slice(0,6).map((g,i)=>({...g,r:98-i*14})))
-const label=(g:GaugeReading)=>`${g.name}: ${g.value}% · SLA ≥ ${g.threshold}% · ${g.value<g.threshold?'Below target':'Compliant'}`
+const label=(g:GaugeReading)=>`${g.name}：${g.value}% · SLA ≥ ${g.threshold}% · ${g.value<g.threshold?'低于目标':'符合要求'}`
 </script>
 <template>
-  <AdvancedFrame title="SLA compliance · Multi-ring" :detail="hover || selection">
-    <svg viewBox="0 0 600 240" aria-label="SLA gauge cluster">
+  <AdvancedFrame title="SLA 达标率 · 多环仪表" :detail="hover || selection">
+    <svg viewBox="0 0 600 240" aria-label="SLA 仪表组">
       <g v-for="(g,i) in rings" :key="i" class="mark" role="button" tabindex="0" :aria-label="label(g)"
         @mouseenter="hover=label(g)" @mouseleave="hover=''" @focus="hover=label(g)" @blur="hover=''"
         @click="selection=label(g)" @keydown.enter.prevent="selection=label(g)">

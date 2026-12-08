@@ -142,7 +142,7 @@ function renderChart(column: string, summary: MetricSummary): string {
   const start = points[0]!.label
   const end = points.at(-1)!.label
   const dots = coords.map(({ x, y }, index) => `<circle class="dot" cx="${x}" cy="${y}" r="4"><title>${escapeHtml(formatValue(points[index]!.value))}</title></circle>`).join('')
-  return `<svg class="chart" viewBox="0 0 640 198" role="img" aria-label="${escapeHtml(column)} time series">
+  return `<svg class="chart" viewBox="0 0 640 198" role="img" aria-label="${escapeHtml(column)}时间序列">
     <line class="axis" x1="24" y1="34" x2="616" y2="34"/><line class="axis" x1="24" y1="96" x2="616" y2="96"/><line class="axis" x1="24" y1="158" x2="616" y2="158"/>
     <polyline class="line" points="${line}"/>${dots}
     <text class="chart-label" x="24" y="188">${escapeHtml(start)}</text><text class="chart-label" x="616" y="188" text-anchor="end">${escapeHtml(end)}</text>

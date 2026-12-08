@@ -11,7 +11,7 @@
         data-testid="rose-mode-toggle"
         @click="isNightingale = !isNightingale"
       >
-        {{ isNightingale ? 'Polar Rose' : 'Ring Donut' }}
+        {{ isNightingale ? '极坐标玫瑰图' : '环形图' }}
       </button>
     </header>
 
@@ -49,7 +49,7 @@
           <!-- Center readout -->
           <circle cx="145" cy="130" r="36" class="center-disc" />
           <text x="145" y="123" text-anchor="middle" class="center-label">
-            {{ activeSector ? activeSector.percentage + '%' : 'TOTAL' }}
+            {{ activeSector ? activeSector.percentage + '%' : '合计' }}
           </text>
           <text x="145" y="143" text-anchor="middle" class="center-value">
             {{ activeSector ? formatCompact(activeSector.value) : formatCompact(totalValue) }}

@@ -1,38 +1,38 @@
 <template>
   <Teleport to="body">
     <div v-if="open" class="drawer-overlay" data-testid="live-studio-drawer" @click.self="$emit('close')">
-      <aside ref="drawer" class="studio-drawer" role="dialog" aria-modal="true" @keydown="trapFocus" aria-label="Live Studio Configuration Drawer">
+      <aside ref="drawer" class="studio-drawer" role="dialog" aria-modal="true" @keydown="trapFocus" aria-label="实时工作台设置面板">
         <header class="drawer-header">
           <div>
-            <span class="drawer-kicker">METRICDECK STUDIO</span>
-            <h2 class="drawer-title">Live Telemetry & Layout Workbench</h2>
+            <span class="drawer-kicker">METRICDECK 工作台</span>
+            <h2 class="drawer-title">实时遥测与布局工作台</h2>
           </div>
-          <button type="button" class="close-btn" data-testid="drawer-close-btn" @click="$emit('close')">
+          <button type="button" class="close-btn" aria-label="关闭设置面板" data-testid="drawer-close-btn" @click="$emit('close')">
             ✕
           </button>
         </header>
 
         <div class="drawer-body">
           <section class="studio-block">
-            <label class="block-label" for="studio-prompt">Generate a dashboard from a prompt</label>
-            <textarea id="studio-prompt" v-model="prompt" placeholder="AI inference gateway with P99 latency, queue depth and model quality" />
-            <div class="action-row"><button class="primary-btn" @click="generate">Generate offline preview</button></div>
+            <label class="block-label" for="studio-prompt">根据描述生成仪表盘</label>
+            <textarea id="studio-prompt" v-model="prompt" placeholder="例如：包含 P99 延迟、队列深度和模型质量的 AI 推理网关" />
+            <div class="action-row"><button class="primary-btn" @click="generate">生成离线预览</button></div>
             <details>
-              <summary>Optional compatible gateway</summary>
-              <input v-model="endpoint" type="url" aria-label="Gateway endpoint" placeholder="HTTPS chat completions URL" autocomplete="off" />
-              <input v-model="model" aria-label="Gateway model" placeholder="Model name" autocomplete="off" />
-              <input v-model="apiKey" type="password" aria-label="Gateway key" placeholder="API key (kept in this tab only)" autocomplete="new-password" />
-              <button class="secondary-btn"  :disabled="pending" @click="generateRemote">Generate with gateway</button>
+              <summary>可选：兼容的网关服务</summary>
+              <input v-model="endpoint" type="url" aria-label="网关地址" placeholder="HTTPS 聊天补全接口地址" autocomplete="off" />
+              <input v-model="model" aria-label="网关模型" placeholder="模型名称" autocomplete="off" />
+              <input v-model="apiKey" type="password" aria-label="网关密钥" placeholder="API 密钥（仅保存在当前标签页）" autocomplete="new-password" />
+              <button class="secondary-btn"  :disabled="pending" @click="generateRemote">通过网关生成</button>
             </details>
             <output v-if="generationMessage" aria-live="polite">{{ generationMessage }}</output>
-            <button class="primary-btn" @click="applyDraft">Apply repaired preview</button>
-            <label class="block-label">Deterministic repair and diff</label>
-            <button class="secondary-btn" @click="repairDraft">Repair current JSON</button>
+            <button class="primary-btn" @click="applyDraft">应用修复后的预览</button>
+            <label class="block-label">规则化修复与差异</label>
+            <button class="secondary-btn" @click="repairDraft">修复当前 JSON</button>
             <ul v-if="repairChanges.length" class="error-box"><li v-for="item in repairChanges" :key="item">{{ item }}</li></ul>
           </section>
           <!-- 1. Industry Presets -->
           <section class="studio-block">
-            <label class="block-label">Industry Preset Scenarios</label>
+            <label class="block-label">行业预设场景</label>
             <div class="preset-grid">
               <button
                 v-for="preset in scenarioOptions"
@@ -52,7 +52,7 @@
           <!-- 2. Theme & Stage Scale Mode -->
           <section class="studio-block two-col">
             <div>
-              <label class="block-label">Visual Theme Token</label>
+              <label class="block-label">视觉主题</label>
               <div class="segmented-group">
                 <button v-for="(label,id) in themes" :key="id" type="button" class="seg-btn"
                   :class="{ 'is-active': theme === id }" :aria-pressed="theme === id" :data-testid="`theme-btn-${id}`"
@@ -61,7 +61,7 @@
             </div>
 
             <div>
-              <label class="block-label">1920×1080 Stage Scaling</label>
+              <label class="block-label">1920×1080 舞台缩放方式</label>
               <div class="segmented-group">
                 <button
                   v-for="m in scaleModes"
@@ -72,30 +72,30 @@
                   :data-testid="`scale-btn-${m}`"
                   @click="$emit('update:scaleMode', m)"
                 >
-                  {{ m.toUpperCase() }}
+                  {{ scaleLabel(m) }}
                 </button>
               </div>
             </div>
           </section>
 
           <section class="studio-block">
-            <span class="block-label">Custom palette</span>
+            <span class="block-label">自定义配色</span>
             <div class="palette-grid">
               <label v-for="(label,token) in paletteTokens" :key="token">
                 <input type="color" :value="palette[token] ?? defaultColors[token]" @input="setColor(token,$event)" /> {{ label }}
               </label>
             </div>
-            <button class="secondary-btn" @click="$emit('update:palette', {})">Reset palette</button>
+            <button class="secondary-btn" @click="$emit('update:palette', {})">重置配色</button>
           </section>
 
           <!-- 3. Live Stream Simulation & Snapshot Export -->
           <section class="studio-block">
-            <label class="block-label">Telemetry source &amp; snapshot export</label>
-            <select v-model="protocol" aria-label="Telemetry transport">
-              <option value="poll">JSON polling</option><option value="sse">Server-sent events</option><option value="websocket">WebSocket</option>
+            <label class="block-label">遥测来源与快照导出</label>
+            <select v-model="protocol" aria-label="遥测传输方式">
+              <option value="poll">JSON 轮询</option><option value="sse">服务器发送事件</option><option value="websocket">WebSocket</option>
             </select>
-            <input v-model.trim="sourceUrl" aria-label="Telemetry endpoint" placeholder="Endpoint URL (blank for simulation)" />
-            <output aria-live="polite">{{ sourceError || streamStatus }}</output>
+            <input v-model.trim="sourceUrl" aria-label="遥测接口地址" placeholder="接口 URL（留空则使用模拟数据）" />
+            <output aria-live="polite">{{ sourceError || statusLabel(streamStatus ?? 'stopped') }}</output>
             <div class="action-row">
               <button
                 type="button"
@@ -105,7 +105,7 @@
                 @click="toggleStream"
               >
                 <span class="pulse-dot" />
-                {{ liveStream ? 'Stop telemetry' : 'Start telemetry' }}
+                {{ liveStream ? '停止遥测' : '启动遥测' }}
               </button>
 
               <button
@@ -114,7 +114,7 @@
                 data-testid="export-svg-btn"
                 @click="$emit('export-svg')"
               >
-                Export SVG
+                导出 SVG
               </button>
               <button
                 type="button"
@@ -122,9 +122,9 @@
                 data-testid="export-html-btn"
                 @click="$emit('export-html')"
               >
-                Export HTML
+                导出 HTML
               </button>
-              <button class="export-btn" data-testid="export-png-btn" @click="$emit('export-png')">Export PNG 2×</button>
+              <button class="export-btn" data-testid="export-png-btn" @click="$emit('export-png')">导出 PNG 2×</button>
             </div>
             <output v-if="exportMessage" aria-live="polite">{{ exportMessage }}</output>
           </section>
@@ -133,14 +133,14 @@
           <section class="studio-block editor-section">
             <div class="editor-head">
               <label class="block-label" for="metricdeck-json-editor">
-                Live Dataset JSON Payload (Schema Validated)
+                实时数据集 JSON（已进行结构校验）
               </label>
               <span
                 class="validation-pill"
                 :class="validation.valid ? 'is-valid' : 'is-invalid'"
                 data-testid="json-validation-status"
               >
-                {{ validation.valid ? '✓ Schema Valid' : `✕ ${validation.errors.length} Issue(s)` }}
+                {{ validation.valid ? '✓ 结构有效' : `✕ ${validation.errors.length} 项问题` }}
               </span>
             </div>
 
@@ -165,7 +165,7 @@
                 data-testid="reset-json-btn"
                 @click="resetDraftToCurrent"
               >
-                Format & Sync Current
+                格式化并同步当前数据
               </button>
               <button
                 type="button"
@@ -174,7 +174,7 @@
                 data-testid="apply-json-btn"
                 @click="applyValidatedDataset"
               >
-                Apply Dataset to Stage
+                应用数据集
               </button>
             </div>
           </section>
@@ -238,7 +238,7 @@ function toggleStream() {
   try {
     const url = sourceUrl.value ? streamUrl(protocol.value, sourceUrl.value) : ''
     emit('update:source', { protocol:protocol.value, url }); emit('update:liveStream', true)
-  } catch { sourceError.value = 'Enter a valid URL for this transport.' }
+    } catch { sourceError.value = '请输入与所选传输方式匹配的有效 URL。' }
 }
 const drawer = ref<HTMLElement>()
 let previousFocus: HTMLElement | null = null
@@ -251,36 +251,45 @@ function trapFocus(event: KeyboardEvent) {
   if(!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
 }
 const scaleModes: ScaleMode[] = ['fit', 'fill', 'scroll']
+function scaleLabel(mode: ScaleMode): string {
+  return mode === 'fit' ? '适配' : mode === 'fill' ? '填充' : '滚动'
+}
+function statusLabel(status: ConnectionStatus): string {
+  return ({ connecting: '连接中', live: '实时', fallback: '使用模拟数据', stopped: '已停止' })[status]
+}
+function scenarioName(id: ScenarioId): string {
+  return scenarioOptions.find(option => option.id === id)?.name ?? '自定义场景'
+}
 
 const scenarioOptions: Array<{ id: ScenarioId; name: string; desc: string }> = [
   {
     id: 'smart-campus',
-    name: 'Eco-Park Spatial & Energy',
-    desc: '168k m² occupancy, PV microgrid & HVAC dispatch'
+    name: '生态园区空间与能源',
+    desc: '16.8 万平方米占用情况、光伏微电网与暖通调度'
   },
   {
     id: 'ai-compute',
-    name: 'AI Compute Fabric',
-    desc: '4,096 GPU cluster duty, liquid PUE & RDMA telemetry'
+    name: 'AI 算力集群',
+    desc: '4,096 张 GPU 集群负载、液冷 PUE 与 RDMA 遥测'
   },
   {
-    id: 'finance', name:'Financial Risk & Trading',desc:'Low latency transaction controls and synthetic risk telemetry'
+    id: 'finance', name:'金融风控与交易',desc:'低延迟交易控制与模拟风控遥测'
   },
   {
     id: 'revenue-example', name:'收入与成本目标',desc:'收入增长与每单成本降低样例'
   },
   {
-    id:'agent-eval', name:'Multi-Agent Evaluation',desc:'Synthetic benchmark leaderboard across agent capabilities'
+    id:'agent-eval', name:'多智能体评测',desc:'比较各项智能体能力的模拟基准排行'
   },
   {
     id: 'supply-chain',
-    name: 'Cross-Border Supply Chain',
-    desc: 'Automated berth TEU, cold-chain vault & customs EDI'
+    name: '跨境供应链',
+    desc: '自动化泊位吞吐量、冷链仓储与海关 EDI'
   }
 ]
 
 const draftJson = ref<string>(JSON.stringify(props.dataset, null, 2))
-const prompt=ref('AI inference gateway with P99 latency and model quality')
+const prompt=ref('包含 P99 延迟、队列深度和模型质量的 AI 推理网关')
 const endpoint=ref(''), model=ref(''), apiKey=ref('')
 const generationMessage=ref(''), pending=ref(false)
 const repairChanges=ref<string[]>([])
@@ -293,14 +302,14 @@ function preview(data: DashboardDataset) {
 function generate(){
   const result=generateOffline(prompt.value)
   repairChanges.value=[]
-  generationMessage.value=`Offline preview · ${result.scenario}`
+  generationMessage.value=`离线预览 · ${scenarioName(result.scenario)}`
   preview(result.data)
 }
 async function generateRemote(){
   const request = new AbortController()
   gatewayRequest = request
   pending.value = true
-  generationMessage.value='Contacting gateway…'
+  generationMessage.value='正在连接网关…'
   const key = apiKey.value
   apiKey.value = ''
   const timeout = setTimeout(() => request.abort(), 30000)
@@ -308,10 +317,10 @@ async function generateRemote(){
     const result=await generateWithGateway(prompt.value,endpoint.value,model.value,key,request.signal)
     if(request.signal.aborted) return
     repairChanges.value=result.changes
-    generationMessage.value=`Gateway preview · repaired ${result.changes.length} fields`
+    generationMessage.value=`网关预览 · ${scenarioName(result.scenario)} · 已修复 ${result.changes.length} 个字段`
     preview(result.data)
   } catch(e) {
-    generationMessage.value=request.signal.aborted ? 'Gateway request cancelled or timed out.' : (e as Error).message
+    generationMessage.value=request.signal.aborted ? '网关请求已取消或超时。' : (e as Error).message
   } finally {
     clearTimeout(timeout)
     if(gatewayRequest === request) { gatewayRequest=undefined; pending.value=false }
@@ -325,7 +334,7 @@ function repairDraft(){
   const result=diagnoseAndRepair(draftJson.value,props.activeScenario)
   draftJson.value=JSON.stringify(result.data,null,2)
   repairChanges.value=result.changes
-  generationMessage.value=result.changes.length ? 'Repaired JSON is ready to apply.' : 'No repairs needed.'
+  generationMessage.value=result.changes.length ? '修复后的 JSON 已就绪，可以应用。' : '无需修复。'
 }
 watch(() => props.open, async open => {
   if(open) {

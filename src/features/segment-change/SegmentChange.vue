@@ -1,35 +1,35 @@
 <template>
-  <section class="segment-change" data-testid="segment-change" :aria-label="`Explain change in ${measure}`">
+  <section class="segment-change" data-testid="segment-change" :aria-label="`拆解 ${measure} 的变化`">
     <header class="change-header">
       <div>
-        <p class="eyebrow">MetricDeck · contribution analysis</p>
-        <h2>Explain change in {{ measure }}</h2>
-        <p class="change-description">See which {{ dimension.toLowerCase() }} values account for the metric's movement.</p>
+        <p class="eyebrow">MetricDeck · 贡献分析</p>
+        <h2>拆解 {{ measure }} 的变化</h2>
+        <p class="change-description">查看哪些{{ dimension }}值造成了指标变化。</p>
       </div>
-      <button type="button" class="close-button" aria-label="Close contribution analysis" @click="emit('close')">×</button>
+      <button type="button" class="close-button" aria-label="关闭贡献分析" @click="emit('close')">×</button>
     </header>
 
-    <div class="change-controls" aria-label="Contribution analysis settings">
+    <div class="change-controls" aria-label="贡献分析设置">
       <label>
-        Date column
+        日期列
         <select v-model="dateColumn" data-testid="segment-change-date-column">
           <option v-for="column in availableDateColumns" :key="column" :value="column">{{ column }}</option>
         </select>
       </label>
       <label>
-        Current period
+        当前期间
         <select v-model="currentPeriod" data-testid="segment-change-current-period" @change="ensureDifferentPeriods('current')">
           <option v-for="period in periods" :key="period" :value="period">{{ period }}</option>
         </select>
       </label>
       <label>
-        Comparison period
+        对比期间
         <select v-model="comparisonPeriod" data-testid="segment-change-comparison-period" @change="ensureDifferentPeriods('comparison')">
           <option v-for="period in periods" :key="period" :value="period">{{ period }}</option>
         </select>
       </label>
       <label>
-        Segment by
+        分类字段
         <select v-model="dimension" data-testid="segment-change-dimension">
           <option v-for="column in dimensionColumns" :key="column" :value="column">{{ column }}</option>
         </select>
@@ -37,7 +37,7 @@
     </div>
 
     <template v-if="analysis">
-      <section class="change-summary" aria-label="Metric change summary">
+      <section class="change-summary" aria-label="指标变化汇总">
         <div class="summary-stat">
           <span>{{ analysis.currentPeriod }}</span>
           <strong>{{ formatValue(analysis.currentTotal) }}</strong>
@@ -47,16 +47,16 @@
           <strong>{{ formatValue(analysis.previousTotal) }}</strong>
         </div>
         <div class="summary-stat total-change">
-          <span>Total change</span>
+          <span>总变化</span>
           <strong data-testid="segment-change-total-change" :class="changeClass(analysis.totalChange)">{{ formatSigned(analysis.totalChange) }}</strong>
         </div>
-        <div class="summary-note">Segment contributions add up to the total change.</div>
+        <div class="summary-note">各分类贡献之和等于总变化。</div>
       </section>
 
-      <section class="contribution-chart-panel" aria-label="Ranked contribution chart">
+      <section class="contribution-chart-panel" aria-label="贡献排序图">
         <div class="section-heading">
-          <div><p class="eyebrow">Ranked contribution</p><h3>{{ dimension }} · {{ analysis.currentPeriod }} vs {{ analysis.previousPeriod }}</h3></div>
-          <span>Negative ← Change → Positive</span>
+          <div><p class="eyebrow">贡献排序</p><h3>{{ dimension }} · {{ analysis.currentPeriod }} 对比 {{ analysis.previousPeriod }}</h3></div>
+          <span>负向 ← 变化 → 正向</span>
         </div>
         <svg
           v-if="rankedSegments.length"
@@ -64,7 +64,7 @@
           data-testid="segment-change-chart"
           :viewBox="`0 0 900 ${chartHeight}`"
           role="img"
-          :aria-label="`Ranked contribution chart for ${measure} by ${dimension}`"
+          :aria-label="`${measure} 按 ${dimension} 分类的贡献排序图`"
         >
           <line class="chart-axis" x1="450" y1="16" x2="450" :y2="chartHeight - 22" />
           <g v-for="(item, index) in rankedSegments" :key="item.value">
@@ -86,21 +86,21 @@
               :text-anchor="item.contribution < 0 ? 'end' : 'start'"
             >{{ formatSigned(item.contribution) }}</text>
           </g>
-          <text class="axis-label" x="420" :y="chartHeight - 5" text-anchor="end">Decrease</text>
-          <text class="axis-label" x="480" :y="chartHeight - 5">Increase</text>
+          <text class="axis-label" x="420" :y="chartHeight - 5" text-anchor="end">下降</text>
+          <text class="axis-label" x="480" :y="chartHeight - 5">上升</text>
         </svg>
-        <p v-else class="empty-analysis">No segment values are available for these periods.</p>
+        <p v-else class="empty-analysis">这些期间没有可用的分类数据。</p>
       </section>
 
-      <section class="contribution-table-panel" aria-label="Segment contribution details">
+      <section class="contribution-table-panel" aria-label="分类贡献明细">
         <div class="section-heading">
-          <div><p class="eyebrow">Segment detail</p><h3>{{ analysis.segments.length }} segments</h3></div>
+          <div><p class="eyebrow">分类明细</p><h3>{{ analysis.segments.length }} 个分类</h3></div>
           <button
             type="button"
             class="secondary-button"
             data-testid="segment-change-export-csv"
             @click="downloadCsv"
-          >Download CSV</button>
+          >下载 CSV</button>
         </div>
         <div class="table-scroll">
           <table>
@@ -109,9 +109,9 @@
                 <th scope="col" :aria-sort="sortAria('value')"><button type="button" @click="setSort('value')">{{ dimension }}{{ sortMark('value') }}</button></th>
                 <th scope="col" :aria-sort="sortAria('currentValue')"><button type="button" @click="setSort('currentValue')">{{ analysis.currentPeriod }}{{ sortMark('currentValue') }}</button></th>
                 <th scope="col" :aria-sort="sortAria('previousValue')"><button type="button" @click="setSort('previousValue')">{{ analysis.previousPeriod }}{{ sortMark('previousValue') }}</button></th>
-                <th scope="col" :aria-sort="sortAria('change')"><button type="button" @click="setSort('change')">Change{{ sortMark('change') }}</button></th>
-                <th scope="col" :aria-sort="sortAria('contribution')"><button type="button" @click="setSort('contribution')">Contribution{{ sortMark('contribution') }}</button></th>
-                <th scope="col">Rows</th>
+                <th scope="col" :aria-sort="sortAria('change')"><button type="button" @click="setSort('change')">变化{{ sortMark('change') }}</button></th>
+                <th scope="col" :aria-sort="sortAria('contribution')"><button type="button" @click="setSort('contribution')">贡献{{ sortMark('contribution') }}</button></th>
+                <th scope="col">记录数</th>
               </tr>
             </thead>
             <tbody>
@@ -131,7 +131,7 @@
                     :data-testid="`segment-drill-${item.value}`"
                     :aria-expanded="drilledSegment === item.value"
                     @click="toggleDrill(item.value)"
-                  >{{ item.currentRows.length + item.previousRows.length }} rows</button>
+                  >{{ item.currentRows.length + item.previousRows.length }} 条</button>
                 </td>
               </tr>
             </tbody>
@@ -139,14 +139,14 @@
         </div>
       </section>
 
-      <section v-if="drilled" class="drillthrough-panel" data-testid="segment-drillthrough" aria-label="Contributing source rows">
+      <section v-if="drilled" class="drillthrough-panel" data-testid="segment-drillthrough" aria-label="贡献对应的源数据行">
         <div class="section-heading">
-          <div><p class="eyebrow">Source rows · {{ dimension }}: {{ drilled.value }}</p><h3>{{ drilled.currentRows.length + drilled.previousRows.length }} contributing rows</h3></div>
-          <button type="button" class="secondary-button" @click="drilledSegment = ''">Close rows</button>
+          <div><p class="eyebrow">源数据行 · {{ dimension }}：{{ drilled.value }}</p><h3>{{ drilled.currentRows.length + drilled.previousRows.length }} 条相关记录</h3></div>
+          <button type="button" class="secondary-button" @click="drilledSegment = ''">关闭明细</button>
         </div>
         <div class="table-scroll">
           <table>
-            <thead><tr><th scope="col">Period</th><th v-for="header in table.headers" :key="header" scope="col">{{ header }}</th></tr></thead>
+            <thead><tr><th scope="col">期间</th><th v-for="header in table.headers" :key="header" scope="col">{{ header }}</th></tr></thead>
             <tbody>
               <tr v-for="entry in drilledRows" :key="`${entry.period}-${entry.index}`">
                 <th scope="row">{{ entry.period }}</th>
@@ -159,10 +159,10 @@
 
       <footer class="analysis-actions">
         <p v-if="saveMessage" role="status">{{ saveMessage }}</p>
-        <button type="button" class="primary-button" data-testid="segment-change-save-card" @click="saveAsCard">Save analysis as dashboard card</button>
+  <button type="button" class="primary-button" data-testid="segment-change-save-card" @click="saveAsCard">保存为仪表盘指标卡</button>
       </footer>
     </template>
-    <p v-else class="empty-analysis" role="status">Choose two different periods with dated metric values to compare.</p>
+    <p v-else class="empty-analysis" role="status">请选择两个不同的期间，并确保指标数据包含日期，以便进行对比。</p>
   </section>
 </template>
 
@@ -338,17 +338,17 @@ function saveAsCard(): void {
     totalChange: analysis.value.totalChange,
     segments: analysis.value.segments.map(({ value, currentValue, previousValue, change, contributionPercent }) => ({ value, currentValue, previousValue, change, contributionPercent }))
   })
-  saveMessage.value = 'Analysis saved to the dashboard canvas.'
+  saveMessage.value = '分析结果已保存到仪表盘画布。'
 }
 
 function downloadCsv(): void {
   if (!analysis.value) return
-  const columns = [`Segment: ${dimension.value}`, `${analysis.value.currentPeriod} value`, `${analysis.value.previousPeriod} value`, 'Change', 'Contribution', 'Contribution percent']
+  const columns = [`分类：${dimension.value}`, `${analysis.value.currentPeriod} 数值`, `${analysis.value.previousPeriod} 数值`, '变化', '贡献', '贡献百分比']
   const rows = analysis.value.segments.map(item => [
     item.value, item.currentValue, item.previousValue, item.change, item.contribution,
     item.contributionPercent === null ? '' : item.contributionPercent
   ])
-  rows.push(['TOTAL', analysis.value.currentTotal, analysis.value.previousTotal, analysis.value.totalChange, analysis.value.totalChange, ''])
+  rows.push(['合计', analysis.value.currentTotal, analysis.value.previousTotal, analysis.value.totalChange, analysis.value.totalChange, ''])
   const csv = [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')

@@ -3,12 +3,12 @@
     class="dashboard-views"
     :class="{ 'is-readonly': readOnly }"
     :data-testid="readOnly ? 'shared-dashboard-view' : 'dashboard-views'"
-    :aria-label="readOnly ? 'Shared dashboard view' : 'Dashboard views'"
+    :aria-label="readOnly ? '共享仪表盘视图' : '仪表盘视图'"
   >
     <header class="views-heading">
       <div>
-        <p class="eyebrow">MetricDeck · dashboard views</p>
-        <h2>{{ currentView?.name ?? 'Dashboard canvas' }}</h2>
+        <p class="eyebrow">MetricDeck · 仪表盘视图</p>
+        <h2>{{ currentView?.name ?? '仪表盘画布' }}</h2>
         <p v-if="sourceName" class="source-name">{{ sourceName }}</p>
       </div>
       <div class="view-actions">
@@ -20,7 +20,7 @@
           :disabled="!metrics.length"
           @click="emit('share')"
         >
-          Create share link
+          创建分享链接
         </button>
         <button
           v-if="currentView"
@@ -30,14 +30,14 @@
           :disabled="!metrics.length"
           @click="emit('export')"
         >
-          Export HTML
+          导出 HTML
         </button>
       </div>
     </header>
 
     <div v-if="!readOnly" class="view-manager">
       <form class="save-view-form" @submit.prevent="saveView">
-        <label for="dashboard-view-name">Save the current filters and layout</label>
+        <label for="dashboard-view-name">保存当前筛选条件和布局</label>
         <div class="save-row">
           <input
             id="dashboard-view-name"
@@ -45,7 +45,7 @@
             data-testid="dashboard-view-name"
             type="text"
             maxlength="80"
-            placeholder="e.g. Weekly leadership"
+            placeholder="例如：每周经营复盘"
           />
           <button
             type="submit"
@@ -53,28 +53,28 @@
             data-testid="dashboard-view-save"
             :disabled="!metrics.length || (!filters.selectedMeasures.length && !filters.derivedMeasures?.length)"
           >
-            Save view
+            保存视图
           </button>
         </div>
       </form>
 
-      <div v-if="views.length" class="saved-views" aria-label="Saved dashboard views">
-        <div class="saved-views-title">Saved views</div>
+      <div v-if="views.length" class="saved-views" aria-label="已保存的仪表盘视图">
+        <div class="saved-views-title">已保存的视图</div>
         <div class="saved-view-list">
           <article v-for="view in views" :key="view.id" class="saved-view" :class="{ active: view.id === activeViewId }" :data-testid="`dashboard-view-item-${view.id}`">
             <button type="button" class="saved-view-select" :aria-pressed="view.id === activeViewId" @click="emit('select', view.id)">
               <span>{{ view.name }}</span>
-            <small>{{ selectedMeasures(view.filters).length }} metrics · {{ view.filters.period }} days</small>
+              <small>{{ selectedMeasures(view.filters).length }} 项指标 · {{ view.filters.period }} 天</small>
             </button>
             <div class="saved-view-tools">
-              <button type="button" :aria-label="`Rename ${view.name}`" @click="beginRename(view.id, view.name)">Rename</button>
-              <button type="button" :aria-label="`Duplicate ${view.name}`" @click="emit('duplicate', view.id)">Duplicate</button>
-              <button type="button" :aria-label="`Delete ${view.name}`" @click="emit('delete', view.id)">Delete</button>
+              <button type="button" :aria-label="`重命名 ${view.name}`" @click="beginRename(view.id, view.name)">重命名</button>
+              <button type="button" :aria-label="`复制 ${view.name}`" @click="emit('duplicate', view.id)">复制</button>
+              <button type="button" :aria-label="`删除 ${view.name}`" @click="emit('delete', view.id)">删除</button>
             </div>
             <form v-if="renameId === view.id" class="rename-form" @submit.prevent="finishRename(view.id)">
-              <input v-model="renameName" type="text" maxlength="80" :aria-label="`New name for ${view.name}`" />
-              <button type="submit" :disabled="!renameName.trim()">Save name</button>
-              <button type="button" @click="renameId = null">Cancel</button>
+              <input v-model="renameName" type="text" maxlength="80" :aria-label="`${view.name} 的新名称`" />
+              <button type="submit" :disabled="!renameName.trim()">保存名称</button>
+              <button type="button" @click="renameId = null">取消</button>
             </form>
           </article>
         </div>
@@ -83,25 +83,25 @@
 
     <div v-if="currentView" class="view-summary">
       <div>
-        <span class="summary-label">Saved filters</span>
+        <span class="summary-label">已保存的筛选条件</span>
         <strong>{{ filterSummary }}</strong>
       </div>
       <div>
-        <span class="summary-label">Metrics</span>
-        <strong>{{ selectedMeasures(currentView.filters).map(metricLabel).join(', ') || 'None selected' }}</strong>
+        <span class="summary-label">指标</span>
+        <strong>{{ selectedMeasures(currentView.filters).map(metricLabel).join('、') || '未选择指标' }}</strong>
       </div>
     </div>
 
     <div v-if="shareUrl" class="share-url-row">
-      <label for="dashboard-view-share-url">Read-only share URL</label>
+      <label for="dashboard-view-share-url">只读分享链接</label>
       <input id="dashboard-view-share-url" data-testid="dashboard-view-share-url" :value="shareUrl" readonly />
-      <button type="button" class="secondary-button" @click="copyShareUrl">Copy link</button>
+      <button type="button" class="secondary-button" @click="copyShareUrl">复制链接</button>
     </div>
 
     <div v-if="!metrics.length" class="canvas-empty" role="status">
-      Choose at least one numeric measure to see cards on this canvas.
+      至少选择一个数值指标，才能在此画布中查看指标卡。
     </div>
-    <div v-else class="dashboard-canvas" :aria-label="`${currentView?.name ?? 'Dashboard'} cards`">
+    <div v-else class="dashboard-canvas" :aria-label="`${currentView?.name ?? '仪表盘'}指标卡`">
       <article
         v-for="(card, index) in visibleCards"
         :key="cardKey(card)"
@@ -118,7 +118,7 @@
         <template v-if="card.kind === 'kpi'">
           <div class="card-heading">
             <h3>{{ metricFor(card.id)?.column }}</h3>
-            <span>{{ metricFor(card.id)?.format ? 'DERIVED' : aggregationLabel }}</span>
+            <span>{{ metricFor(card.id)?.format ? '派生指标' : aggregationLabel }}</span>
           </div>
           <p class="metric-value">{{ metricFor(card.id)?.currentValueMissing ? '—' : formatMetricValue(metricFor(card.id), metricFor(card.id)?.summary.currentValue ?? 0) }}</p>
           <p class="metric-change" :class="changeClass(metricFor(card.id)?.summary.changePercent ?? null)">
@@ -131,10 +131,10 @@
         </template>
         <template v-else-if="card.kind === 'chart'">
           <div class="card-heading chart-card-heading">
-            <div><span class="chart-eyebrow">Trend · {{ currentView?.filters.period ?? filters.period }} days</span><h3>{{ metricFor(card.id)?.column }}</h3></div>
-            <span>{{ metricFor(card.id)?.summary.trend.length ?? 0 }} points</span>
+              <div><span class="chart-eyebrow">趋势 · {{ currentView?.filters.period ?? filters.period }} 天</span><h3>{{ metricFor(card.id)?.column }}</h3></div>
+            <span>{{ metricFor(card.id)?.summary.trend.length ?? 0 }} 个数据点</span>
           </div>
-          <svg v-if="metricFor(card.id)?.summary.trend.length" viewBox="0 0 640 220" role="img" :aria-label="`${card.id} time series`">
+          <svg v-if="metricFor(card.id)?.summary.trend.length" viewBox="0 0 640 220" role="img" :aria-label="`${card.id}时间序列`">
             <line class="grid-line" x1="30" y1="32" x2="610" y2="32" />
             <line class="grid-line" x1="30" y1="104" x2="610" y2="104" />
             <line class="grid-line" x1="30" y1="176" x2="610" y2="176" />
@@ -150,15 +150,15 @@
             <text class="axis-label" x="30" y="207">{{ metricFor(card.id)?.summary.trend[0]?.label }}</text>
             <text class="axis-label" x="610" y="207" text-anchor="end">{{ metricFor(card.id)?.summary.trend.at(-1)?.label }}</text>
           </svg>
-          <p v-else class="no-chart-data">No values fall within this reporting period.</p>
+          <p v-else class="no-chart-data">此统计期间内没有数据。</p>
         </template>
         <template v-else>
           <div class="card-heading">
-            <div><span class="chart-eyebrow">Segment contribution · {{ card.analysis.dimension }}</span><h3>{{ card.analysis.measureColumn }}</h3></div>
-            <span>{{ card.analysis.currentPeriod }} vs {{ card.analysis.previousPeriod }}</span>
+            <div><span class="chart-eyebrow">分类贡献 · {{ card.analysis.dimension }}</span><h3>{{ card.analysis.measureColumn }}</h3></div>
+            <span>{{ card.analysis.currentPeriod }} 对比 {{ card.analysis.previousPeriod }}</span>
           </div>
-          <p class="segment-card-total">{{ formatValue(card.analysis.currentTotal) }} vs {{ formatValue(card.analysis.previousTotal) }} <strong :class="changeClass(card.analysis.totalChange)">Change {{ formatSignedAmount(card.analysis.totalChange) }}</strong></p>
-          <svg class="segment-card-chart" :viewBox="`0 0 640 ${segmentChartHeight(card.analysis.segments.length)}`" role="img" :aria-label="`${card.analysis.measureColumn} contribution by ${card.analysis.dimension}`">
+          <p class="segment-card-total">{{ formatValue(card.analysis.currentTotal) }} 对比 {{ formatValue(card.analysis.previousTotal) }} <strong :class="changeClass(card.analysis.totalChange)">变化 {{ formatSignedAmount(card.analysis.totalChange) }}</strong></p>
+          <svg class="segment-card-chart" :viewBox="`0 0 640 ${segmentChartHeight(card.analysis.segments.length)}`" role="img" :aria-label="`${card.analysis.measureColumn} 按 ${card.analysis.dimension} 分类的贡献`">
             <line class="segment-card-zero" x1="390" y1="8" x2="390" :y2="segmentChartHeight(card.analysis.segments.length) - 8" />
             <g v-for="(segment, segmentIndex) in card.analysis.segments.slice(0, 6)" :key="`${segment.value}-${segmentIndex}`">
               <text class="segment-card-label" x="8" :y="segmentIndex * 30 + 21">{{ segment.value }}</text>
@@ -166,23 +166,23 @@
               <text class="segment-card-value" x="628" :y="segmentIndex * 30 + 21" text-anchor="end">{{ formatValue(segment.change) }}</text>
             </g>
           </svg>
-          <p v-if="card.analysis.segments.length > 6" class="segment-card-more">Showing the six largest segment movements.</p>
+          <p v-if="card.analysis.segments.length > 6" class="segment-card-more">仅显示变化幅度最大的 6 个分类。</p>
         </template>
       </article>
     </div>
 
-    <section class="annotations-panel" aria-label="View annotations">
+    <section class="annotations-panel" aria-label="视图注释">
       <div class="annotation-heading">
-        <div><span class="summary-label">Meeting notes</span><h3>Annotations</h3></div>
+        <div><span class="summary-label">会议记录</span><h3>注释</h3></div>
         <span>{{ displayedAnnotations.length }}</span>
       </div>
       <ul v-if="displayedAnnotations.length" class="annotation-list">
         <li v-for="(annotation, index) in displayedAnnotations" :key="`${index}-${annotation}`">{{ annotation }}</li>
       </ul>
-      <p v-else class="annotation-empty">Add context for the team or reporting meeting.</p>
+      <p v-else class="annotation-empty">添加团队或汇报会议的背景信息。</p>
       <form v-if="!readOnly" class="annotation-form" @submit.prevent="addAnnotation">
-        <input v-model="annotationText" data-testid="view-annotation" type="text" maxlength="300" placeholder="Add a note to this view" />
-        <button type="submit" :disabled="!annotationText.trim()">Add note</button>
+        <input v-model="annotationText" data-testid="view-annotation" type="text" maxlength="300" placeholder="为此视图添加注释" />
+        <button type="submit" :disabled="!annotationText.trim()">添加注释</button>
       </form>
     </section>
   </section>
@@ -232,12 +232,12 @@ const currentView = computed(() => props.views.find(view => view.id === props.ac
 const displayedAnnotations = computed(() => currentView.value?.annotations ?? props.annotations)
 const aggregationLabel = computed(() => {
   const aggregation = currentView.value?.filters.aggregation ?? props.filters.aggregation
-  return aggregation === 'sum' ? 'SUM' : aggregation === 'count' ? 'COUNT' : 'AVG'
+  return aggregation === 'sum' ? '求和' : aggregation === 'count' ? '计数' : '平均值'
 })
 const filterSummary = computed(() => {
   const filters = currentView.value?.filters ?? props.filters
-  const method = filters.aggregation === 'sum' ? 'Sum' : filters.aggregation === 'count' ? 'Count' : 'Average'
-  return `${filters.dateColumn || 'Scenario metrics'} · Last ${filters.period} days · ${method}`
+  const method = filters.aggregation === 'sum' ? '求和' : filters.aggregation === 'count' ? '计数' : '平均值'
+  return `${filters.dateColumn || '场景指标'} · 最近 ${filters.period} 天 · ${method}`
 })
 
 const visibleCards = computed(() => {
@@ -358,8 +358,8 @@ function formatSignedAmount(value: number): string {
 }
 
 function formatChange(value: number | null): string {
-  if (value === null) return 'Change unavailable'
-  return `${value > 0 ? '+' : ''}${value.toFixed(1)}% vs previous period`
+  if (value === null) return '暂无变化数据'
+  return `${value > 0 ? '+' : ''}${value.toFixed(1)}% 对比上一期间`
 }
 
 function changeClass(value: number | null): string {
@@ -370,7 +370,7 @@ function changeClass(value: number | null): string {
 function previousValue(id: string): string {
   const metric = metricFor(id)
   const value = metric?.summary.previousValue
-  return value === null || value === undefined ? 'No data' : formatMetricValue(metric, value)
+  return value === null || value === undefined ? '无数据' : formatMetricValue(metric, value)
 }
 
 async function copyShareUrl(): Promise<void> {

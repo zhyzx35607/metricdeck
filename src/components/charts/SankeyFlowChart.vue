@@ -12,8 +12,8 @@ const path = computed(() => active.value && downstream(active.value.to, props.li
 const label = (l: FlowLink) => `${l.from} → ${l.to}: ${l.weight.toLocaleString()}`
 </script>
 <template>
-  <AdvancedFrame title="Flow routing · Sankey" :detail="active && label(active)">
-    <svg viewBox="0 0 600 240" aria-label="Sankey routing diagram">
+  <AdvancedFrame title="流向路径 · 桑基图" :detail="active && label(active)">
+    <svg viewBox="0 0 600 240" aria-label="桑基流向图">
       <path v-for="(l,i) in layout.ribbons" :key="i" :d="l.path" class="mark"
         :class="{dimmed: active && !(l.from === active.from && l.to === active.to) && !path?.has(l.from)}"
         fill="var(--accent-primary)" fill-opacity=".56" tabindex="0" role="button" :aria-label="label(l)"

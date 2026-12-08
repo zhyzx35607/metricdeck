@@ -5,7 +5,7 @@ defineProps<{ title: string; detail?: string }>()
   <article class="advanced-frame">
     <header><h2>{{ title }}</h2><slot name="controls" /></header>
     <slot />
-    <output aria-live="polite">{{ detail || 'Focus or select a mark to inspect it' }}</output>
+    <output aria-live="polite">{{ detail || '聚焦或选择图表标记以查看详情' }}</output>
   </article>
 </template>
 <style>

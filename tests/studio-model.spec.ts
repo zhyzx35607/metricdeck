@@ -38,8 +38,8 @@ describe('layout history', () => {
   })
   it('rejects overlapping cards and duplicate IDs', () => {
     const [a,b] = defaultLayout('finance')
-    expect(() => parseLayout([a,{...b,x:a!.x}])).toThrow(/overlap/)
-    expect(() => parseLayout([a,{...b,id:a!.id}])).toThrow(/unique/)
+    expect(() => parseLayout([a,{...b,x:a!.x}])).toThrow(/不能重叠/)
+    expect(() => parseLayout([a,{...b,id:a!.id}])).toThrow(/卡片 ID 必须唯一/)
   })
 })
 

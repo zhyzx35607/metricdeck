@@ -11,11 +11,11 @@ const x=(v:number)=>{
 }
 const height=computed(()=>Math.max(95,20+stats.value.length*61))
 const hover=ref(''), selection=ref('')
-const label=(s:ReturnType<typeof distributionStats> & {name:string})=>`${s.name} · ${([50,90,95,99] as const).map(p=>`P${p} ${s[`p${p}`].toFixed(2)}`).join(' · ')}`
+const label=(s:ReturnType<typeof distributionStats> & {name:string})=>`${s.name} · ${([50,90,95,99] as const).map(p=>`第 ${p} 百分位 ${s[`p${p}`].toFixed(2)}`).join(' · ')}`
 </script>
 <template>
-  <AdvancedFrame title="Latency percentiles · Distribution" :detail="hover || selection">
-    <svg :viewBox="`0 0 600 ${height}`" aria-label="Box and violin distributions">
+  <AdvancedFrame title="延迟百分位 · 箱线与小提琴图" :detail="hover || selection">
+    <svg :viewBox="`0 0 600 ${height}`" aria-label="箱线图和小提琴图">
       <g v-for="(s,i) in stats" :key="i" :transform="`translate(0,${35+i*61})`" tabindex="0" role="button" class="mark" :aria-label="label(s)"
         @focus="hover=label(s)" @blur="hover=''" @mouseenter="hover=label(s)" @mouseleave="hover=''"
         @click="selection=label(s)" @keydown.enter.prevent="selection=label(s)">
