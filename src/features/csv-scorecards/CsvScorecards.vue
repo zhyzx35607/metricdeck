@@ -27,6 +27,15 @@
         >
           导出 HTML 报告
         </button>
+        <button
+          v-if="table && !readOnlyShare"
+          class="back-button"
+          type="button"
+          data-testid="pivot-table-open"
+          @click="pivotTableOpen = !pivotTableOpen"
+        >
+          {{ pivotTableOpen ? '收起透视表' : '透视表分析' }}
+        </button>
       </div>
     </header>
 
@@ -42,6 +51,7 @@
           <label class="upload-button" for="csv-file-input">选择 CSV 文件</label>
           <input id="csv-file-input" data-testid="csv-file-input" type="file" accept=".csv,text/csv" @change="handleFile" />
           <a class="sample-link" href="/examples/subscription-metrics.csv" download>下载订阅指标样例</a>
+          <a class="sample-link" href="/examples/region-month-sales.csv" download>下载地区月度销售样例</a>
         </div>
         <p v-if="fileName" class="file-name" data-testid="csv-file-name">{{ fileName }} · {{ table?.rows.length ?? 0 }} 行</p>
         <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
@@ -59,6 +69,13 @@
       </section>
 
       <template v-if="table">
+        <PivotTable
+          v-if="pivotTableOpen && !readOnlyShare"
+          :key="fileName"
+          :table="table"
+          :source-name="fileName"
+          @close="pivotTableOpen = false"
+        />
         <section class="configuration-panel" aria-label="指标卡设置">
           <div class="config-field">
             <label for="csv-date-column">日期列</label>
@@ -308,6 +325,7 @@ const emit = defineEmits<{ close: [] }>()
 const storageKey = 'metricdeck.csv-scorecards.v1'
 const table = ref<CsvTable | null>(null)
 const segmentChangeMetric = ref('')
+const pivotTableOpen = ref(false)
 const segmentChangeType = ref<'sum' | 'count' | 'average'>('sum')
 const csvText = ref('')
 const fileName = ref('')
@@ -393,6 +411,7 @@ function importCsv(text: string, name: string): void {
   const parsed = parseCsv(text)
   table.value = parsed
   segmentChangeMetric.value = ''
+  pivotTableOpen.value = false
   csvText.value = text
   fileName.value = name
   dateColumn.value = dateColumns(parsed)[0] ?? parsed.headers[0] ?? ''

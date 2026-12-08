@@ -38,6 +38,8 @@ test('导入渠道 CSV，核对求和和记录数贡献并下载明细', async (
     csvLines.push([category, ...displayed.map(value => String(Number(value.replaceAll(',', ''))))].join(','))
   }
   expect(revenueContributionTotal).toBe(400)
+  await expect(page.getByTestId('contribution-row-合作')).toContainText('拉高')
+  await expect(page.getByTestId('contribution-row-社交')).toContainText('拉低')
 
   await page.getByTestId('contribution-dimension').selectOption('region')
   await expect(page.getByTestId('contribution-row-华东').locator('td')).toHaveText(['1,280', '500', '+780'])
