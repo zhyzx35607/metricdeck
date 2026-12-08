@@ -19,7 +19,7 @@ console.log([
   '可用命令',
   ...commands.map(([command, description]) => `  ${command.padEnd(52)}${description}`),
   '',
-  '首次运行前请执行 npm ci。浏览器测试需要可用的 Chromium，可通过 METRICDECK_CHROMIUM_PATH 指定其路径。',
+  '首次运行前请执行 npm ci。浏览器测试需要可用的 Chromium，可通过 METRICDECK_CHROMIUM_PATH 指定其路径。Playwright 默认使用 5173 端口；端口占用时可运行 METRICDECK_TEST_PORT=41738 npm run test:e2e -- e2e/monthly-targets.spec.ts。',
   '',
   '业务事件操作示例',
   '  启动后打开“CSV 指标分析”，导入 public/examples/business-events-sales.csv。',
