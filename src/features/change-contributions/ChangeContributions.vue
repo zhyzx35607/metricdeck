@@ -135,7 +135,14 @@
             </thead>
             <tbody>
               <tr v-for="item in analysis.segments" :key="item.value" :data-testid="`contribution-row-${item.value}`">
-                <th scope="row">{{ item.value }}</th>
+                <th scope="row">
+                  {{ item.value }}
+                  <span
+                    class="contribution-direction"
+                    :class="changeClass(item.contribution)"
+                    :aria-label="item.contribution > 0 ? '拉高总结果' : item.contribution < 0 ? '拉低总结果' : '没有变化'"
+                  >{{ item.contribution > 0 ? '拉高' : item.contribution < 0 ? '拉低' : '持平' }}</span>
+                </th>
                 <td>{{ formatValue(item.currentValue) }}</td>
                 <td>{{ formatValue(item.previousValue) }}</td>
                 <td :class="changeClass(item.contribution)">{{ formatSigned(item.contribution) }}</td>
@@ -187,7 +194,7 @@ const measureColumn = ref(numericMeasureColumns.value.includes(props.initialMeas
   : numericMeasureColumns.value[0] ?? '')
 const dimensionColumns = computed(() => props.table.headers.filter(column =>
   column !== dateColumn.value && column !== measureColumn.value &&
-  !availableDateColumns.value.includes(column) && !numericMeasureColumns.value.includes(column)
+  !availableDateColumns.value.includes(column)
 ))
 const dimension = ref(dimensionColumns.value.includes(props.initialDimension)
   ? props.initialDimension
@@ -363,6 +370,7 @@ table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: lef
 th,td { padding: 10px 9px; border-top: 1px solid var(--csv-border, #263b54); white-space: nowrap; }
 thead th { color: var(--csv-muted, #91a4bd); font-size: 10px; font-weight: 600; }
 tbody th { color: var(--csv-text, #f8fafc); font-weight: 650; }
+.contribution-direction { display: inline-block; margin-left: 7px; border: 1px solid currentColor; border-radius: 999px; padding: 2px 6px; font-size: 9px; font-weight: 650; line-height: 1.2; }
 td { color: var(--csv-soft, #cbd5e1); font-variant-numeric: tabular-nums; }
 .total-row { font-weight: 700; background: var(--csv-panel-raised, #13203a); }
 .primary-button { border: 0; border-radius: 7px; background: var(--csv-accent, #22d3ee); color: #06101f; padding: 8px 11px; font-size: 11px; font-weight: 650; cursor: pointer; }
