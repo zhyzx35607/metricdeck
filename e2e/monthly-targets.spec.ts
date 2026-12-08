@@ -4,7 +4,9 @@ import { pathToFileURL } from 'node:url'
 
 const samplePath = resolve(process.cwd(), 'public/examples/monthly-targets-sales.csv')
 
-test('为销售额设置月度目标、恢复已保存视图并离线导出', async ({ page, context }, testInfo) => {
+test('为销售额设置月度目标、恢复已保存视图并离线导出', async ({ page, browser }, testInfo) => {
+  const pageErrors: string[] = []
+  page.on('pageerror', error => pageErrors.push(error.message))
   await page.goto('/')
   await page.getByTestId('csv-scorecards-open').click()
   await page.getByTestId('csv-file-input').setInputFiles(samplePath)
@@ -41,6 +43,7 @@ test('为销售额设置月度目标、恢复已保存视图并离线导出', as
   await panel.getByTestId('monthly-target-region').selectOption({ label: '华东' })
   await expect(panel.getByTestId('monthly-target-actual')).toContainText('1,500')
   await expect(panel).toContainText('2026-02-10')
+  await expect(panel.getByTestId('monthly-target-value')).toHaveValue('2500')
   await panel.getByTestId('monthly-target-value').fill('1000')
   await panel.getByTestId('monthly-target-save').click()
   await expect(panel.getByTestId('monthly-target-completion')).toContainText(/150(?:\.0)?%/)
@@ -82,8 +85,8 @@ test('为销售额设置月度目标、恢复已保存视图并离线导出', as
   ])
   const viewHtmlPath = testInfo.outputPath('monthly-sales-dashboard.html')
   await viewDownload.saveAs(viewHtmlPath)
-  await context.setOffline(true)
-  const viewSnapshot = await context.newPage()
+  const offlineContext = await browser.newContext({ offline: true })
+  const viewSnapshot = await offlineContext.newPage()
   await viewSnapshot.goto(pathToFileURL(viewHtmlPath).href)
   await expect(viewSnapshot.locator('body')).toContainText('销售额')
   await expect(viewSnapshot.locator('body')).toContainText('统计口径：求和')
@@ -103,7 +106,7 @@ test('为销售额设置月度目标、恢复已保存视图并离线导出', as
   ])
   const csvHtmlPath = testInfo.outputPath('monthly-sales-scorecards.html')
   await csvDownload.saveAs(csvHtmlPath)
-  const csvSnapshot = await context.newPage()
+  const csvSnapshot = await offlineContext.newPage()
   await csvSnapshot.goto(pathToFileURL(csvHtmlPath).href)
   await expect(csvSnapshot.locator('body')).toContainText('销售额')
   await expect(csvSnapshot.locator('body')).toContainText('统计口径：求和')
@@ -112,6 +115,9 @@ test('为销售额设置月度目标、恢复已保存视图并离线导出', as
   await expect(csvSnapshot.locator('body')).toContainText('1,500')
   await expect(csvSnapshot.locator('body')).toContainText('1,000')
   await expect(csvSnapshot.locator('body')).toContainText('华东')
+  await expect(csvSnapshot.locator('body')).toContainText('超额完成 500')
   expect(await csvSnapshot.locator('script[src],link[rel="stylesheet"],img[src^="http"]').count()).toBe(0)
   await csvSnapshot.close()
+  await offlineContext.close()
+  expect(pageErrors).toEqual([])
 })
