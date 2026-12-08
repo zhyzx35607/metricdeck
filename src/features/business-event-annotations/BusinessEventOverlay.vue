@@ -24,7 +24,7 @@
         :height="bottom - top"
         :fill="marker.event.color"
         fill-opacity="0.13"
-        pointer-events="none"
+        pointer-events="all"
         data-testid="business-event-range"
       />
       <line
