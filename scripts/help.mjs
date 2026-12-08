@@ -9,6 +9,8 @@ const commands = [
   ['npm run smoke:metric-targets', '验证指标目标设置、进度与离线报告']
 ]
 
+const commandWidth = Math.max(...commands.map(([command]) => command.length)) + 2
+
 console.log([
   'MetricDeck 命令行帮助',
   '',

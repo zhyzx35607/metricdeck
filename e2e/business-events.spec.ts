@@ -92,7 +92,7 @@ test('标注促销与发布事件，刷新后保留并离线导出', async ({ pa
   await expect(releaseLine).toHaveAttribute('stroke', '#2563eb')
   await expect(salesChart.locator('.business-event-marker[data-start-date="2026-12-08"]')).toHaveCount(0)
 
-  await promotionMarker.locator('.business-event-target').click()
+  await promotionRange.click({ position: { x: 4, y: 90 } })
   await expect(page.getByTestId('business-event-details')).toContainText('年末优惠活动上线，销售额明显增长。')
   await page.getByRole('button', { name: '关闭事件说明' }).click()
   await editor.getByTestId('event-hidden').check()
