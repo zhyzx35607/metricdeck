@@ -77,12 +77,12 @@ function renderSegmentChange(analysis: Extract<DashboardShare['view']['cards'][n
 }
 
 function formatValue(value: number): string {
-  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
+  return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(value)
 }
 
 function formatMetricValue(metric: DashboardShare['metrics'][number], value: number): string {
-  if (metric.format === 'currency') return value.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  if (metric.format === 'percent') return `${value.toLocaleString('en-US', { maximumFractionDigits: 1 })}%`
+  if (metric.format === 'currency') return value.toLocaleString('zh-CN', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  if (metric.format === 'percent') return `${value.toLocaleString('zh-CN', { maximumFractionDigits: 1 })}%`
   return formatValue(value)
 }
 

@@ -48,13 +48,13 @@ export function evaluateFormula(expression: string, metrics: FormulaMetric[]): F
 
     const value = evaluate(tree, id => {
       const metric = metricById.get(id)
-      if (!metric) throw new FormulaSyntaxError(`Unknown metric {${id}}.`)
+      if (!metric) throw new FormulaSyntaxError(`未知指标 {${id}}。`)
       return metric.value
     })
     const timelineLength = Math.max(0, ...[...dependencies].map(id => metricById.get(id)?.sparkline.length ?? 0))
     const sparkline = Array.from({ length: timelineLength }, (_, index) => evaluate(tree, id => {
       const metric = metricById.get(id)
-      if (!metric) throw new FormulaSyntaxError(`Unknown metric {${id}}.`)
+      if (!metric) throw new FormulaSyntaxError(`未知指标 {${id}}。`)
       return metric.sparkline[index] ?? null
     }))
     const previousValue = sparkline.length > 1 ? sparkline[sparkline.length - 2] ?? null : null
@@ -82,7 +82,7 @@ export function evaluateFormula(expression: string, metrics: FormulaMetric[]): F
       numerator: null,
       denominator: null,
       dependencies: [...dependencies],
-      error: error instanceof Error ? error.message : 'Invalid formula.'
+      error: error instanceof Error ? error.message : '公式无效。'
     }
   }
 }
@@ -96,9 +96,9 @@ class FormulaParser {
   }
 
   parse(): Expression {
-    if (this.tokens.length === 0) throw new FormulaSyntaxError('Enter a formula.')
+    if (this.tokens.length === 0) throw new FormulaSyntaxError('请输入公式。')
     const expression = this.parseAddition()
-    if (this.position < this.tokens.length) throw new FormulaSyntaxError('Unexpected input after the formula.')
+    if (this.position < this.tokens.length) throw new FormulaSyntaxError('公式后存在无法识别的内容。')
     return expression
   }
 
@@ -128,7 +128,7 @@ class FormulaParser {
 
   private parsePrimary(): Expression {
     const token = this.tokens[this.position]
-    if (!token) throw new FormulaSyntaxError('Expected a metric, number, or parenthesized expression.')
+    if (!token) throw new FormulaSyntaxError('请输入指标、数字或带括号的表达式。')
 
     if (token.kind === 'number') {
       this.position += 1
@@ -153,7 +153,7 @@ class FormulaParser {
       this.expectOperator(')')
       return expression
     }
-    throw new FormulaSyntaxError('Expected a metric, number, or parenthesized expression.')
+    throw new FormulaSyntaxError('请输入指标、数字或带括号的表达式。')
   }
 
   private takeOperator(value: '+' | '-' | '*' | '/'): boolean {
@@ -166,7 +166,7 @@ class FormulaParser {
   private previousOperator(): '+' | '-' | '*' | '/' {
     const token = this.tokens[this.position - 1]
     if (token?.kind !== 'operator' || !['+', '-', '*', '/'].includes(token.value)) {
-      throw new FormulaSyntaxError('Invalid operator.')
+      throw new FormulaSyntaxError('运算符无效。')
     }
     return token.value as '+' | '-' | '*' | '/'
   }
@@ -174,7 +174,7 @@ class FormulaParser {
   private expectOperator(value: '(' | ')' | ','): void {
     const token = this.tokens[this.position]
     if (token?.kind !== 'operator' || token.value !== value) {
-      throw new FormulaSyntaxError(value === ')' ? 'Expected a closing parenthesis.' : `Expected "${value}".`)
+      throw new FormulaSyntaxError(value === ')' ? '请补上右括号。' : `缺少符号“${value}”。`)
     }
     this.position += 1
   }
@@ -192,25 +192,25 @@ function tokenize(source: string): Token[] {
     }
     if (character === '{') {
       const end = source.indexOf('}', index + 1)
-      if (end < 0) throw new FormulaSyntaxError('Close the metric reference with "}".')
+      if (end < 0) throw new FormulaSyntaxError('请用“}”结束指标引用。')
       const id = source.slice(index + 1, end).trim()
-      if (!id) throw new FormulaSyntaxError('Metric references cannot be empty.')
+      if (!id) throw new FormulaSyntaxError('指标引用不能为空。')
       tokens.push({ kind: 'metric', id })
       index = end + 1
       continue
     }
     if (/[0-9.]/.test(character)) {
       const match = source.slice(index).match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/)
-      if (!match) throw new FormulaSyntaxError('Invalid number in formula.')
+      if (!match) throw new FormulaSyntaxError('公式中的数字无效。')
       const value = Number(match[0])
-      if (!Number.isFinite(value)) throw new FormulaSyntaxError('Formula numbers must be finite.')
+      if (!Number.isFinite(value)) throw new FormulaSyntaxError('公式中的数字必须是有限值。')
       tokens.push({ kind: 'number', value })
       index += match[0].length
       continue
     }
     if (/[A-Za-z_]/.test(character)) {
       const match = source.slice(index).match(/^[A-Za-z_][A-Za-z0-9_]*/)
-      if (!match) throw new FormulaSyntaxError('Invalid formula function.')
+      if (!match) throw new FormulaSyntaxError('公式函数无效。')
       tokens.push({ kind: 'identifier', value: match[0] })
       index += match[0].length
       continue
@@ -220,7 +220,7 @@ function tokenize(source: string): Token[] {
       index += 1
       continue
     }
-    throw new FormulaSyntaxError(`Unsupported character "${character}".`)
+    throw new FormulaSyntaxError(`不支持字符“${character}”。`)
   }
 
   return tokens

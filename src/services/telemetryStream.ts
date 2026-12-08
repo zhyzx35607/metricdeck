@@ -3,7 +3,7 @@ export class RingBuffer<T> {
   private cursor=0
   private count=0
   constructor(readonly capacity:number){
-    if(!Number.isInteger(capacity)||capacity<1||capacity>10000)throw Error('Invalid buffer capacity.')
+    if(!Number.isInteger(capacity)||capacity<1||capacity>10000)throw Error('遥测缓冲区容量无效。')
     this.data=new Array<T>(capacity)
   }
   push(item:T){this.data[this.cursor]=item;this.cursor=(this.cursor+1)%this.capacity;this.count=Math.min(this.capacity,this.count+1)}
@@ -27,7 +27,7 @@ export interface StreamOptions<T>{
 export function backoff(attempt:number){return Math.min(30000,500*2**Math.min(16,Math.max(0,attempt)))}
 export function streamUrl(protocol:Protocol, raw:string){
   const url=new URL(raw)
-  if(url.username||url.password||!(protocol==='websocket'?['ws:','wss:']:['http:','https:']).includes(url.protocol))throw Error('URL does not match the transport.')
+  if(url.username||url.password||!(protocol==='websocket'?['ws:','wss:']:['http:','https:']).includes(url.protocol))throw Error('URL 与所选传输方式不匹配。')
   return url.toString()
 }
 export function startTelemetry<T>(options:StreamOptions<T>){
@@ -71,7 +71,7 @@ export function startTelemetry<T>(options:StreamOptions<T>){
       abort=new AbortController()
       try{
         const response=await fetch(url,{signal:abort.signal,cache:'no-store',credentials:'omit'})
-        if(!response.ok)throw Error('Polling failed')
+        if(!response.ok)throw Error('轮询请求失败。')
         const payload:unknown=await response.json()
         if(current!==version)return
         receive(payload)

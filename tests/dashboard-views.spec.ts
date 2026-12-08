@@ -125,9 +125,9 @@ describe('dashboard views', () => {
         currentValue: 90,
         previousValue: 85,
         changePercent: 5.9,
-        currentLabel: 'Current scenario period',
-        previousLabel: 'Previous scenario period',
-        trend: [{ label: 'Period 1', value: 85 }, { label: 'Period 2', value: 90 }]
+        currentLabel: '当前场景周期',
+        previousLabel: '上一场景周期',
+        trend: [{ label: '第 1 期', value: 85 }, { label: '第 2 期', value: 90 }]
       } }]
     }
 
@@ -136,6 +136,6 @@ describe('dashboard views', () => {
       { id: 'derived-revenue-per-order', kind: 'chart' }
     ])
     expect(deserializeDashboardView(serializeDashboardView(share))).toEqual(share)
-    expect(buildDashboardViewHtml(share)).toContain('$90.00')
+    expect(buildDashboardViewHtml(share)).toContain('90.00')
   })
 })

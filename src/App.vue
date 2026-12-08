@@ -36,13 +36,13 @@
             <div class="topbar-controls" data-snapshot-exclude>
               <div class="status-readout">
                 <span class="live-indicator" :class="{ 'is-live': liveStreamEnabled }" />
-                <span>{{ liveStreamEnabled ? streamStatus.toUpperCase() : 'SNAPSHOT' }} · {{ liveClock }}</span>
+                <span>{{ liveStreamEnabled ? telemetryStatusLabels[streamStatus] : '静态快照' }} · {{ liveClock }}</span>
               </div>
 
               <button
                 type="button"
                 class="ctrl-btn"
-                title="Cycle dashboard theme"
+                title="切换看板主题"
                 data-testid="topbar-theme-toggle"
                 @click="toggleTheme"
               >
@@ -52,20 +52,20 @@
               <button
                 type="button"
                 class="ctrl-btn"
-                title="Cycle Scale Mode (fit / fill / scroll)"
+                title="切换缩放模式（适配 / 铺满 / 滚动）"
                 data-testid="topbar-scale-cycle"
                 @click="cycleScaleMode"
               >
-                Scale: {{ scaleMode.toUpperCase() }}
+                缩放：{{ scaleModeLabels[scaleMode] }}
               </button>
 
               <button
                 type="button"
                 class="ctrl-btn"
-                title="Fullscreen Presentation (Shortcut: F)"
+                title="进入全屏演示（快捷键：F）"
                 @click="toggleFullscreen"
               >
-                ⛶ Fullscreen
+                ⛶ 全屏演示
               </button>
 
               <button
@@ -78,24 +78,24 @@
               </button>
 
               <button type="button" class="ctrl-btn" data-testid="formula-builder-open" @click="formulaBuilderOpen = true">
-                Create metric
+                创建公式指标
               </button>
 
-              <button type="button" class="ctrl-btn" aria-label="Keyboard shortcuts" @click="help?.showModal()">?</button>
-              <button type="button" class="ctrl-btn" data-testid="edit-mode-toggle" @click="editMode = !editMode">{{ editMode ? 'Done editing' : 'Edit layout' }}</button>
+              <button type="button" class="ctrl-btn" aria-label="键盘快捷键" @click="help?.showModal()">?</button>
+              <button type="button" class="ctrl-btn" data-testid="edit-mode-toggle" @click="editMode = !editMode">{{ editMode ? '完成编辑' : '编辑布局' }}</button>
               <button
                 type="button"
                 class="ctrl-btn studio-trigger"
                 data-testid="open-studio-btn"
                 @click="drawerOpen = true"
               >
-                ⚙ Live Studio
+                ⚙ 实时工作台
               </button>
             </div>
           </header>
 
           <!-- Row 1: 4 Executive KPI Ticker Cards -->
-          <section class="kpi-strip" aria-label="Key Performance Indicators">
+          <section class="kpi-strip" aria-label="关键绩效指标">
             <KpiTickerCard
               v-for="kpi in topKpiMetrics"
               :key="kpi.id"
@@ -103,7 +103,7 @@
               :goal-active="hasGoal(kpi.id)"
               :goals="goalsFor(kpi.id)"
               :alert-status="metricAlertViews[kpi.id]?.status ?? 'healthy'"
-              :alert-reason="metricAlertViews[kpi.id]?.reason ?? 'No threshold configured.'"
+              :alert-reason="metricAlertViews[kpi.id]?.reason ?? '尚未设置阈值。'"
               @open-details="openMetricDetail"
             />
           </section>
@@ -120,7 +120,7 @@
             @export-annotations="handleExportAnnotations"
           />
 
-          <section v-if="scenarioDerivedMetrics.length" class="derived-metrics-grid" aria-label="Derived metrics">
+          <section v-if="scenarioDerivedMetrics.length" class="derived-metrics-grid" aria-label="派生指标">
             <article
               v-for="metric in scenarioDerivedMetrics"
               :key="metric.id"
@@ -130,7 +130,7 @@
               <div class="derived-metric-summary">
                 <div class="derived-metric-heading">
                   <div>
-                    <p class="derived-metric-eyebrow">DERIVED METRIC</p>
+                    <p class="derived-metric-eyebrow">派生指标</p>
                     <h2>{{ metric.label }}</h2>
                   </div>
                   <span class="derived-metric-change" :class="{ 'is-negative': metric.deltaPercent < 0 }">
@@ -145,17 +145,17 @@
                   {{ formulaEvaluation(metric.id)?.numerator?.label }} {{ formatOperand(formulaEvaluation(metric.id)?.numerator?.value) }}
                   ÷ {{ formulaEvaluation(metric.id)?.denominator?.label }} {{ formatOperand(formulaEvaluation(metric.id)?.denominator?.value) }}
                 </p>
-                <p v-else class="derived-metric-ratio">Missing inputs produce no value.</p>
+                <p v-else class="derived-metric-ratio">缺少输入项，无法计算结果。</p>
               </div>
               <div class="derived-metric-chart" :data-testid="`derived-chart-${metric.id}`">
-                <span>{{ metric.label }} trend</span>
-                <svg viewBox="0 0 320 92" role="img" :aria-label="`${metric.label} trend chart`">
+                <span>{{ metric.label }}趋势</span>
+                <svg viewBox="0 0 320 92" role="img" :aria-label="`${metric.label}趋势图`">
                   <line x1="8" y1="12" x2="312" y2="12" />
                   <line x1="8" y1="46" x2="312" y2="46" />
                   <line x1="8" y1="80" x2="312" y2="80" />
                   <polyline v-if="derivedChartPoints(metric)" :points="derivedChartPoints(metric)" />
                   <text v-if="metric.value !== null" x="310" y="10" text-anchor="end">{{ formatDerivedValue(metric) }} {{ metric.unit }}</text>
-                  <text v-else x="160" y="50" text-anchor="middle">No current value</text>
+                  <text v-else x="160" y="50" text-anchor="middle">暂无当前值</text>
                 </svg>
               </div>
             </article>
@@ -171,11 +171,11 @@
     </AutoScaleStage>
 
     <dialog ref="help" aria-labelledby="shortcuts-title">
-      <h2 id="shortcuts-title">Keyboard shortcuts</h2>
-      <p><kbd>?</kbd> Open this guide · <kbd>Esc</kbd> Close dialog</p>
-      <p><kbd>F</kbd> Toggle fullscreen · <kbd>E</kbd> Toggle layout editing</p>
-      <p><kbd>Ctrl/⌘ Z</kbd> Undo · <kbd>Ctrl/⌘ Shift Z</kbd> Redo in edit mode</p>
-      <form method="dialog"><button>Close</button></form>
+      <h2 id="shortcuts-title">键盘快捷键</h2>
+      <p><kbd>?</kbd> 打开此帮助 · <kbd>Esc</kbd> 关闭对话框</p>
+      <p><kbd>F</kbd> 切换全屏 · <kbd>E</kbd> 切换布局编辑</p>
+      <p><kbd>Ctrl/⌘ Z</kbd> 撤销 · <kbd>Ctrl/⌘ Shift Z</kbd> 在编辑模式下重做</p>
+      <form method="dialog"><button>关闭</button></form>
     </dialog>
     <dialog ref="metricDetailDialog" class="metric-detail-dialog" aria-labelledby="metric-detail-title" data-testid="metric-detail-dialog">
       <template v-if="selectedMetric">
@@ -336,9 +336,9 @@ const derivedViewMetrics = computed<SnapshotMetric[]>(() => scenarioDerivedMetri
       currentValue: (result.value ?? 0) * multiplier,
       previousValue: result.previousValue === null ? null : result.previousValue * multiplier,
       changePercent: result.deltaPercent,
-      currentLabel: 'Current scenario period',
-      previousLabel: 'Previous scenario period',
-      trend: result.sparkline.flatMap((value, index) => value === null ? [] : [{ label: `Period ${index + 1}`, value: value * multiplier }])
+      currentLabel: '当前场景周期',
+      previousLabel: '上一场景周期',
+      trend: result.sparkline.flatMap((value, index) => value === null ? [] : [{ label: `第 ${index + 1} 期`, value: value * multiplier }])
     }
   }]
 }))
@@ -401,11 +401,11 @@ function formulaLabel(metricId: string): string {
 
 function formatDerivedValue(metric: KpiMetric): string {
   if (metric.value === null) return '—'
-  return metric.value.toLocaleString('en-US', { maximumFractionDigits: metric.decimals ?? 2, minimumFractionDigits: metric.decimals ?? 0 })
+  return metric.value.toLocaleString('zh-CN', { maximumFractionDigits: metric.decimals ?? 2, minimumFractionDigits: metric.decimals ?? 0 })
 }
 
 function formatOperand(value: number | null | undefined): string {
-  return value === null || value === undefined ? 'No data' : value.toLocaleString('en-US', { maximumFractionDigits: 2 })
+  return value === null || value === undefined ? '暂无数据' : value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
 }
 
 function derivedChartPoints(metric: KpiMetric): string {
@@ -449,7 +449,7 @@ const metricAlertViews = computed<Record<string, { metricId: string; label: stri
     const metric = metricsById.get(metricId)
     const rule = metricRules.value.find(item => item.metricId === metricId)
     if (!rule) {
-      if (metric) views[metricId] = { metricId, label: metric.label, status: 'healthy', reason: 'No threshold configured.' }
+      if (metric) views[metricId] = { metricId, label: metric.label, status: 'healthy', reason: '尚未设置阈值。' }
       continue
     }
     const result = evaluateMetricThreshold(rule, metric?.value, {
@@ -470,7 +470,7 @@ const latestAlertTransition = computed(() => {
   const transition = alertTransitions.value[0]
   if (!transition) return ''
   const time = new Date(transition.timestamp).toISOString().slice(11, 19)
-  return `${time} UTC · ${transition.label} changed ${transition.from.toUpperCase()} → ${transition.to.toUpperCase()}: ${transition.reason}`
+  return `${time} UTC · ${transition.label}状态由${alertStatusLabels[transition.from]}变为${alertStatusLabels[transition.to]}：${transition.reason}`
 })
 
 watch(metricAlertViews, (next, previous) => {
@@ -495,11 +495,11 @@ watch(metricAlertViews, (next, previous) => {
 }, { deep: true })
 
 const quickScenarios: Array<{ id: ScenarioId; label: string }> = [
-  { id: 'smart-campus', label: 'Smart Eco-Park' },
-  { id: 'ai-compute', label: 'AI Compute Cluster' },
-  { id: 'supply-chain', label: 'Supply Chain' },
-  { id: 'finance', label: 'Market Risk' },
-  { id: 'agent-eval', label: 'Agent Evaluation' },
+  { id: 'smart-campus', label: '智慧生态园区' },
+  { id: 'ai-compute', label: 'AI 算力集群' },
+  { id: 'supply-chain', label: '供应链' },
+  { id: 'finance', label: '市场风险' },
+  { id: 'agent-eval', label: '智能体评测' },
   { id: 'revenue-example', label: '收入与成本目标' }
 ]
 
@@ -514,7 +514,7 @@ function chartProps(kind:ChartKind):Record<string,unknown>{
   if(kind==='trend')return {
     config: dataset.value.trend,
     alertState: overallAlertStatus.value,
-    alertReason: activeAlertCount.value ? `${topAlertReason.value} ${activeAlertCount.value} active metric alert${activeAlertCount.value === 1 ? '' : 's'}.` : 'All configured metric thresholds are healthy.',
+    alertReason: activeAlertCount.value ? `${topAlertReason.value}，有 ${activeAlertCount.value} 项指标告警。` : '所有已配置的指标阈值均正常。',
     annotations: annotationList.value
   }
   if(kind==='sankey')return {links:a.flows}
@@ -525,6 +525,14 @@ function chartProps(kind:ChartKind):Record<string,unknown>{
   return {gauges:a.gauges}
 }
 const themeOrder = Object.keys(themes) as ThemeMode[]
+const scaleModeLabels: Record<ScaleMode, string> = { fit: '适配', fill: '铺满', scroll: '滚动' }
+const telemetryStatusLabels: Record<ConnectionStatus, string> = {
+  connecting: '连接中',
+  live: '实时',
+  fallback: '模拟数据',
+  stopped: '已停止'
+}
+const alertStatusLabels: Record<MetricAlertStatus, string> = { healthy: '正常', warning: '警告', critical: '严重' }
 watch(palette, next => {
   for (const key of Object.keys(paletteTokens) as (keyof Palette)[]) {
     if(next[key]) document.documentElement.style.setProperty(key, next[key]!)
@@ -696,12 +704,12 @@ function handleExportHtml() {
 }
 async function handleExportPng() {
   if(!cockpitDomRef.value) return
-  exportMessage.value = 'Rendering PNG…'
+  exportMessage.value = '正在生成 PNG…'
   try {
     await exportStagePng(captureStageSvg(cockpitDomRef.value), snapshotName('png'))
-    exportMessage.value = 'PNG ready'
+    exportMessage.value = 'PNG 已就绪'
   } catch {
-    exportMessage.value = 'Could not render the PNG snapshot.'
+    exportMessage.value = '无法生成 PNG 快照。'
   }
 }
 function keyboard(event: KeyboardEvent) {

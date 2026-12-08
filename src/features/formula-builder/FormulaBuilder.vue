@@ -3,28 +3,28 @@
     <section class="formula-dialog" role="dialog" aria-modal="true" aria-labelledby="formula-builder-title">
       <header class="builder-header">
         <div>
-          <p class="builder-eyebrow">Derived metric</p>
-          <h2 id="formula-builder-title">Build a formula</h2>
+          <p class="builder-eyebrow">派生指标</p>
+          <h2 id="formula-builder-title">创建计算公式</h2>
         </div>
-        <button class="close-button" type="button" aria-label="Close formula builder" data-testid="formula-close" @click="emit('close')">×</button>
+        <button class="close-button" type="button" aria-label="关闭公式编辑器" data-testid="formula-close" @click="emit('close')">×</button>
       </header>
 
       <div class="builder-content">
-        <section class="formula-workspace" aria-label="Formula editor">
+        <section class="formula-workspace" aria-label="公式编辑区">
           <div class="field-heading">
-            <label for="formula-metric-search">Add a metric</label>
-            <span>{{ filteredMetrics.length }} available</span>
+            <label for="formula-metric-search">添加指标</label>
+            <span>{{ filteredMetrics.length }} 项可选</span>
           </div>
           <input
             id="formula-metric-search"
             v-model="search"
             class="builder-input search-input"
             type="search"
-            placeholder="Search metrics"
+            placeholder="搜索指标"
             autocomplete="off"
             data-testid="formula-metric-search"
           />
-          <div class="metric-picker" aria-label="Available metrics">
+          <div class="metric-picker" aria-label="可用指标">
             <button
               v-for="metric in filteredMetrics"
               :key="metric.id"
@@ -36,12 +36,12 @@
               <span>{{ metric.label }}</span>
               <small>{{ formatMetricValue(metric.value) }} {{ metric.unit }}</small>
             </button>
-            <p v-if="filteredMetrics.length === 0" class="empty-search">No matching metrics.</p>
+            <p v-if="filteredMetrics.length === 0" class="empty-search">没有匹配的指标。</p>
           </div>
 
           <div class="field-heading expression-heading">
-            <label for="formula-expression">Formula</label>
-            <span>Use braces around metric names</span>
+            <label for="formula-expression">公式</label>
+            <span>用花括号括起指标名称</span>
           </div>
           <textarea
             id="formula-expression"
@@ -57,40 +57,40 @@
             @keyup="updateExpressionSelection"
           />
           <p class="formula-readable" data-testid="formula-readable">
-            <span>Readable formula</span>
-            <strong>{{ readableFormula || 'Choose metrics and operators to begin.' }}</strong>
+            <span>公式预览</span>
+            <strong>{{ readableFormula || '选择指标和运算符以开始编辑。' }}</strong>
           </p>
-          <div class="operator-row" aria-label="Formula operators">
+          <div class="operator-row" aria-label="公式运算符">
             <button v-for="operator in operators" :key="operator.label" :data-testid="`formula-operator-${operator.testId}`" type="button" @click="insertOperator(operator.value)">{{ operator.label }}</button>
-            <button type="button" class="percent-operator" data-testid="formula-operator-percent" @click="insertOperator('percent(, )')">% of</button>
+            <button type="button" class="percent-operator" data-testid="formula-operator-percent" @click="insertOperator('percent(, )')">占比</button>
           </div>
           <p v-if="formulaError" class="formula-error" role="status">{{ formulaError }}</p>
 
           <div class="save-fields">
             <div class="form-field">
-              <label for="formula-label">Display name / alias</label>
+              <label for="formula-label">显示名称</label>
               <input id="formula-label" v-model="label" class="builder-input" maxlength="60" data-testid="formula-label" />
-              <small class="field-help">This name appears in scorecards, charts, alerts, and saved views.</small>
+              <small class="field-help">此名称会显示在指标卡、图表、告警和已保存的视图中。</small>
             </div>
             <div class="form-field format-field">
-              <label for="formula-format">Format</label>
+              <label for="formula-format">显示格式</label>
               <select id="formula-format" v-model="format" class="builder-input" data-testid="formula-format">
-                <option value="number">Number</option>
-                <option value="currency">Currency (USD)</option>
-                <option value="percent">Percentage</option>
+                <option value="number">数值</option>
+                <option value="currency">货币（美元）</option>
+                <option value="percent">百分比</option>
               </select>
             </div>
           </div>
         </section>
 
-        <aside class="formula-preview" aria-label="Formula preview">
+        <aside class="formula-preview" aria-label="公式预览">
           <div class="preview-heading">
             <div>
-              <p class="builder-eyebrow">Live preview</p>
-              <h3>{{ label.trim() || 'New metric' }}</h3>
-              <p class="preview-formula">{{ readableFormula || 'Formula preview' }}</p>
+              <p class="builder-eyebrow">实时预览</p>
+              <h3>{{ label.trim() || '新建指标' }}</h3>
+              <p class="preview-formula">{{ readableFormula || '公式预览' }}</p>
             </div>
-            <span class="preview-period">Current period</span>
+            <span class="preview-period">当前期间</span>
           </div>
           <div class="preview-value-row" aria-live="polite" aria-atomic="true">
             <strong class="preview-value" data-testid="formula-preview-value">{{ formattedValue }}</strong>
@@ -101,38 +101,38 @@
             <strong v-if="result.deltaPercent !== null">{{ result.deltaPercent >= 0 ? '↑' : '↓' }} {{ Math.abs(result.deltaPercent).toFixed(1) }}%</strong>
             <strong v-else>—</strong>
             <span>
-              <template v-if="result.previousValue !== null">vs. previous period </template>
+              <template v-if="result.previousValue !== null">较对比期间 </template>
               <span data-testid="formula-preview-previous">{{ result.previousValue === null ? comparisonLabel : formatValue(result.previousValue) }}</span>
             </span>
           </div>
 
           <div class="chart-preview" data-testid="formula-preview-chart">
-            <svg viewBox="0 0 320 118" role="img" :aria-label="`${label || 'Derived metric'} preview trend chart`">
+            <svg viewBox="0 0 320 118" role="img" :aria-label="`${label || '派生指标'}趋势预览图`">
               <line x1="8" y1="18" x2="312" y2="18" />
               <line x1="8" y1="58" x2="312" y2="58" />
               <line x1="8" y1="98" x2="312" y2="98" />
               <path v-for="(segment, index) in chartSegments" :key="index" :d="segment" />
               <circle v-if="lastChartPoint" :cx="lastChartPoint.x" :cy="lastChartPoint.y" r="3.5" />
             </svg>
-            <p v-if="!chartSegments.length">A trend appears when the formula has values across the selected period.</p>
+            <p v-if="!chartSegments.length">所选期间内公式有值时，此处会显示趋势。</p>
           </div>
 
           <div v-if="result.numerator || result.denominator" class="ratio-details">
             <div v-if="result.numerator">
-              <span>Numerator</span>
+              <span>分子</span>
               <strong data-testid="formula-preview-numerator">{{ result.numerator.label }} · {{ formatMetricValue(result.numerator.value) }}</strong>
             </div>
             <div v-if="result.denominator">
-              <span>Denominator</span>
+              <span>分母</span>
               <strong data-testid="formula-preview-denominator">{{ result.denominator.label }} · {{ formatMetricValue(result.denominator.value) }}</strong>
             </div>
           </div>
-          <p class="null-note" data-testid="formula-missing-data">Missing inputs and division by zero display as —. A period with missing inputs is omitted from the trend; the current value and previous-period comparison update as the formula changes.</p>
+          <p class="null-note" data-testid="formula-missing-data">缺少输入或除数为零时会显示为 —。缺少输入的期间不会出现在趋势图中；当前值和对比期间的数值会随公式变化而更新。</p>
         </aside>
       </div>
 
       <footer class="builder-footer">
-        <button class="secondary-action" type="button" @click="emit('close')">Cancel</button>
+        <button class="secondary-action" type="button" @click="emit('close')">取消</button>
         <button
           class="primary-action"
           type="button"
@@ -140,7 +140,7 @@
           :disabled="Boolean(formulaError) || !expression.trim() || !label.trim()"
           @click="saveFormula"
         >
-          Save derived metric
+          保存派生指标
         </button>
       </footer>
     </section>
@@ -169,7 +169,7 @@ const emit = defineEmits<{
 
 const search = ref('')
 const expression = ref('')
-const label = ref('New metric')
+const label = ref('新建指标')
 const format = ref<FormulaMetricFormat>('number')
 const expressionInput = ref<HTMLTextAreaElement | null>(null)
 const selectionStart = ref(0)
@@ -187,7 +187,7 @@ watch(() => props.open, (open) => {
   if (!open) return
   search.value = ''
   expression.value = ''
-  label.value = 'New metric'
+  label.value = '新建指标'
   format.value = 'number'
   selectionStart.value = 0
   selectionEnd.value = 0
@@ -217,8 +217,8 @@ const formattedValue = computed(() => {
   return value.toLocaleString('en-US', { maximumFractionDigits: 2 })
 })
 const comparisonLabel = computed(() => result.value.previousValue === null
-  ? 'No previous-period value'
-  : `vs. previous period (${formatValue(result.value.previousValue)})`)
+  ? '暂无对比期间数值'
+  : `较对比期间（${formatValue(result.value.previousValue)}）`)
 const chartValues = computed<Array<number | null>>(() => result.value.sparkline ?? [])
 const chartSegments = computed(() => {
   const finite = chartValues.value.filter((value): value is number => value !== null && Number.isFinite(value))

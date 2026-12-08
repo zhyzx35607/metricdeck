@@ -70,6 +70,6 @@ test('imports CSV, saves an arranged filtered dashboard view, shares it read-onl
   }
   await expect(shared.getByTestId('shared-dashboard-view')).toContainText('Review the 90-day subscription trend with the growth team.')
   await expect(shared.getByTestId('shared-dashboard-view').locator('.save-view-form,.saved-view-tools,.rename-form,.annotation-form,[draggable="true"]')).toHaveCount(0)
-  await expect(shared.getByTestId('shared-dashboard-view').getByRole('button', { name: /save|rename|duplicate|delete|edit|add card|remove card/i })).toHaveCount(0)
+  await expect(shared.getByTestId('shared-dashboard-view').getByRole('button', { name: /保存|重命名|复制|删除|编辑|添加卡片|移除卡片/i })).toHaveCount(0)
   await shared.close()
 })

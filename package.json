@@ -20,6 +20,7 @@
     "url": "https://github.com/zhyzx35607/metricdeck.git"
   },
   "scripts": {
+    "help": "node scripts/help.mjs",
     "dev": "vite",
     "typecheck": "vue-tsc --noEmit",
     "build": "vue-tsc --noEmit && vite build",

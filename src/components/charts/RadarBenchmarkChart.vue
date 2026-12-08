@@ -24,8 +24,8 @@ const axes = computed(() => props.dimensions.map(() => 100))
 const hover = ref(''), selection = ref('')
 </script>
 <template>
-  <AdvancedFrame title="Benchmark · Radar" :detail="hover || selection">
-    <svg viewBox="0 0 600 240" aria-label="Radar benchmark scores">
+  <AdvancedFrame title="基准评测 · 雷达图" :detail="hover || selection">
+    <svg viewBox="0 0 600 240" aria-label="雷达图基准评测得分">
       <polygon v-for="r in [22,44,66,88]" :key="r" :points="polygon(axes,r)" stroke="var(--border-strong)" fill="none"/>
       <line v-for="(p,i) in radarPoints(axes)" :key="i" x1="300" y1="120" :x2="p.x" :y2="p.y" stroke="var(--border-strong)"/>
       <text v-for="(p,i) in radarPoints(axes,105)" :key="i" :x="p.x" :y="p.y+4" text-anchor="middle">{{ dimensions[i] }}</text>
@@ -33,10 +33,10 @@ const hover = ref(''), selection = ref('')
         <polygon :points="polygon(values[i] ?? [])" :fill="s.color" fill-opacity=".13" :stroke="s.color" stroke-width="2"/>
         <text x="8" :y="22+i*19" :style="{fill:s.color}">{{ s.name }}</text>
         <circle v-for="(p,j) in radarPoints(values[i] ?? [])" :key="j" :cx="p.x" :cy="p.y" r="5" :fill="s.color"
-          class="mark" tabindex="0" role="button" :aria-label="`${s.name} · ${dimensions[j]}: ${s.values[j] ?? 0}`"
-          @focus="hover=`${s.name} · ${dimensions[j]}: ${s.values[j] ?? 0}`" @blur="hover=''"
-          @mouseenter="hover=`${s.name} · ${dimensions[j]}: ${s.values[j] ?? 0}`" @mouseleave="hover=''"
-          @click="selection=`${s.name} · ${dimensions[j]}: ${s.values[j] ?? 0}`" @keydown.enter.prevent="selection=hover" />
+          class="mark" tabindex="0" role="button" :aria-label="`${s.name} · ${dimensions[j]}：${s.values[j] ?? 0}`"
+          @focus="hover=`${s.name} · ${dimensions[j]}：${s.values[j] ?? 0}`" @blur="hover=''"
+          @mouseenter="hover=`${s.name} · ${dimensions[j]}：${s.values[j] ?? 0}`" @mouseleave="hover=''"
+          @click="selection=`${s.name} · ${dimensions[j]}：${s.values[j] ?? 0}`" @keydown.enter.prevent="selection=hover" />
       </g>
     </svg>
   </AdvancedFrame>

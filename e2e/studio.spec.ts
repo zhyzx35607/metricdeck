@@ -13,11 +13,11 @@ test('scales 1920×1080 stage, switches all presets, edits the layout and export
   }
   await page.getByTestId('drawer-close-btn').click()
   await page.getByTestId('edit-mode-toggle').click()
-  await expect(page.getByRole('button',{name:'Undo'})).toBeVisible()
+  await expect(page.getByRole('button',{name:'撤销'})).toBeVisible()
   const original = await page.locator('.dashboard-slot').first().getAttribute('data-card')
-  await page.locator('[aria-label="Replace chart"]').first().selectOption('radar')
+  await page.locator('[aria-label="替换图表"]').first().selectOption('radar')
   await expect(page.locator('.dashboard-slot').first()).toHaveAttribute('data-card','radar')
-  await page.getByRole('button',{name:'Undo'}).click()
+  await page.getByRole('button',{name:'撤销'}).click()
   await expect(page.locator('.dashboard-slot').first()).toHaveAttribute('data-card',original!)
   const exports: Array<{filename:string;mimeType:string;size:number}> = []
   page.on('console', message => {
@@ -31,7 +31,7 @@ test('scales 1920×1080 stage, switches all presets, edits the layout and export
   await page.getByTestId('open-studio-btn').click()
   for (const id of ['export-svg-btn','export-html-btn','export-png-btn']) {
     await page.getByTestId(id).evaluate((button: HTMLButtonElement) => button.click())
-    if(id === 'export-png-btn') await expect(page.getByText('PNG ready')).toBeVisible({timeout:20000})
+    if(id === 'export-png-btn') await expect(page.getByText('PNG 已就绪')).toBeVisible({timeout:20000})
     await page.waitForTimeout(100)
   }
   const records = await page.evaluate(() => (window as unknown as {__exports: typeof exports}).__exports)
@@ -43,8 +43,8 @@ test('scales 1920×1080 stage, switches all presets, edits the layout and export
 test('generates and applies an offline AI cluster preview', async ({ page }) => {
   await page.goto('/')
   await page.getByTestId('open-studio-btn').click()
-  await page.getByLabel('Generate a dashboard from a prompt').fill('GPU Token gateway with P99 traces')
-  await page.getByRole('button',{name:'Generate offline preview'}).click()
+  await page.getByLabel('根据描述生成仪表盘').fill('GPU Token gateway with P99 traces')
+  await page.getByRole('button',{name:'生成离线预览'}).click()
   await expect(page.locator('.deck-main-title')).toContainText('GPU Token gateway')
   await expect(page.getByTestId('live-studio-drawer')).toBeHidden()
 })

@@ -15,14 +15,14 @@ const edges = computed(() => props.edges.flatMap(e=>{
 }))
 </script>
 <template>
-  <AdvancedFrame title="Service topology" :detail="active ? `${active} · ${health}% health · ${path.size-1} downstream` : undefined">
-    <svg viewBox="0 0 600 240" aria-label="Service dependency topology">
+  <AdvancedFrame title="服务拓扑" :detail="active ? `${active} · 健康度 ${health}% · 下游 ${path.size-1} 个节点` : undefined">
+    <svg viewBox="0 0 600 240" aria-label="服务依赖拓扑">
       <g v-for="(e,i) in edges" :key="i" :class="{dimmed:active && !path.has(e.from)}">
         <path :d="e.d" fill="none" :stroke="active && path.has(e.from) ? 'var(--accent-danger)' : 'var(--accent-secondary)'" stroke-width="2"/>
         <circle class="topology-particle" r="3" fill="var(--accent-primary)"><animateMotion :path="e.d" :dur="`${1.6+i*.2}s`" repeatCount="indefinite"/></circle>
       </g>
       <g v-for="n in nodes" :key="n.id" :transform="`translate(${layout.get(n.id)?.x},${layout.get(n.id)?.y})`"
-        :class="{dimmed:active && !path.has(n.id)}" class="mark" role="button" tabindex="0" :aria-label="`${n.id}: ${n.health}% health`"
+        :class="{dimmed:active && !path.has(n.id)}" class="mark" role="button" tabindex="0" :aria-label="`${n.id}：健康度 ${n.health}%`"
         @focus="hover=n.id" @blur="hover=''" @mouseenter="hover=n.id" @mouseleave="hover=''"
         @click="selection=selection===n.id?'':n.id" @keydown.enter.prevent="selection=selection===n.id?'':n.id">
         <circle r="13" fill="var(--bg-panel)" :stroke="n.health<80?'var(--accent-danger)':n.health<95?'var(--accent-warning)':'var(--accent-success)'" stroke-width="3"/>

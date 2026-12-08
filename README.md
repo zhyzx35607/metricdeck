@@ -133,6 +133,7 @@ src/
 ├── components/charts/               指标卡片与图表
 ├── features/change-contributions/   分类变化贡献分析
 ├── features/csv-scorecards/         CSV 记分卡与数据读取
+├── features/trend-smoothing/        逐日聚合与移动平均计算
 ├── features/pivot-table/            CSV 透视表
 ├── features/dashboard-views/        仪表盘视图、分享与 HTML 导出
 ├── features/metric-goals/           周期目标计算、存储与界面

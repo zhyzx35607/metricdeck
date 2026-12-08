@@ -32,9 +32,9 @@ describe('MetricDeck visualization components', () => {
     })
     expect(wrapper.findAll('[data-testid="rose-sector-path"]')).toHaveLength(sample.roseSectors.length)
     const toggle = wrapper.get('[data-testid="rose-mode-toggle"]')
-    expect(toggle.text()).toContain('Polar Rose')
+    expect(toggle.text()).toContain('极坐标玫瑰图')
     await toggle.trigger('click')
-    expect(toggle.text()).toContain('Ring Donut')
+    expect(toggle.text()).toContain('环形图')
   })
 
   it('renders SparkTrendChart and displays crosshair tooltip on column hover', async () => {
@@ -100,13 +100,13 @@ describe('MetricDeck visualization components', () => {
     await wrapper.get('[data-testid="threshold-config-toggle"]').trigger('click')
     const warning = wrapper.get('[data-testid="threshold-warning-kpi-occupancy"]')
     await warning.setValue('80')
-    expect(wrapper.get('[data-testid="metric-status-kpi-occupancy"]').text()).toBe('WARNING')
-    expect(wrapper.get('[data-testid="metric-alert-summary"]').text()).toContain('1 metric')
+    expect(wrapper.get('[data-testid="metric-status-kpi-occupancy"]').text()).toBe('警告')
+    expect(wrapper.get('[data-testid="metric-alert-summary"]').text()).toContain('1 项指标')
     expect(wrapper.get('[data-testid="metric-alert-chart-region"]').attributes('data-state')).toBe('warning')
-    expect(wrapper.get('[data-testid="metric-alert-transition"]').text()).toContain('changed HEALTHY → WARNING')
+    expect(wrapper.get('[data-testid="metric-alert-transition"]').text()).toContain('状态由正常变为警告')
 
     await warning.setValue('90')
-    expect(wrapper.get('[data-testid="metric-status-kpi-occupancy"]').text()).toBe('HEALTHY')
+    expect(wrapper.get('[data-testid="metric-status-kpi-occupancy"]').text()).toBe('正常')
     expect(wrapper.get('[data-testid="metric-alert-chart-region"]').attributes('data-state')).toBe('healthy')
 
     await wrapper.get('[data-testid="topbar-theme-toggle"]').trigger('click')

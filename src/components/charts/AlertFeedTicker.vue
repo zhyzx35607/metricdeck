@@ -3,10 +3,10 @@
     <header class="panel-header">
       <div>
         <h3 class="panel-title">{{ title }}</h3>
-        <p class="panel-subtitle">{{ filteredAlerts.length }} events matching active filter</p>
+        <p class="panel-subtitle">{{ filteredAlerts.length }} 条提醒符合当前筛选条件</p>
       </div>
 
-      <div class="filter-tabs" role="tablist" aria-label="Alert severity filter">
+      <div class="filter-tabs" role="tablist" aria-label="提醒级别筛选">
         <button
           v-for="tab in filterOptions"
           :key="tab.value"
@@ -32,7 +32,7 @@
       >
         <div class="alert-meta">
           <span class="severity-pill" :class="`pill-${item.severity}`">
-            {{ item.severity.toUpperCase() }}
+            {{ severityLabel(item.severity) }}
           </span>
           <span class="alert-source">{{ item.source }}</span>
           <time class="alert-time">{{ item.time }}</time>
@@ -41,7 +41,7 @@
       </li>
 
       <li v-if="filteredAlerts.length === 0" class="alert-empty">
-        No telemetry events under "{{ activeFilter }}" severity.
+        当前级别“{{ severityLabel(activeFilter) }}”下没有遥测提醒。
       </li>
     </ul>
   </section>
@@ -61,10 +61,10 @@ const props = defineProps<{
 const activeFilter = ref<FilterOption>('all')
 
 const filterOptions: Array<{ value: FilterOption; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'critical', label: 'Critical' },
-  { value: 'warning', label: 'Warning' },
-  { value: 'info', label: 'Info' }
+  { value: 'all', label: '全部' },
+  { value: 'critical', label: '严重' },
+  { value: 'warning', label: '警告' },
+  { value: 'info', label: '提示' }
 ]
 
 const filteredAlerts = computed(() => {
@@ -75,6 +75,10 @@ const filteredAlerts = computed(() => {
 function countBySeverity(filter: FilterOption): number {
   if (filter === 'all') return props.alerts.length
   return props.alerts.filter((a) => a.severity === filter).length
+}
+
+function severityLabel(severity: FilterOption): string {
+  return filterOptions.find(option => option.value === severity)?.label ?? '全部'
 }
 </script>
 

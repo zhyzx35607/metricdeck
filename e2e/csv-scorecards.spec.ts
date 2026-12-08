@@ -29,8 +29,8 @@ test('builds two CSV scorecards and opens the exported HTML snapshot offline', a
   expect(previousQuarter).toContain('对比')
   await expect(page.getByTestId('scorecard-chart').first()).toBeVisible()
   await expect(page.locator('.chart-series')).toHaveCount(2)
-  const trendPoints = await page.locator('.chart-series').first().getAttribute('points')
-  expect(trendPoints?.trim().split(/\s+/).length).toBeGreaterThan(1)
+  const trendPath = await page.locator('.chart-series').first().getAttribute('d')
+  expect(trendPath?.match(/[ML][\d.]+,[\d.]+/g)?.length).toBeGreaterThan(1)
   const exportedKpis = await Promise.all([
     page.getByTestId('csv-kpi-new_subscriptions').locator('.metric-value').innerText(),
     page.getByTestId('csv-kpi-monthly_revenue').locator('.metric-value').innerText()

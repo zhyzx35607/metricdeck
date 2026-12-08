@@ -17,25 +17,30 @@ export function generateOffline(text:string){
   const scenario=inferScenario(text)
   const data=cloneScenarioDataset(scenario)
   data.title=text.trim().slice(0,90)||data.title
-  data.organizationTag='METRICDECK · SYNTHETIC SCENARIO'
+  data.organizationTag='METRICDECK · 模拟场景'
   return {data,changes:[] as string[],scenario}
 }
 export async function generateWithGateway(text:string,endpoint:string,model:string,key:string,signal?:AbortSignal){
   const url=new URL(endpoint)
-  if(url.protocol!=='https:'||url.username||url.password)throw Error('Enter an HTTPS chat completions endpoint.')
+  if(url.protocol!=='https:'||url.username||url.password)throw Error('请输入有效的 HTTPS 聊天补全接口地址。')
   const scenario=inferScenario(text)
   const example=cloneScenarioDataset(scenario)
   const response=await fetch(url,{method:'POST',credentials:'omit',redirect:'error',signal,
     headers:{'Content-Type':'application/json',...(key?{Authorization:`Bearer ${key}`}:{})},
     body:JSON.stringify({model,messages:[
-      {role:'system',content:`Return only a JSON dashboard object following this example. Use fictional data. ${JSON.stringify(example)}`},
+      {role:'system',content:`请仅返回遵循此示例格式的 JSON 仪表盘对象，并使用虚构数据。 ${JSON.stringify(example)}`},
       {role:'user',content:text}
     ]})})
-  if(!response.ok)throw Error(`Gateway returned HTTP ${response.status}.`)
+  if(!response.ok)throw Error(`网关请求失败（HTTP ${response.status}）。`)
   const result=await response.json()
   const raw=result?.choices?.[0]?.message?.content
-  if(typeof raw!=='string')throw Error('Gateway did not return a dashboard.')
-  const parsed:unknown=JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''))
-  if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('Gateway returned an invalid dashboard object.')
+  if(typeof raw!=='string')throw Error('网关没有返回仪表盘内容。')
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''))
+  } catch {
+    throw Error('网关返回的内容不是有效 JSON。')
+  }
+  if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('网关返回的仪表盘对象无效。')
   return {...repairDashboard(parsed,scenario),scenario}
 }

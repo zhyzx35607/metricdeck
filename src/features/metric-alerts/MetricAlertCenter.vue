@@ -1,60 +1,60 @@
 <template>
-  <section class="metric-alert-center deck-panel" aria-label="Metric alerts and annotations">
+  <section class="metric-alert-center deck-panel" aria-label="指标告警与注释">
     <div class="alert-overview" :data-state="overallStatus">
       <div>
-        <span class="center-eyebrow">METRIC HEALTH</span>
-        <strong class="overall-status" :class="`status-${overallStatus}`">{{ overallStatus.toUpperCase() }}</strong>
+        <span class="center-eyebrow">指标状态</span>
+        <strong class="overall-status" :class="`status-${overallStatus}`">{{ statusLabel(overallStatus) }}</strong>
         <p class="summary-copy" data-testid="metric-alert-summary">
-          <template v-if="activeCount">{{ activeCount }} metric{{ activeCount === 1 ? '' : 's' }} · {{ overallStatus.toUpperCase() }} · {{ topReason }}</template>
-          <template v-else>All metrics healthy · No active threshold breaches</template>
+          <template v-if="activeCount">{{ activeCount }} 项指标 · {{ statusLabel(overallStatus) }} · {{ topReason }}</template>
+          <template v-else>所有指标状态正常 · 当前无阈值告警</template>
         </p>
       </div>
       <p v-if="latestTransition" class="transition-copy" aria-live="polite" data-testid="metric-alert-transition">{{ latestTransition }}</p>
-      <p v-else class="transition-copy">Threshold changes appear here with their time and cause.</p>
+      <p v-else class="transition-copy">阈值变更的时间和原因会显示在这里。</p>
     </div>
 
     <div class="center-actions" data-snapshot-exclude>
       <details class="center-details threshold-details">
-        <summary data-testid="threshold-config-toggle">Configure thresholds</summary>
+        <summary data-testid="threshold-config-toggle">配置阈值</summary>
         <div class="center-popover threshold-popover">
-          <h3>Metric thresholds</h3>
+          <h3>指标阈值</h3>
           <div v-for="metric in metrics" :key="metric.id" class="threshold-row">
             <strong>{{ metric.label }}</strong>
             <label>
-              Rule
-              <select :value="ruleFor(metric.id).type" :aria-label="`${metric.label} threshold rule`" @change="update(metric.id, { type: ($event.target as HTMLSelectElement).value as MetricThresholdType })">
-                <option value="numeric">Numeric value</option>
-                <option value="percentage-change">Percentage change</option>
-                <option value="missing-data">Missing data</option>
+              规则
+              <select :value="ruleFor(metric.id).type" :aria-label="`${metric.label} 阈值规则`" @change="update(metric.id, { type: ($event.target as HTMLSelectElement).value as MetricThresholdType })">
+                <option value="numeric">数值</option>
+                <option value="percentage-change">变化百分比</option>
+                <option value="missing-data">数据缺失</option>
               </select>
             </label>
             <label v-if="ruleFor(metric.id).type !== 'missing-data'">
-              Direction
-              <select :value="ruleFor(metric.id).direction ?? 'above'" :aria-label="`${metric.label} threshold direction`" @change="update(metric.id, { direction: ($event.target as HTMLSelectElement).value as MetricThresholdDirection })">
-                <option value="above">Above</option>
-                <option value="below">Below</option>
+              方向
+              <select :value="ruleFor(metric.id).direction ?? 'above'" :aria-label="`${metric.label} 阈值方向`" @change="update(metric.id, { direction: ($event.target as HTMLSelectElement).value as MetricThresholdDirection })">
+                <option value="above">高于</option>
+                <option value="below">低于</option>
               </select>
             </label>
             <label>
-              Warning {{ ruleFor(metric.id).type === 'missing-data' ? 'after readings' : ruleFor(metric.id).type === 'percentage-change' ? '(%)' : `(${metric.unit})` }}
+              预警 {{ ruleFor(metric.id).type === 'missing-data' ? '缺失次数' : ruleFor(metric.id).type === 'percentage-change' ? '(%)' : `(${metric.unit})` }}
               <input
                 type="number"
                 :min="ruleFor(metric.id).type === 'missing-data' ? 1 : undefined"
                 :step="ruleFor(metric.id).type === 'missing-data' ? 1 : 'any'"
                 :value="thresholdValue(ruleFor(metric.id), 'warning')"
-                :aria-label="`${metric.label} warning threshold`"
+                :aria-label="`${metric.label} 预警阈值`"
                 :data-testid="`threshold-warning-${metric.id}`"
                 @input="setThreshold(metric.id, 'warning', $event)"
               />
             </label>
             <label>
-              Critical {{ ruleFor(metric.id).type === 'missing-data' ? 'after readings' : ruleFor(metric.id).type === 'percentage-change' ? '(%)' : `(${metric.unit})` }}
+              严重 {{ ruleFor(metric.id).type === 'missing-data' ? '缺失次数' : ruleFor(metric.id).type === 'percentage-change' ? '(%)' : `(${metric.unit})` }}
               <input
                 type="number"
                 :min="ruleFor(metric.id).type === 'missing-data' ? 1 : undefined"
                 :step="ruleFor(metric.id).type === 'missing-data' ? 1 : 'any'"
                 :value="thresholdValue(ruleFor(metric.id), 'critical')"
-                :aria-label="`${metric.label} critical threshold`"
+                :aria-label="`${metric.label} 严重阈值`"
                 :data-testid="`threshold-critical-${metric.id}`"
                 @input="setThreshold(metric.id, 'critical', $event)"
               />
@@ -64,20 +64,20 @@
       </details>
 
       <details class="center-details annotation-details">
-        <summary>Add annotation</summary>
+        <summary>添加注释</summary>
         <form class="center-popover annotation-popover" @submit.prevent="submitAnnotation">
-          <h3>Annotate a business event</h3>
-          <label>Timestamp <input v-model="annotationTime" type="datetime-local" required /></label>
-          <label>Author <input v-model="annotationAuthor" maxlength="80" required /></label>
-          <label>Event <input v-model="annotationText" maxlength="240" placeholder="Incident, launch, or business event" required /></label>
+          <h3>记录业务事件</h3>
+          <label>时间 <input v-model="annotationTime" type="datetime-local" required /></label>
+          <label>记录人 <input v-model="annotationAuthor" maxlength="80" required /></label>
+          <label>事件 <input v-model="annotationText" maxlength="240" placeholder="例如故障、发布或业务事件" required /></label>
           <div class="annotation-options">
-            <label>Metric <select v-model="annotationMetric"><option value="">Dashboard-wide</option><option v-for="metric in metrics" :key="metric.id" :value="metric.id">{{ metric.label }}</option></select></label>
-            <label>Color <input v-model="annotationColor" type="color" /></label>
+            <label>指标 <select v-model="annotationMetric"><option value="">整个仪表盘</option><option v-for="metric in metrics" :key="metric.id" :value="metric.id">{{ metric.label }}</option></select></label>
+            <label>颜色 <input v-model="annotationColor" type="color" /></label>
           </div>
-          <button type="submit">Save annotation</button>
+          <button type="submit">保存注释</button>
         </form>
       </details>
-      <button class="center-button" type="button" data-testid="export-annotations-btn" @click="$emit('export-annotations')">Export annotations CSV</button>
+      <button class="center-button" type="button" data-testid="export-annotations-btn" @click="$emit('export-annotations')">导出注释 CSV</button>
     </div>
   </section>
 </template>
@@ -137,10 +137,14 @@ function currentLocalTime(): string {
 }
 
 const annotationTime = ref(currentLocalTime())
-const annotationAuthor = ref('Dashboard owner')
+const annotationAuthor = ref('仪表盘负责人')
 const annotationText = ref('')
 const annotationColor = ref('#22d3ee')
 const annotationMetric = ref('')
+
+function statusLabel(status: MetricAlertStatus): string {
+  return status === 'healthy' ? '正常' : status === 'warning' ? '预警' : '严重'
+}
 
 function submitAnnotation(): void {
   emit('add-annotation', {

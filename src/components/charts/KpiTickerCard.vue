@@ -22,7 +22,7 @@
         width="112"
         height="34"
         role="img"
-        :aria-label="`${metric.label} sparkline`"
+        :aria-label="`${metric.label} 迷你趋势图`"
       >
         <defs>
           <linearGradient :id="`spark-grad-${metric.id}`" x1="0" y1="0" x2="0" y2="1">
@@ -88,7 +88,7 @@
     </div>
 
     <div class="metric-state-row" :class="`state-${alertStatus}`" :title="alertReason">
-      <strong :data-testid="`metric-status-${metric.id}`">{{ alertStatus.toUpperCase() }}</strong>
+      <strong :data-testid="`metric-status-${metric.id}`">{{ statusLabel }}</strong>
       <span v-if="alertStatus !== 'healthy'">{{ alertReason }}</span>
     </div>
   </article>
@@ -166,6 +166,7 @@ onBeforeUnmount(() => {
 })
 
 const accentColor = computed(() => props.metric.accent || 'var(--accent-primary)')
+const statusLabel = computed(() => ({ healthy: '正常', warning: '警告', critical: '严重' })[props.alertStatus])
 
 const formattedValue = computed(() => {
   if (!Number.isFinite(displayNumber.value)) return '—'

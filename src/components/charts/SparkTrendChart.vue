@@ -15,15 +15,15 @@
           {{ config.secondaryLabel }} ({{ config.secondaryUnit }})
         </span>
         <span class="legend-chip threshold-chip">
-          Threshold {{ config.warningThreshold }} {{ config.primaryUnit }}
+          阈值 {{ config.warningThreshold }} {{ config.primaryUnit }}
         </span>
       </div>
     </header>
 
     <div class="metric-alert-band" :class="`state-${alertState}`" data-testid="metric-alert-chart-region" :data-state="alertState">
-      <strong>{{ alertState.toUpperCase() }}</strong><span>{{ alertReason }}</span>
+      <strong>{{ statusLabel(alertState) }}</strong><span>{{ alertReason }}</span>
     </div>
-    <div v-if="visibleAnnotations.length" class="chart-annotations" aria-label="Chart annotations">
+    <div v-if="visibleAnnotations.length" class="chart-annotations" aria-label="图表注释">
       <span v-for="annotation in visibleAnnotations" :key="annotation.id" class="annotation-tag" :style="{ '--annotation-color': annotation.color }" :title="`${annotation.timestamp} · ${annotation.author} · ${annotation.text}`">
         <i />{{ annotationTime(annotation.timestamp) }} · {{ annotation.author }}: {{ annotation.text }}
       </span>
@@ -75,7 +75,7 @@
             text-anchor="end"
             class="warning-tag"
           >
-            WARN {{ config.warningThreshold }} {{ config.primaryUnit }}
+            警戒 {{ config.warningThreshold }} {{ config.primaryUnit }}
           </text>
         </g>
 
@@ -164,7 +164,7 @@
         :style="tooltipStyle"
         data-testid="trend-tooltip"
       >
-        <div class="tt-time">{{ activeCoord.timestamp }} Window</div>
+        <div class="tt-time">{{ activeCoord.timestamp }} 时段</div>
         <div class="tt-row">
           <span>{{ config.primaryLabel }}:</span>
           <strong :class="{ 'breach-text': activeCoord.primaryValue >= config.warningThreshold }">
@@ -194,7 +194,7 @@ const props = withDefaults(defineProps<{
   annotations?: MetricAnnotation[]
 }>(), {
   alertState: 'healthy',
-  alertReason: 'No active threshold breaches.',
+  alertReason: '当前没有超过阈值的指标。',
   annotations: () => []
 })
 
@@ -203,6 +203,9 @@ const svgHeight = 228
 const padding = { top: 18, right: 52, bottom: 28, left: 52 }
 
 const activeIndex = ref<number | null>(null)
+function statusLabel(status: MetricAlertStatus): string {
+  return ({ healthy: '正常', warning: '警告', critical: '严重' })[status]
+}
 
 const visibleAnnotations = computed(() => props.annotations.filter(annotation => !annotation.chartId || annotation.chartId === 'trend').slice(-3))
 

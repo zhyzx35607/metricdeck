@@ -6,11 +6,11 @@
         <p class="panel-subtitle">{{ subtitle }}</p>
       </div>
 
-      <div class="heat-scale" aria-label="Utilization intensity scale">
-        <span class="scale-pill band-low">&lt;45% Low</span>
-        <span class="scale-pill band-balanced">45–75% Optimal</span>
-        <span class="scale-pill band-high">76–89% High</span>
-        <span class="scale-pill band-critical">≥90% Peak</span>
+      <div class="heat-scale" aria-label="使用率区间">
+        <span class="scale-pill band-low">&lt;45% 低</span>
+        <span class="scale-pill band-balanced">45–75% 适中</span>
+        <span class="scale-pill band-high">76–89% 高</span>
+        <span class="scale-pill band-critical">≥90% 峰值</span>
       </div>
     </header>
 
@@ -63,7 +63,7 @@
           </div>
           <div class="drill-kpi">
             <span class="drill-kpi-val">{{ selectedCell.utilization.toFixed(1) }}%</span>
-            <span class="drill-kpi-lbl">Occupancy / Duty</span>
+            <span class="drill-kpi-lbl">占用率 / 负载</span>
           </div>
         </div>
 
