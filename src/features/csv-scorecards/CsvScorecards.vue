@@ -338,8 +338,8 @@
                   :data-original-value="point.value"
                   :data-moving-average="point.movingAverage ?? ''"
                   :data-days-included="point.daysIncluded ?? 0"
-                  :cx="chartCoordinateFor(metric.chartTrend, point.date)?.x"
-                  :cy="chartCoordinateFor(metric.chartTrend, point.date)?.rawY"
+                  :cx="chartCoordinateFor(metric.chartTrend, point.date)?.x ?? undefined"
+                  :cy="chartCoordinateFor(metric.chartTrend, point.date)?.rawY ?? undefined"
                   r="4"
                 >
                   <title>{{ chartTooltip(point) }}</title>
@@ -353,8 +353,8 @@
                     :data-original-value="point.value ?? ''"
                     :data-moving-average="point.movingAverage"
                     :data-days-included="point.daysIncluded"
-                    :cx="chartCoordinateFor(metric.chartTrend, point.date)?.x"
-                    :cy="chartCoordinateFor(metric.chartTrend, point.date)?.averageY"
+                    :cx="chartCoordinateFor(metric.chartTrend, point.date)?.x ?? undefined"
+                    :cy="chartCoordinateFor(metric.chartTrend, point.date)?.averageY ?? undefined"
                     r="8"
                   >
                     <title>{{ chartTooltip(point) }}</title>
@@ -431,10 +431,19 @@ import {
   type ReportingPeriod
 } from './data'
 import { buildScorecardSnapshot } from './snapshot'
-import type { SnapshotMetric, SnapshotMonthlyTarget } from './snapshot'
+import type { ScorecardSmoothing, ScorecardTrendPoint, SnapshotMetric, SnapshotMonthlyTarget } from './snapshot'
+import {
+  addMovingAverage,
+  aggregateDailyTrend,
+  type DailyTrendPoint,
+  type MissingDatePolicy,
+  type MovingAverageWindow
+} from '../trend-smoothing/calculations'
 import DashboardViews from '../dashboard-views/DashboardViews.vue'
 import { buildDashboardViewHtml } from '../dashboard-views/export'
+import PivotTable from '../pivot-table/PivotTable.vue'
 import ChangeContributions from '../change-contributions/ChangeContributions.vue'
+import PeriodComparison from '../period-comparison/PeriodComparison.vue'
 import MetricGoalPanel from '../metric-goals/ui/MetricGoalPanel.vue'
 import { calculateGoalProgress, loadMetricGoals, saveMetricGoal, type MetricGoal, type MetricAggregation } from '../metric-goals/data/goal'
 import { calculateCsvTargetPeriodValues } from '../metric-targets/csv-period'
@@ -467,6 +476,8 @@ const selectedMeasures = ref<string[]>([])
 const selectedDerivedMeasures = ref<string[]>([])
 const aggregation = ref<Aggregation>('sum')
 const period = ref<ReportingPeriod>(30)
+const movingAverageWindow = ref<0 | 7 | 30>(0)
+const missingDatePolicy = ref<MissingDatePolicy>('leave')
 const monthlyTargetColumn = ref('')
 const monthlyTargetMonth = ref('')
 const monthlyTargetInput = ref('')
@@ -489,6 +500,13 @@ const selectedTargetColumn = ref('')
 const viewStorageKey = 'metricdeck.dashboard-views.v1'
 const derivedMetrics = computed(() => props.derivedMetrics)
 const aggregationLabel = computed(() => aggregation.value === 'sum' ? '求和' : aggregation.value === 'count' ? '计数' : '平均值')
+const movingAverageEnabled = computed(() => movingAverageWindow.value !== 0 && aggregation.value !== 'average')
+const smoothingDescription = computed(() => {
+  if (aggregation.value === 'average') return '移动平均支持每日求和或计数；请将指标算法切换为其中一种后启用。'
+  if (!movingAverageWindow.value) return '先按日期列汇总每日求和或计数，再计算最近 7 日或 30 日的平均值。缺失日期可留空或按零计入；悬浮提示会显示窗口实际参与天数。'
+  const missingRule = missingDatePolicy.value === 'zero' ? '缺失日期按 0 计入分母' : '缺失日期不进入分子和分母'
+  return `口径：按 ${dateColumn.value} 每日${aggregationLabel.value}后，计算最近 ${movingAverageWindow.value} 个日历日的平均值；${missingRule}。不足完整窗口时按已有日期计算，并在悬浮提示显示参与天数。`
+})
 
 const measureColumns = computed(() => table.value
   ? numericColumns(table.value).filter((column) => column !== dateColumn.value)
@@ -510,10 +528,21 @@ const scorecardData = computed<CsvTable | null>(() => {
 })
 const previewRows = computed(() => scorecardData.value?.rows.slice(0, 6) ?? [])
 const metrics = computed(() => {
-  if (!scorecardData.value || !dateColumn.value) return []
+  const source = scorecardData.value
+  if (!source || !dateColumn.value) return []
   return selectedMeasures.value.flatMap((column) => {
-    const summary = summarizeMetric(scorecardData.value!, dateColumn.value, column, aggregation.value, period.value)
-    return summary ? [{ column, summary }] : []
+    const summary = summarizeMetric(source, dateColumn.value, column, aggregation.value, period.value)
+    if (!summary) return []
+    const chartTrend = movingAverageEnabled.value
+      ? smoothedDailyTrend(source, column, movingAverageWindow.value as MovingAverageWindow)
+      : summary.trend.map((point) => ({
+        date: point.label,
+        label: point.label,
+        value: point.value,
+        movingAverage: null,
+        daysIncluded: 0
+      }))
+    return [{ column, summary, chartTrend }]
   })
 })
 const selectedTargetMetric = computed(() => metrics.value.find(metric => metric.column === selectedTargetColumn.value))
@@ -726,6 +755,47 @@ function formatChange(value: number | null): string {
   if (value === null) return '无对比期数据'
   if (value === 0) return '较对比期持平 0.0%'
   return `较对比期${value > 0 ? '增长' : '下降'} ${value > 0 ? '+' : ''}${value.toFixed(1)}%`
+}
+
+function smoothedDailyTrend(
+  source: CsvTable,
+  column: string,
+  window: MovingAverageWindow
+): ScorecardTrendPoint[] {
+  const timestamps = source.rows.flatMap((row) => {
+    const timestamp = dateValue(row[dateColumn.value] ?? '')
+    return timestamp === null ? [] : [timestamp]
+  })
+  if (!timestamps.length) return []
+
+  const firstDate = Math.min(...timestamps)
+  const lastDate = Math.max(...timestamps)
+  const visibleStart = Math.max(firstDate, lastDate - (period.value - 1) * 86_400_000)
+  const calculationStart = Math.max(firstDate, visibleStart - (window - 1) * 86_400_000)
+  const dailyValues = aggregateDailyTrend(source, dateColumn.value, column, aggregation.value as 'sum' | 'count')
+  const byDate = new Map(dailyValues.map((point) => [point.date, point.value]))
+  const daily: DailyTrendPoint[] = []
+  for (let timestamp = calculationStart; timestamp <= lastDate; timestamp += 86_400_000) {
+    const date = new Date(timestamp).toISOString().slice(0, 10)
+    daily.push({ date, value: byDate.get(date) ?? null })
+  }
+
+  const smoothed = addMovingAverage(daily, window, missingDatePolicy.value)
+    .filter((point) => Date.parse(`${point.date}T00:00:00Z`) >= visibleStart)
+  if (!smoothed.some((point) => point.value !== null || point.movingAverage !== null)) return []
+  return smoothed.map((point) => ({
+    ...point,
+    label: new Date(`${point.date}T00:00:00Z`).toLocaleDateString('zh-CN', {
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC'
+    })
+  }))
+}
+
+function csvCell(value: string | number): string {
+  const text = String(value)
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 }
 
 function targetMetricId(column: string): string {
@@ -979,7 +1049,11 @@ function exportSnapshot(): void {
     periodEnd: item.progress.periodEnd,
     aggregation: item.goal.aggregation ?? aggregation.value
   }))
-  const html = buildScorecardSnapshot(title, fileName.value, aggregation.value, metrics.value, goals, monthlyTargetSnapshots.value)
+  const smoothing: ScorecardSmoothing = {
+    window: movingAverageEnabled.value ? movingAverageWindow.value : 0,
+    missingDatePolicy: missingDatePolicy.value
+  }
+  const html = buildScorecardSnapshot(title, fileName.value, aggregation.value, metrics.value, goals, monthlyTargetSnapshots.value, smoothing)
   const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = blobUrl
@@ -1038,6 +1112,8 @@ function persistDashboard(): void {
       selectedDerivedMeasures: selectedDerivedMeasures.value,
       aggregation: aggregation.value,
       period: period.value,
+      movingAverageWindow: movingAverageWindow.value,
+      missingDatePolicy: missingDatePolicy.value,
       monthlyTarget: {
         metricColumn: monthlyTargetColumn.value,
         month: monthlyTargetMonth.value,
@@ -1065,6 +1141,8 @@ async function restoreDashboard(): Promise<void> {
       selectedDerivedMeasures?: string[]
       aggregation?: Aggregation
       period?: ReportingPeriod
+      movingAverageWindow?: 0 | 7 | 30
+      missingDatePolicy?: MissingDatePolicy
       monthlyTarget?: DashboardFilters['monthlyTarget']
       monthlyTargetInput?: string
     }
@@ -1077,6 +1155,8 @@ async function restoreDashboard(): Promise<void> {
     selectedDerivedMeasures.value = (settings.selectedDerivedMeasures ?? []).filter(id => availableDerivedMeasures.has(id))
     if (settings.aggregation === 'average' || settings.aggregation === 'sum' || settings.aggregation === 'count') aggregation.value = settings.aggregation
     if (settings.period === 7 || settings.period === 30 || settings.period === 90) period.value = settings.period
+    if (settings.movingAverageWindow === 0 || settings.movingAverageWindow === 7 || settings.movingAverageWindow === 30) movingAverageWindow.value = settings.movingAverageWindow
+    if (settings.missingDatePolicy === 'leave' || settings.missingDatePolicy === 'zero') missingDatePolicy.value = settings.missingDatePolicy
     restoreMonthlyTargetFilters(settings.monthlyTarget)
     await nextTick()
     if (typeof settings.monthlyTargetInput === 'string') monthlyTargetInput.value = settings.monthlyTargetInput
@@ -1104,6 +1184,8 @@ watch([
   selectedDerivedMeasures,
   aggregation,
   period,
+  movingAverageWindow,
+  missingDatePolicy,
   monthlyTargetColumn,
   monthlyTargetMonth,
   monthlyTargetInput,
@@ -1118,7 +1200,7 @@ watch([monthlyTargetColumn, monthlyTargetMonth], () => {
 watch(selectedMeasures, (columns) => {
   if (!columns.includes(monthlyTargetColumn.value)) monthlyTargetColumn.value = columns[0] ?? ''
 })
-watch(businessDimension, (dimension) => {
+watch(businessDimension, () => {
   if (businessValue.value && !dimensionValues.value.includes(businessValue.value)) businessValue.value = ''
 })
 watch(dateColumn, () => {
