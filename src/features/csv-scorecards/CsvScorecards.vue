@@ -309,59 +309,80 @@
             </article>
           </section>
 
+          <BusinessEventEditor
+            :model-value="businessEvents"
+            :metrics="eventMetricOptions"
+            :default-date="metrics[0]?.chartTrend.at(-1)?.date"
+            @update:model-value="updateBusinessEvents"
+            @locate="locateBusinessEvent"
+          />
+          <div v-if="locatedBusinessEvent" class="event-location" role="status">
+            <span>已定位 {{ locatedBusinessEvent.title }} · {{ locatedBusinessEvent.startDate }}<template v-if="locatedBusinessEvent.endDate !== locatedBusinessEvent.startDate"> 至 {{ locatedBusinessEvent.endDate }}</template></span>
+            <button type="button" @click="locatedEventId = null">显示完整趋势</button>
+          </div>
+          <BusinessEventDetails :event="selectedBusinessEvent" @close="selectedEventId = null" />
+
           <section class="trend-grid" aria-label="指标趋势">
-            <article v-for="metric in metrics" :key="metric.column" class="trend-card" data-testid="scorecard-chart">
+            <article v-for="metric in displayedMetrics" :key="metric.column" class="trend-card" data-testid="scorecard-chart">
               <div class="section-heading trend-heading">
                 <div><p class="eyebrow">趋势 · {{ period }} 天</p><h2>{{ metric.column }}</h2></div>
-                <span>{{ metric.chartTrend.length }} 个数据点</span>
+                <span>{{ metric.displayTrend.length }} 个数据点</span>
               </div>
               <div v-if="movingAverageWindow && aggregation !== 'average'" class="trend-legend" aria-label="趋势图例">
                 <span><i class="raw-key" />原始每日{{ aggregationLabel }}</span>
                 <span><i class="average-key" />{{ movingAverageWindow }} 日移动平均</span>
               </div>
-              <svg v-if="metric.chartTrend.length" viewBox="0 0 640 220" role="img" :aria-label="`${metric.column} 趋势图`">
+              <svg v-if="metric.displayTrend.length" viewBox="0 0 640 220" role="img" :aria-label="`${metric.column} 趋势图`">
                 <line class="chart-grid-line" x1="30" y1="32" x2="610" y2="32" />
                 <line class="chart-grid-line" x1="30" y1="104" x2="610" y2="104" />
                 <line class="chart-grid-line" x1="30" y1="176" x2="610" y2="176" />
-                <path class="chart-series" :d="chartPath(metric.chartTrend, 'value')" />
+                <path class="chart-series" :d="chartPath(metric.displayTrend, 'value')" />
                 <path
                   v-if="movingAverageWindow && aggregation !== 'average'"
                   class="moving-average-series"
                   data-testid="moving-average-series"
-                  :d="chartPath(metric.chartTrend, 'movingAverage')"
+                  :d="chartPath(metric.displayTrend, 'movingAverage')"
                 />
                 <circle
-                  v-for="point in metric.chartTrend.filter(point => point.value !== null)"
+                  v-for="point in metric.displayTrend.filter(point => point.value !== null)"
                   :key="`${point.date}-raw`"
                   class="chart-dot"
                   :data-date="point.date"
                   :data-original-value="point.value"
                   :data-moving-average="point.movingAverage ?? ''"
                   :data-days-included="point.daysIncluded ?? 0"
-                  :cx="chartCoordinateFor(metric.chartTrend, point.date)?.x ?? undefined"
-                  :cy="chartCoordinateFor(metric.chartTrend, point.date)?.rawY ?? undefined"
+                  :cx="chartCoordinateFor(metric.displayTrend, point.date)?.x ?? undefined"
+                  :cy="chartCoordinateFor(metric.displayTrend, point.date)?.rawY ?? undefined"
                   r="4"
                 >
                   <title>{{ chartTooltip(point) }}</title>
                 </circle>
                 <template v-if="movingAverageWindow && aggregation !== 'average'">
                   <circle
-                    v-for="point in metric.chartTrend.filter(point => point.movingAverage !== null)"
+                    v-for="point in metric.displayTrend.filter(point => point.movingAverage !== null)"
                     :key="`${point.date}-average`"
                     class="chart-average-hit"
                     :data-date="point.date"
                     :data-original-value="point.value ?? ''"
                     :data-moving-average="point.movingAverage"
                     :data-days-included="point.daysIncluded"
-                    :cx="chartCoordinateFor(metric.chartTrend, point.date)?.x ?? undefined"
-                    :cy="chartCoordinateFor(metric.chartTrend, point.date)?.averageY ?? undefined"
+                    :cx="chartCoordinateFor(metric.displayTrend, point.date)?.x ?? undefined"
+                    :cy="chartCoordinateFor(metric.displayTrend, point.date)?.averageY ?? undefined"
                     r="8"
                   >
                     <title>{{ chartTooltip(point) }}</title>
                   </circle>
                 </template>
-                <text class="chart-axis-label" x="30" y="207">{{ metric.chartTrend[0]?.label }}</text>
-                <text class="chart-axis-label" x="610" y="207" text-anchor="end">{{ metric.chartTrend.at(-1)?.label }}</text>
+                <BusinessEventOverlay
+                  :events="businessEvents.events"
+                  :points="eventPoints(metric.displayTrend)"
+                  :metric-ids="[metric.column]"
+                  :hidden="businessEvents.hidden"
+                  :left="30" :right="610" :top="32" :bottom="176"
+                  @select="selectedEventId = $event.id"
+                />
+                <text class="chart-axis-label" x="30" y="207">{{ metric.displayTrend[0]?.label }}</text>
+                <text class="chart-axis-label" x="610" y="207" text-anchor="end">{{ metric.displayTrend.at(-1)?.label }}</text>
               </svg>
               <p v-else class="no-chart-data">当前日期范围内没有数据。</p>
             </article>
@@ -384,6 +405,7 @@
         :source-name="readOnlyShare?.sourceName ?? fileName"
         :share-url="shareUrl"
         :annotations="viewAnnotations"
+        :business-events="displayedBusinessEvents"
         @save="saveView"
         @rename="renameView"
         @duplicate="duplicateView"
@@ -393,6 +415,9 @@
         @annotation="addViewAnnotation"
         @share="shareView"
         @export="exportViewHtml"
+        @business-events-change="updateBusinessEvents"
+        @event-locate="locateBusinessEvent"
+        @event-clear="locatedEventId = null"
       />
     </main>
     <dialog ref="targetDialog" class="target-dialog" aria-label="指标目标设置" data-testid="csv-target-dialog">
@@ -444,6 +469,11 @@ import { buildDashboardViewHtml } from '../dashboard-views/export'
 import PivotTable from '../pivot-table/PivotTable.vue'
 import ChangeContributions from '../change-contributions/ChangeContributions.vue'
 import PeriodComparison from '../period-comparison/PeriodComparison.vue'
+import BusinessEventEditor from '../business-event-annotations/BusinessEventEditor.vue'
+import BusinessEventOverlay from '../business-event-annotations/BusinessEventOverlay.vue'
+import BusinessEventDetails from '../business-event-annotations/BusinessEventDetails.vue'
+import { normalizeBusinessEventState, type BusinessEvent, type BusinessEventState } from '../business-event-annotations/events'
+import type { BusinessEventPoint } from '../business-event-annotations/geometry'
 import MetricGoalPanel from '../metric-goals/ui/MetricGoalPanel.vue'
 import { calculateGoalProgress, loadMetricGoals, saveMetricGoal, type MetricGoal, type MetricAggregation } from '../metric-goals/data/goal'
 import { calculateCsvTargetPeriodValues } from '../metric-targets/csv-period'
@@ -492,6 +522,9 @@ const savedViews = ref<DashboardView[]>([])
 const activeViewId = ref<string | null>(null)
 const draftCards = ref<DashboardCard[]>([])
 const draftAnnotations = ref<string[]>([])
+const businessEvents = ref<BusinessEventState>({ events: [], hidden: false })
+const selectedEventId = ref<string | null>(null)
+const locatedEventId = ref<string | null>(null)
 const shareUrl = ref('')
 const readOnlyShare = ref<DashboardShare | null>(typeof window === 'undefined' ? null : deserializeDashboardView(window.location.href))
 const metricGoals = ref<MetricGoal[]>(loadMetricGoals())
@@ -533,10 +566,11 @@ const metrics = computed(() => {
   return selectedMeasures.value.flatMap((column) => {
     const summary = summarizeMetric(source, dateColumn.value, column, aggregation.value, period.value)
     if (!summary) return []
+    const trendDates = unsmoothedTrendDates(source, column)
     const chartTrend = movingAverageEnabled.value
       ? smoothedDailyTrend(source, column, movingAverageWindow.value as MovingAverageWindow)
-      : summary.trend.map((point) => ({
-        date: point.label,
+      : summary.trend.map((point, index) => ({
+        date: trendDates[index] ?? point.label,
         label: point.label,
         value: point.value,
         movingAverage: null,
@@ -545,6 +579,16 @@ const metrics = computed(() => {
     return [{ column, summary, chartTrend }]
   })
 })
+const selectedBusinessEvent = computed(() => businessEvents.value.events.find(event => event.id === selectedEventId.value) ?? null)
+const locatedBusinessEvent = computed(() => businessEvents.value.events.find(event => event.id === locatedEventId.value) ?? null)
+const displayedMetrics = computed(() => metrics.value.map(metric => {
+  const event = locatedBusinessEvent.value
+  if (!event) return { ...metric, displayTrend: metric.chartTrend }
+  const from = new Date(Date.parse(`${event.startDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
+  const to = new Date(Date.parse(`${event.endDate}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+  const focused = metric.chartTrend.filter(point => point.date >= from && point.date <= to)
+  return { ...metric, displayTrend: focused.length ? focused : metric.chartTrend }
+}))
 const selectedTargetMetric = computed(() => metrics.value.find(metric => metric.column === selectedTargetColumn.value))
 const selectedTargetAggregation = ref<MetricAggregation>('sum')
 const selectedTargetValues = computed(() => {
@@ -627,6 +671,24 @@ const viewMetrics = computed(() => {
 const activeView = computed(() => savedViews.value.find(view => view.id === activeViewId.value) ?? null)
 const viewList = computed(() => readOnlyShare.value ? [readOnlyShare.value.view] : savedViews.value)
 const viewAnnotations = computed(() => readOnlyShare.value?.view.annotations ?? activeView.value?.annotations ?? draftAnnotations.value)
+const displayedBusinessEvents = computed(() => readOnlyShare.value?.view.businessEvents ?? businessEvents.value)
+const eventMetricOptions = computed(() => viewMetrics.value.map(metric => ({ id: metric.id ?? metric.column, label: metric.column })))
+
+function updateBusinessEvents(state: BusinessEventState): void {
+  businessEvents.value = normalizeBusinessEventState(state)
+  if (activeViewId.value) {
+    savedViews.value = savedViews.value.map(view => view.id === activeViewId.value
+      ? { ...view, businessEvents: normalizeBusinessEventState(state), updatedAt: new Date().toISOString() }
+      : view)
+    persistViews()
+  }
+  shareUrl.value = ''
+}
+
+function locateBusinessEvent(event: BusinessEvent): void {
+  selectedEventId.value = event.id
+  locatedEventId.value = event.id
+}
 
 function setFilters(filters: DashboardFilters): void {
   dateColumn.value = filters.dateColumn
@@ -713,6 +775,9 @@ function importCsv(text: string, name: string): void {
   activeViewId.value = null
   draftCards.value = []
   draftAnnotations.value = []
+  businessEvents.value = { events: [], hidden: false }
+  selectedEventId.value = null
+  locatedEventId.value = null
   shareUrl.value = ''
 }
 
@@ -755,6 +820,22 @@ function formatChange(value: number | null): string {
   if (value === null) return '无对比期数据'
   if (value === 0) return '较对比期持平 0.0%'
   return `较对比期${value > 0 ? '增长' : '下降'} ${value > 0 ? '+' : ''}${value.toFixed(1)}%`
+}
+
+function unsmoothedTrendDates(source: CsvTable, column: string): string[] {
+  const dates = source.rows.flatMap(row => {
+    const date = dateValue(row[dateColumn.value] ?? '')
+    return date === null ? [] : [date]
+  })
+  if (!dates.length) return []
+  const end = Math.max(...dates)
+  const start = end - (period.value - 1) * 86_400_000
+  return [...new Set(source.rows.flatMap(row => {
+    const date = dateValue(row[dateColumn.value] ?? '')
+    if (date === null || date < start || date > end || numericValue(row[column] ?? '') === null) return []
+    const day = new Date(date).toISOString().slice(0, 10)
+    return [period.value > 45 ? `${day.slice(0, 7)}-01` : day]
+  }))].sort()
 }
 
 function smoothedDailyTrend(
@@ -870,7 +951,8 @@ function saveView(name: string): void {
     name,
     filters: viewFilters.value,
     cards: draftCards.value.length ? draftCards.value : defaultCards([...selectedMeasures.value, ...selectedDerivedMeasures.value]),
-    annotations: draftAnnotations.value
+    annotations: draftAnnotations.value,
+    businessEvents: businessEvents.value
   })
   savedViews.value = [view, ...savedViews.value]
   activeViewId.value = view.id
@@ -887,6 +969,9 @@ function selectView(id: string): void {
   draftCards.value = view.cards
   draftAnnotations.value = []
   shareUrl.value = ''
+  businessEvents.value = normalizeBusinessEventState(view.businessEvents)
+  selectedEventId.value = null
+  locatedEventId.value = null
   setFilters(view.filters)
 }
 
@@ -906,6 +991,9 @@ function duplicateView(id: string): void {
   activeViewId.value = copy.id
   draftCards.value = copy.cards
   shareUrl.value = ''
+  businessEvents.value = normalizeBusinessEventState(copy.businessEvents)
+  selectedEventId.value = null
+  locatedEventId.value = null
   setFilters(copy.filters)
   persistViews()
 }
@@ -953,7 +1041,7 @@ function currentShare(): DashboardShare | null {
   const view = activeView.value
   if (!view) return null
   return {
-    view: { ...view, filters: viewFilters.value, cards: [...view.cards] },
+    view: { ...view, filters: viewFilters.value, cards: [...view.cards], businessEvents: normalizeBusinessEventState(businessEvents.value) },
     sourceName: fileName.value,
     metrics: viewMetrics.value
   }
@@ -1010,6 +1098,11 @@ function chartCoordinateFor(points: ScorecardTrendPoint[], date: string) {
   return index === -1 ? undefined : chartCoordinates(points)[index]
 }
 
+function eventPoints(points: ScorecardTrendPoint[]): BusinessEventPoint[] {
+  const coordinates = chartCoordinates(points)
+  return points.map((point, index) => ({ date: point.date, x: coordinates[index]!.x }))
+}
+
 function chartPath(points: ScorecardTrendPoint[], series: 'value' | 'movingAverage'): string {
   const coordinates = chartCoordinates(points)
   let open = false
@@ -1053,7 +1146,7 @@ function exportSnapshot(): void {
     window: movingAverageEnabled.value ? movingAverageWindow.value : 0,
     missingDatePolicy: missingDatePolicy.value
   }
-  const html = buildScorecardSnapshot(title, fileName.value, aggregation.value, metrics.value, goals, monthlyTargetSnapshots.value, smoothing)
+  const html = buildScorecardSnapshot(title, fileName.value, aggregation.value, metrics.value, goals, monthlyTargetSnapshots.value, businessEvents.value, smoothing)
   const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = blobUrl
@@ -1114,6 +1207,7 @@ function persistDashboard(): void {
       period: period.value,
       movingAverageWindow: movingAverageWindow.value,
       missingDatePolicy: missingDatePolicy.value,
+      businessEvents: businessEvents.value,
       monthlyTarget: {
         metricColumn: monthlyTargetColumn.value,
         month: monthlyTargetMonth.value,
@@ -1143,6 +1237,7 @@ async function restoreDashboard(): Promise<void> {
       period?: ReportingPeriod
       movingAverageWindow?: 0 | 7 | 30
       missingDatePolicy?: MissingDatePolicy
+      businessEvents?: BusinessEventState
       monthlyTarget?: DashboardFilters['monthlyTarget']
       monthlyTargetInput?: string
     }
@@ -1157,6 +1252,7 @@ async function restoreDashboard(): Promise<void> {
     if (settings.period === 7 || settings.period === 30 || settings.period === 90) period.value = settings.period
     if (settings.movingAverageWindow === 0 || settings.movingAverageWindow === 7 || settings.movingAverageWindow === 30) movingAverageWindow.value = settings.movingAverageWindow
     if (settings.missingDatePolicy === 'leave' || settings.missingDatePolicy === 'zero') missingDatePolicy.value = settings.missingDatePolicy
+    businessEvents.value = normalizeBusinessEventState(settings.businessEvents)
     restoreMonthlyTargetFilters(settings.monthlyTarget)
     await nextTick()
     if (typeof settings.monthlyTargetInput === 'string') monthlyTargetInput.value = settings.monthlyTargetInput
@@ -1186,6 +1282,7 @@ watch([
   period,
   movingAverageWindow,
   missingDatePolicy,
+  businessEvents,
   monthlyTargetColumn,
   monthlyTargetMonth,
   monthlyTargetInput,

@@ -62,9 +62,6 @@ export function buildScorecardSnapshot(
   businessEvents?: BusinessEventState,
   smoothing: ScorecardSmoothing = { window: 0, missingDatePolicy: 'leave' }
 ): string {
-  const smoothingMethod = smoothing.window
-    ? `原始每日${aggregationLabel(aggregation)}；${smoothing.window} 日尾随移动平均；缺失日期${smoothing.missingDatePolicy === 'zero' ? '按零参与计算' : '留空，仅按有效日期计算'}`
-    : `原始每日${aggregationLabel(aggregation)}；移动平均已关闭`
   const cards = metrics.map(({ id, column, summary, chartTrend, currentValueMissing }, index) => {
     const current = currentValueMissing ? '暂无数据' : formatValue(summary.currentValue)
     const previous = summary.previousValue === null ? '无对比期数据' : formatValue(summary.previousValue)
