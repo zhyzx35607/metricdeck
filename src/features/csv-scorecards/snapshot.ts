@@ -106,6 +106,12 @@ export function buildScorecardSnapshot(
   const monthlyTargetSection = monthlyTargetCards
     ? `<section class="goal-snapshot"><h2>月度目标进度</h2><div class="goal-grid">${monthlyTargetCards}</div></section>`
     : ''
+  const smoothingLabel = smoothing.window
+    ? `${smoothing.window} 日移动平均 · 缺失日期${smoothing.missingDatePolicy === 'zero' ? '补零' : '留空'}`
+    : '未启用移动平均'
+  const smoothingMethod = smoothing.window
+    ? `每日${aggregationLabel(aggregation)}后计算最近 ${smoothing.window} 个日历日的均值；缺失日期${smoothing.missingDatePolicy === 'zero' ? '按 0 计入分母' : '不参与分子和分母'}，窗口内实际参与天数见图表提示。`
+    : '未启用移动平均。'
 
   return `<!doctype html>
 <html lang="zh-CN">
@@ -138,7 +144,7 @@ export function buildScorecardSnapshot(
 <body class="${businessEventBodyClass(businessEvents)}">
   <main>
     <header class="masthead"><div><div class="eyebrow">MetricDeck · CSV 指标卡</div><h1>${escapeHtml(title)}</h1><div class="meta">${escapeHtml(metrics[0]?.summary.currentLabel ?? '')}<br>${escapeHtml(metrics[0]?.summary.previousLabel ?? '')}</div></div>
-      <div class="meta">数据来源：${escapeHtml(sourceName)}<br>指标算法：${aggregationLabel(aggregation)}<br>导出时间：${new Date().toLocaleString('zh-CN')}</div>
+      <div class="meta">数据来源：${escapeHtml(sourceName)}<br>指标算法：${aggregationLabel(aggregation)}<br>${escapeHtml(smoothingLabel)}<br>导出时间：${new Date().toLocaleString('zh-CN')}</div>
     </header>
     <p class="calculation-note">计算口径：${escapeHtml(smoothingMethod)}</p>
     <section class="grid">${cards}</section>
