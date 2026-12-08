@@ -10,7 +10,8 @@ export function buildDashboardViewHtml(share: DashboardShare): string {
   }).join('\n')
   const annotations = share.view.annotations.map(note => `<li>${escapeHtml(note)}</li>`).join('')
   const selectedMeasures = [...share.view.filters.selectedMeasures, ...(share.view.filters.derivedMeasures ?? [])]
-  const filterSummary = `${share.view.filters.period} days · ${share.view.filters.aggregation === 'sum' ? 'Sum' : 'Average'} · ${selectedMeasures.map(id => escapeHtml(metrics.get(id)?.column ?? id)).join(', ')}`
+  const aggregationLabel = share.view.filters.aggregation === 'sum' ? 'Sum' : share.view.filters.aggregation === 'count' ? 'Count' : 'Average'
+  const filterSummary = `${share.view.filters.period} days · ${aggregationLabel} · ${selectedMeasures.map(id => escapeHtml(metrics.get(id)?.column ?? id)).join(', ')}`
 
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -34,7 +35,7 @@ function renderKpi(metric: DashboardShare['metrics'][number], aggregation: Dashb
   const previous = summary.previousValue === null ? 'No previous-period data' : formatMetricValue(metric, summary.previousValue)
   const change = summary.changePercent === null ? 'Change unavailable' : `${summary.changePercent > 0 ? '+' : ''}${summary.changePercent.toFixed(1)}% vs previous period`
   const current = metric.currentValueMissing ? '—' : formatMetricValue(metric, summary.currentValue)
-  const tag = metric.format ? 'DERIVED' : aggregation === 'sum' ? 'SUM' : 'AVG'
+  const tag = metric.format ? 'DERIVED' : aggregation === 'sum' ? 'SUM' : aggregation === 'count' ? 'COUNT' : 'AVG'
   return `<article class="card kpi"><div class="card-head"><h2>${escapeHtml(column)}</h2><span class="tag">${tag}</span></div><p class="value">${current}</p><p class="change">${escapeHtml(change)}</p><div class="comparison"><span>${escapeHtml(summary.previousLabel)}</span><strong>${escapeHtml(previous)}</strong></div></article>`
 }
 

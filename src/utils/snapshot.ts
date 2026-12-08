@@ -102,7 +102,24 @@ export function buildHtmlSnapshotDocument(
     const completion = progress.completionPercent === null
       ? ''
       : `<p class="goal-completion">完成进度 <strong>${Math.round(progress.completionPercent)}%</strong></p>`
-    return `<article class="goal-card"><h3>${escapeXml(metric.label)}</h3><p class="goal-period">${periodLabel} · ${progress.periodStart} 至 ${progress.periodEnd} · ${directionLabel}</p><dl><div><dt>当前值</dt><dd>${current}</dd></div><div><dt>目标值</dt><dd>${target}</dd></div></dl><p class="goal-gap">${gap}</p>${completion}</article>`
+    const method = metric.aggregation === 'sum'
+      ? '求和'
+      : metric.aggregation === 'count'
+        ? '计数'
+        : metric.aggregation === 'average'
+          ? '平均值'
+          : '沿用现有指标口径'
+    const calculationLabel = metric.cumulative && metric.aggregation
+      ? `${method}，按本期累计值差计算`
+      : metric.cumulative
+        ? '累计值按本期起点差计算'
+        : method
+    const targetPosition = progress.current === null ? 50 : snapshotRulerPosition(progress.target, progress.current)
+    const currentPosition = progress.current === null ? 50 : snapshotRulerPosition(progress.current, progress.target)
+    const ruler = progress.current === null
+      ? ''
+      : `<div class="goal-ruler" role="img" aria-label="${escapeXml(metric.label)} 当前值 ${formatSnapshotAmount(progress.current, metric.decimals)} ${escapeXml(metric.unit)}，目标线 ${target}"><i class="goal-ruler-track"></i><i class="goal-target-line" style="left:${targetPosition}%"></i><i class="goal-current-marker" style="left:${currentPosition}%"></i></div><p class="goal-ruler-legend"><span>当前值 ${formatSnapshotAmount(progress.current, metric.decimals)} ${escapeXml(metric.unit)}</span><span>目标线 ${target}</span></p>`
+    return `<article class="goal-card"><h3>${escapeXml(metric.label)}</h3><p class="goal-period">${periodLabel} · ${progress.periodStart} 至 ${progress.periodEnd} · ${directionLabel}</p><p class="goal-method">统计口径：${escapeXml(calculationLabel)}</p><dl><div><dt>当前值</dt><dd>${current}</dd></div><div><dt>目标值</dt><dd>${target}</dd></div></dl>${ruler}<p class="goal-gap">${gap}</p>${completion}</article>`
   }).join('')
   const goalSection = goalCards
     ? `<section class="goal-snapshot"><h2>指标目标进度</h2><p class="goal-note">以下数值按导出时的指标计算结果生成。</p><div class="goal-grid">${goalCards}</div></section>`
@@ -146,10 +163,17 @@ export function buildHtmlSnapshotDocument(
     .goal-card { padding: 16px; border: 1px solid rgba(148,163,184,.25); border-radius: 10px; background: rgba(15,23,42,.7); }
     .goal-card h3 { margin: 0; font-size: 15px; }
     .goal-period { margin: 5px 0 12px; font-size: 11px; }
+    .goal-method { margin: -7px 0 12px; color: #94a3b8; font-size: 10px; }
     .goal-card dl { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
     .goal-card dl div { display: grid; gap: 4px; }
     .goal-card dt { font-size: 10px; }
     .goal-card dd { margin: 0; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .goal-ruler { position: relative; height: 12px; margin-top: 8px; }
+    .goal-ruler-track { position: absolute; top: 5px; left: 4%; right: 4%; height: 2px; border-radius: 2px; background: rgba(148,163,184,.28); }
+    .goal-target-line,.goal-current-marker { position: absolute; z-index: 1; transform: translateX(-50%); }
+    .goal-target-line { top: 0; height: 12px; border-left: 2px dashed #f59e0b; }
+    .goal-current-marker { top: 2px; width: 8px; height: 8px; border: 2px solid #0f172a; border-radius: 50%; background: #22d3ee; }
+    .goal-ruler-legend { display: flex; justify-content: space-between; gap: 10px; margin: 0; color: #94a3b8; font-size: 9px; font-variant-numeric: tabular-nums; }
     .goal-gap { margin: 12px 0 0; font-size: 12px; }
     .goal-completion { margin: 8px 0 0; font-size: 12px; color: #94a3b8; }
     .goal-completion strong { color: inherit; }
@@ -179,13 +203,20 @@ function snapshotGapDescription(
   if (!hasCurrent) return '暂无本期数据，无法计算与目标的差距。'
   const amount = `${formatSnapshotAmount(Math.abs(gap), decimals)} ${escapeXml(unit)}`
   if (direction === 'decrease') {
-    if (gap > 0) return `还需降低 ${amount}`
-    if (gap < 0) return `已低于目标 ${amount}`
+    if (gap > 0) return `超过上限 ${amount}`
+    if (gap < 0) return `已低于上限 ${amount}`
     return '已达到降低目标。'
   }
   if (gap > 0) return `还差 ${amount}`
   if (gap < 0) return `已超出目标 ${amount}`
   return '已达到目标。'
+}
+
+function snapshotRulerPosition(value: number, otherValue: number): number {
+  const lower = Math.min(value, otherValue)
+  const upper = Math.max(value, otherValue)
+  const padding = Math.max((upper - lower) * 0.15, Math.abs(upper) * 0.05, 1)
+  return 8 + ((value - (lower - padding)) / (upper - lower + padding * 2)) * 84
 }
 
 function formatSnapshotAmount(value: number, decimals = 2): string {

@@ -230,10 +230,14 @@ const annotationText = ref('')
 const draggedCard = ref<string | null>(null)
 const currentView = computed(() => props.views.find(view => view.id === props.activeViewId) ?? null)
 const displayedAnnotations = computed(() => currentView.value?.annotations ?? props.annotations)
-const aggregationLabel = computed(() => (currentView.value?.filters.aggregation ?? props.filters.aggregation) === 'sum' ? 'SUM' : 'AVG')
+const aggregationLabel = computed(() => {
+  const aggregation = currentView.value?.filters.aggregation ?? props.filters.aggregation
+  return aggregation === 'sum' ? 'SUM' : aggregation === 'count' ? 'COUNT' : 'AVG'
+})
 const filterSummary = computed(() => {
   const filters = currentView.value?.filters ?? props.filters
-  return `${filters.dateColumn || 'Scenario metrics'} · Last ${filters.period} days · ${filters.aggregation === 'sum' ? 'Sum' : 'Average'}`
+  const method = filters.aggregation === 'sum' ? 'Sum' : filters.aggregation === 'count' ? 'Count' : 'Average'
+  return `${filters.dateColumn || 'Scenario metrics'} · Last ${filters.period} days · ${method}`
 })
 
 const visibleCards = computed(() => {

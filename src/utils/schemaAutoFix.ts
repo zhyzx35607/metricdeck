@@ -9,7 +9,7 @@ const limits: Record<string,number> = {
   flows:120, edges:120, dimensions:12, series:5, values:12, spans:150, nodes:80,
   distributions:12, samples:512, gauges:6, sparkline:100
 }
-const optional = ['decimals','inverseTrend','accent','cumulative','observations','description','status','acknowledged','metricId','chartId','metricThresholds','annotations']
+const optional = ['decimals','inverseTrend','accent','cumulative','observations','aggregation','description','status','acknowledged','metricId','chartId','metricThresholds','annotations']
 const percent = new Set(['utilization','health','threshold','value'])
 const defaults: Record<string, unknown> = {
   decimals:0, inverseTrend:false, accent:palette[0], cumulative:false, description:'',
@@ -49,7 +49,7 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
       for (const key of optional) {
         if (Object.hasOwn(seed,key) || supplied[key] === undefined) continue
         const fieldPath = path ? `${path}.${key}` : key
-        const allowed = (parts[0] === 'kpis' && parts.length === 1 && ['decimals','inverseTrend','accent','cumulative','observations'].includes(key)) ||
+        const allowed = (parts[0] === 'kpis' && parts.length === 1 && ['decimals','inverseTrend','accent','cumulative','observations','aggregation'].includes(key)) ||
           (field === 'roseSectors' && key === 'description') ||
           (field === 'subMetrics' && key === 'status') ||
           (field === 'alerts' && key === 'acknowledged')
@@ -78,6 +78,12 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
           else {
             recordChange(fieldPath, 'Restored an invalid cumulative metric flag')
             result[key] = false
+          }
+        } else if (allowed && key === 'aggregation') {
+          if (supplied[key] === 'sum' || supplied[key] === 'count' || supplied[key] === 'average') result[key] = supplied[key]
+          else {
+            recordChange(fieldPath, 'Restored an invalid metric aggregation')
+            result[key] = 'sum'
           }
         } else if (allowed) {
           result[key] = defaults[key]

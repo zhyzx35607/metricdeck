@@ -1,4 +1,5 @@
 import type { Aggregation, MetricSummary } from './data'
+import type { GoalPeriod, ImprovementDirection, MetricAggregation } from '../metric-goals/data/goal'
 
 export interface SnapshotMetric {
   id?: string
@@ -8,11 +9,27 @@ export interface SnapshotMetric {
   currentValueMissing?: boolean
 }
 
+export interface SnapshotTargetGoal {
+  metricId: string
+  column: string
+  period: GoalPeriod
+  target: number
+  direction: ImprovementDirection
+  current: number | null
+  gap: number
+  reached: boolean
+  completionPercent: number | null
+  periodStart: string
+  periodEnd: string
+  aggregation: MetricAggregation
+}
+
 export function buildScorecardSnapshot(
   title: string,
   sourceName: string,
   aggregation: Aggregation,
-  metrics: SnapshotMetric[]
+  metrics: SnapshotMetric[],
+  goals: SnapshotTargetGoal[] = []
 ): string {
   const cards = metrics.map(({ column, summary }) => {
     const current = formatValue(summary.currentValue)
@@ -25,13 +42,32 @@ export function buildScorecardSnapshot(
           ? `较对比期下降 ${summary.changePercent.toFixed(1)}%`
           : '较对比期持平 0.0%'
     return `<article class="metric">
-      <div class="metric-heading"><h2>${escapeHtml(column)}</h2><span>${aggregation === 'sum' ? '求和' : '均值'}</span></div>
+      <div class="metric-heading"><h2>${escapeHtml(column)}</h2><span>${aggregationLabel(aggregation)}</span></div>
       <p class="value">${current}</p>
       <p class="change">${escapeHtml(change)}</p>
       <div class="comparison"><span>${escapeHtml(summary.previousLabel)}</span><strong>${escapeHtml(previous)}</strong></div>
       ${renderChart(column, summary)}
     </article>`
   }).join('\n')
+  const goalCards = goals.map(goal => {
+    const periodLabel = goal.period === 'week' ? '本周' : '本月'
+    const directionLabel = goal.direction === 'increase' ? '越高越好' : '越低越好'
+    const methodLabel = goal.aggregation === 'sum' ? '求和' : goal.aggregation === 'count' ? '计数' : '平均值'
+    const current = goal.current === null ? '暂无数据' : formatValue(goal.current)
+    const gap = snapshotGapDescription(goal)
+    const completion = goal.completionPercent === null ? '' : `<p class="goal-completion">完成进度 <strong>${Math.round(goal.completionPercent)}%</strong></p>`
+    const targetLabel = goal.direction === 'decrease' ? '目标上限' : '目标值'
+    return `<article class="goal-card" data-testid="goal-snapshot-${escapeHtml(goal.metricId)}-${goal.period}">
+      <h3>${escapeHtml(goal.column)}</h3>
+      <p class="goal-period">${periodLabel} · ${goal.periodStart} 至 ${goal.periodEnd} · ${directionLabel}</p>
+      <p class="goal-method">统计口径：${methodLabel}</p>
+      <dl><div><dt>当前值</dt><dd>${current}</dd></div><div><dt>${targetLabel}</dt><dd>${formatValue(goal.target)}</dd></div></dl>
+      <p class="goal-gap">${gap}</p>${completion}
+    </article>`
+  }).join('\n')
+  const goalSection = goalCards
+    ? `<section class="goal-snapshot"><h2>指标目标进度</h2><div class="goal-grid">${goalCards}</div></section>`
+    : ''
 
   return `<!doctype html>
 <html lang="zh-CN">
@@ -51,19 +87,43 @@ export function buildScorecardSnapshot(
     .change{color:#22d3ee;font-size:14px;font-weight:650;margin:0 0 15px}.comparison{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid #263b54;color:#91a4bd;font-size:10px}.comparison strong{color:#a9bad0;font-size:12px}
     .chart{width:100%;height:auto;display:block;margin-top:14px}.axis{stroke:#263b54;stroke-width:1}.line{fill:none;stroke:#22d3ee;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.dot{fill:#818cf8}
     .chart-label{fill:#91a4bd;font-size:11px}.footer{margin-top:24px;color:#71839a;font-size:12px}
+    .goal-snapshot{margin-top:24px}.goal-snapshot h2{font-size:19px}.goal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+    .goal-card{padding:18px;border:1px solid #263b54;border-radius:14px;background:rgba(15,28,47,.94)}.goal-card h3{margin:0;font-size:15px}.goal-period,.goal-method{margin:5px 0;color:#91a4bd;font-size:10px}
+    .goal-card dl{display:flex;justify-content:space-between;gap:12px;margin:12px 0 0}.goal-card dl div{display:grid;gap:4px}.goal-card dt{color:#91a4bd;font-size:10px}.goal-card dd{margin:0;font-size:14px;font-weight:700}
+    .goal-gap{margin:12px 0 0;font-size:12px}.goal-completion{margin:8px 0 0;color:#91a4bd;font-size:11px}.goal-completion strong{color:#f8fafc}
     @media(max-width:650px){body{padding:18px}.masthead{align-items:start;flex-direction:column}.meta{text-align:left}}
   </style>
 </head>
 <body>
   <main>
     <header class="masthead"><div><div class="eyebrow">MetricDeck · CSV 指标卡</div><h1>${escapeHtml(title)}</h1><div class="meta">${escapeHtml(metrics[0]?.summary.currentLabel ?? '')}<br>${escapeHtml(metrics[0]?.summary.previousLabel ?? '')}</div></div>
-      <div class="meta">数据来源：${escapeHtml(sourceName)}<br>指标算法：${aggregation === 'sum' ? '求和' : '均值'}<br>导出时间：${new Date().toLocaleString('zh-CN')}</div>
+      <div class="meta">数据来源：${escapeHtml(sourceName)}<br>指标算法：${aggregationLabel(aggregation)}<br>导出时间：${new Date().toLocaleString('zh-CN')}</div>
     </header>
     <section class="grid">${cards}</section>
+    ${goalSection}
     <footer class="footer">本报告为独立 HTML 快照，可脱离 MetricDeck 和网络连接查看。</footer>
   </main>
 </body>
 </html>`
+}
+
+function snapshotGapDescription(goal: SnapshotTargetGoal): string {
+  if (goal.current === null) return '暂无本期数据，无法计算与目标的差距。'
+  const difference = Math.abs(goal.gap)
+  if (goal.direction === 'decrease') {
+    if (goal.gap > 0) return `超过上限 ${formatValue(difference)}`
+    if (goal.gap < 0) return `已低于上限 ${formatValue(difference)}`
+    return '已达到降低目标。'
+  }
+  if (goal.gap > 0) return `还差 ${formatValue(difference)}`
+  if (goal.gap < 0) return `超额完成 ${formatValue(difference)}`
+  return '已达到目标。'
+}
+
+function aggregationLabel(aggregation: Aggregation): string {
+  if (aggregation === 'count') return '计数'
+  if (aggregation === 'average') return '平均值'
+  return '求和'
 }
 
 function renderChart(column: string, summary: MetricSummary): string {

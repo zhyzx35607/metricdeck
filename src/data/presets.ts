@@ -896,16 +896,16 @@ export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
     id: 'revenue-example',
     organizationTag: 'NORTHSTAR · REVENUE OPS',
     kpis: [{
-      id: 'metric-revenue', label: '季度收入', value: 720000, unit: '$', decimals: 0,
+      id: 'metric-revenue', label: '季度收入', value: 720000, unit: '$', aggregation: 'sum', decimals: 0,
       deltaPercent: 18.4, sparkline: [0, 65000, 132000, 280000, 368000, 455000, 640000, 720000],
       accent: '#34d399', cumulative: true,
       observations: seededRevenueObservations()
     }, {
-      id: 'metric-orders', label: '季度订单', value: 8000, unit: '单', decimals: 0,
+      id: 'metric-orders', label: '季度订单', value: 8000, unit: '单', aggregation: 'count', decimals: 0,
       deltaPercent: 12.6, sparkline: [0, 720, 1500, 3050, 4100, 5200, 7000, 8000],
       accent: '#22d3ee', cumulative: true
     }, {
-      id: 'metric-cost-per-order', label: '每单成本', value: 12.4, unit: '$ / 单', decimals: 2,
+      id: 'metric-cost-per-order', label: '每单成本', value: 12.4, unit: '$ / 单', aggregation: 'average', decimals: 2,
       deltaPercent: -4.2, sparkline: [16.2, 15.8, 15.1, 14.7, 14.1, 13.5, 12.9, 12.4],
       accent: '#f59e0b', observations: seededCostObservations()
     }]

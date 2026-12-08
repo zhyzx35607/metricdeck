@@ -50,11 +50,32 @@
       </svg>
     </div>
 
+    <section v-if="goalSummary" class="kpi-goal-progress" data-testid="kpi-goal-summary">
+      <div class="kpi-goal-heading">
+        <span>{{ goalSummary.label }}目标 {{ goalSummary.target }} {{ metric.unit }}</span>
+        <strong v-if="goalSummary.completionPercent !== null">{{ Math.round(goalSummary.completionPercent) }}%</strong>
+      </div>
+      <div
+        v-if="goalSummary.current !== null"
+        class="kpi-goal-ruler"
+        role="img"
+        :aria-label="`${goalSummary.label}当前值 ${goalSummary.current} ${metric.unit}，目标线 ${goalSummary.target} ${metric.unit}`"
+      >
+        <span class="kpi-goal-ruler-track" />
+        <span class="kpi-goal-target-line" :style="{ left: `${goalSummary.targetPosition}%` }" />
+        <span class="kpi-goal-current-marker" :style="{ left: `${goalSummary.currentPosition}%` }" />
+      </div>
+      <div v-if="goalSummary.current !== null" class="kpi-goal-legend">
+        <span>当前 {{ goalSummary.current }} {{ metric.unit }}</span>
+        <span>目标线 {{ goalSummary.target }} {{ metric.unit }}</span>
+      </div>
+      <p class="kpi-goal-gap" :data-reached="goalSummary.reached">
+        {{ goalSummary.gap }}<strong v-if="goalSummary.completionPercent !== null"> · 完成 {{ Math.round(goalSummary.completionPercent) }}%</strong>
+      </p>
+    </section>
+
     <div class="kpi-footer">
-      <span v-if="goalSummary" class="kpi-goal-summary" data-testid="kpi-goal-summary" :title="goalSummary.title">
-        {{ goalSummary.label }}目标 {{ goalSummary.target }} {{ metric.unit }} · {{ goalSummary.gap }}{{ goalSummary.completion }}
-      </span>
-      <span v-else class="footer-hint">{{ metric.cumulative ? '累计指标' : '当前指标值' }}</span>
+      <span class="footer-hint">{{ metric.cumulative ? '累计指标' : '当前指标值' }}</span>
       <button
         type="button"
         class="metric-detail-trigger"
@@ -170,22 +191,34 @@ const goalSummary = computed(() => {
   if (progress.current === null) gap = '暂无本期数据'
   else if (goal.direction === 'decrease') {
     gap = progress.gap > 0
-      ? `还需降低 ${amount(progress.gap)}`
-      : progress.gap < 0 ? `已低于目标 ${amount(Math.abs(progress.gap))}` : '已达标'
+      ? `超过上限 ${amount(progress.gap)}`
+      : progress.gap < 0 ? `已低于上限 ${amount(Math.abs(progress.gap))}` : '已达标'
   } else {
     gap = progress.gap > 0
       ? `还差 ${amount(progress.gap)}`
       : progress.gap < 0 ? `已超目标 ${amount(Math.abs(progress.gap))}` : '已达标'
   }
   const periodLabel = goal.period === 'week' ? '本周' : '本月'
+  const targetPosition = progress.current === null ? 50 : rulerPosition(progress.target, progress.current)
+  const currentPosition = progress.current === null ? 50 : rulerPosition(progress.current, progress.target)
   return {
     label: periodLabel,
     target: amount(goal.target),
     gap,
-    completion: progress.completionPercent === null ? '' : ` · ${Math.round(progress.completionPercent)}%`,
-    title: `${periodLabel}目标 ${amount(goal.target)} ${props.metric.unit}，${gap}`
+    current: progress.current === null ? null : amount(progress.current),
+    completionPercent: progress.completionPercent,
+    targetPosition,
+    currentPosition,
+    reached: progress.reached
   }
 })
+
+function rulerPosition(value: number, otherValue: number): number {
+  const lower = Math.min(value, otherValue)
+  const upper = Math.max(value, otherValue)
+  const padding = Math.max((upper - lower) * 0.15, Math.abs(upper) * 0.05, 1)
+  return 8 + ((value - (lower - padding)) / (upper - lower + padding * 2)) * 84
+}
 
 const trendStateClass = computed(() => {
   const positiveIsGood = !props.metric.inverseTrend
@@ -327,15 +360,19 @@ const maxSpark = computed(() => {
   padding-top: 7px;
 }
 
-.kpi-goal-summary {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 9px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.kpi-goal-progress { display: grid; gap: 3px; padding: 5px 8px; border-radius: 7px; background: var(--bg-subtle); color: var(--text-secondary); font-size: 9px; }
+.kpi-goal-heading, .kpi-goal-legend { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.kpi-goal-heading { color: var(--text-primary); font-weight: 650; }
+.kpi-goal-heading strong { color: var(--accent-primary); font-variant-numeric: tabular-nums; }
+.kpi-goal-ruler { position: relative; height: 10px; }
+.kpi-goal-ruler-track { position: absolute; top: 4px; left: 4%; right: 4%; height: 2px; border-radius: 2px; background: var(--grid-line); }
+.kpi-goal-target-line, .kpi-goal-current-marker { position: absolute; z-index: 1; transform: translateX(-50%); }
+.kpi-goal-target-line { top: 0; height: 10px; border-left: 2px dashed var(--accent-warning); }
+.kpi-goal-current-marker { top: 1px; width: 8px; height: 8px; border: 2px solid var(--bg-panel); border-radius: 50%; background: var(--accent-primary); }
+.kpi-goal-legend { color: var(--text-muted); font-size: 8px; font-variant-numeric: tabular-nums; }
+.kpi-goal-gap { margin: 0; color: var(--text-secondary); font-size: 9px; }
+.kpi-goal-gap[data-reached="true"] { color: var(--accent-success); }
+.kpi-goal-gap strong { color: var(--accent-primary); }
 
 .footer-range {
   font-variant-numeric: tabular-nums;

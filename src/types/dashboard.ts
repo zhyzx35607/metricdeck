@@ -11,6 +11,7 @@ export interface KpiMetric {
   label: string
   value: number | null
   unit: string
+  aggregation?: 'sum' | 'count' | 'average'
   decimals?: number
   deltaPercent: number
   inverseTrend?: boolean

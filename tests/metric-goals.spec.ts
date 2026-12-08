@@ -85,4 +85,18 @@ describe('指标目标进度', () => {
 
     expect(progress).toMatchObject({ current: 0, gap: 0, reached: true, completionPercent: null })
   })
+
+  it('提高型目标超额时保留超过 100% 的完成比例', () => {
+    const goal: MetricGoal = { metricId: 'orders', period: 'week', target: 100, direction: 'increase' }
+    const progress = calculateGoalProgress(goal, 150, [], '2026-12-08')
+
+    expect(progress).toMatchObject({ current: 150, gap: -50, reached: true, completionPercent: 150 })
+  })
+
+  it('降低型目标按上限差值判断，零上限不套用提高型比例', () => {
+    const goal: MetricGoal = { metricId: 'defect-rate', period: 'month', target: 0, direction: 'decrease' }
+    const progress = calculateGoalProgress(goal, 2.5, [], '2026-12-08')
+
+    expect(progress).toMatchObject({ current: 2.5, gap: 2.5, reached: false, completionPercent: null })
+  })
 })
