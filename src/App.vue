@@ -144,10 +144,10 @@
                 <p class="derived-metric-value">
                   {{ formatDerivedValue(metric) }} <span>{{ metric.unit }}</span>
                 </p>
-                <p class="derived-metric-formula">{{ formulaLabel(metric.id) }}</p>
-                <p v-if="formulaEvaluation(metric.id)?.numerator && formulaEvaluation(metric.id)?.denominator" class="derived-metric-ratio">
-                  {{ formulaEvaluation(metric.id)?.numerator?.label }} {{ formatOperand(formulaEvaluation(metric.id)?.numerator?.value) }}
-                  ÷ {{ formulaEvaluation(metric.id)?.denominator?.label }} {{ formatOperand(formulaEvaluation(metric.id)?.denominator?.value) }}
+                <p class="derived-metric-formula">{{ formulaLabel(metric.derivedDefinitionId ?? metric.id) }}</p>
+                <p v-if="formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.numerator && formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.denominator" class="derived-metric-ratio">
+                  {{ formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.numerator?.label }} {{ formatOperand(formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.numerator?.value) }}
+                  ÷ {{ formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.denominator?.label }} {{ formatOperand(formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.denominator?.value) }}
                 </p>
                 <p v-else class="derived-metric-ratio">缺少输入项，无法计算结果。</p>
               </div>
@@ -286,7 +286,8 @@ import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
 import BusinessEventEditor from './features/business-event-annotations/BusinessEventEditor.vue'
 import BusinessEventDetails from './features/business-event-annotations/BusinessEventDetails.vue'
 import { isBusinessEventDate, normalizeBusinessEventState, type BusinessEvent, type BusinessEventState } from './features/business-event-annotations/events'
-import { evaluateFormula, type FormulaEvaluation, type FormulaMetric } from './features/formula-builder/formula'
+import { evaluateFormula, type FormulaEvaluation } from './features/formula-builder/formula'
+import { toFormulaMetrics, withDerivedMetrics, withoutDerivedMetrics, type DerivedMetricDefinition, type DerivedMetricFormat } from './features/derived-metrics/metrics'
 import type { SnapshotMetric } from './features/csv-scorecards/snapshot'
 import { loadMetricGoals, saveMetricGoal, type MetricGoal } from './features/metric-goals/data/goal'
 import { validateDashboardJson } from './utils/validator'
@@ -303,18 +304,11 @@ import {
   triggerFileDownload
 } from './utils/snapshot'
 
-type DerivedMetricFormat = 'number' | 'currency' | 'percent'
-interface DerivedMetricDefinition {
-  id: string
-  label: string
-  formula: string
-  format: DerivedMetricFormat
-  scenarioId: string
-}
-
 const derivedMetricStorageKey = 'metricdeck.derived-metrics.v1'
 const businessEventStorageKey = 'metricdeck.business-events.v1'
 const businessEventDashboardStorageKey = 'metricdeck.business-event-dashboard.v1'
+let dashboardSnapshotSaveTimer: ReturnType<typeof setTimeout> | undefined
+let dashboardSnapshotMaxWaitTimer: ReturnType<typeof setTimeout> | undefined
 const derivedMetricDefinitions = ref<DerivedMetricDefinition[]>(loadDerivedMetricDefinitions())
 const savedBusinessEventStates = loadBusinessEventStates()
 const dataset = ref<DashboardDataset>(withDerivedMetrics(restoreBusinessEvents(loadBusinessEventDashboard()), derivedMetricDefinitions.value))
@@ -371,14 +365,14 @@ const selectedMetric = computed(() => dataset.value.kpis.find(metric => metric.i
 const activeGoalsOnDataset = computed(() => metricGoals.value.filter(goal => dataset.value.kpis.some(metric => metric.id === goal.metricId)))
 const scenarioDerivedMetrics = computed(() => {
   const ids = new Set(derivedMetricDefinitions.value.filter(item => item.scenarioId === dataset.value.id).map(item => item.id))
-  return dataset.value.kpis.filter(metric => ids.has(metric.id))
+  return dataset.value.kpis.filter(metric => metric.derivedDefinitionId && ids.has(metric.derivedDefinitionId))
 })
 const topKpiMetrics = computed(() => {
   const derivedIds = new Set(scenarioDerivedMetrics.value.map(metric => metric.id))
   return [...scenarioDerivedMetrics.value, ...dataset.value.kpis.filter(metric => !derivedIds.has(metric.id))].slice(0, 4)
 })
 const derivedViewMetrics = computed<SnapshotMetric[]>(() => scenarioDerivedMetrics.value.flatMap(metric => {
-  const definition = derivedMetricDefinitions.value.find(item => item.id === metric.id)
+  const definition = derivedMetricDefinitions.value.find(item => item.id === metric.derivedDefinitionId)
   if (!definition) return []
   const result = currentMetricFormula(definition)
   const multiplier = definition.format === 'percent' ? 100 : 1
@@ -436,23 +430,49 @@ function restoreBusinessEvents(source: DashboardDataset): DashboardDataset {
   return { ...source, businessEvents: normalizeBusinessEventState(source.businessEvents ?? savedBusinessEventStates[source.id]) }
 }
 
+function persistBusinessEventDashboard(): void {
+  localStorage.setItem(businessEventDashboardStorageKey, JSON.stringify(withoutDerivedMetrics(dataset.value)))
+}
+
+function flushBusinessEventDashboardSave(): void {
+  if (dashboardSnapshotSaveTimer) clearTimeout(dashboardSnapshotSaveTimer)
+  if (dashboardSnapshotMaxWaitTimer) clearTimeout(dashboardSnapshotMaxWaitTimer)
+  dashboardSnapshotSaveTimer = undefined
+  dashboardSnapshotMaxWaitTimer = undefined
+  try {
+    persistBusinessEventDashboard()
+  } catch {
+    businessEventMessage.value = '浏览器未能保存仪表盘，请导出 HTML 或数据集备份。'
+  }
+}
+
+function scheduleBusinessEventDashboardSave(): void {
+  if (dashboardSnapshotSaveTimer) clearTimeout(dashboardSnapshotSaveTimer)
+  dashboardSnapshotSaveTimer = setTimeout(flushBusinessEventDashboardSave, 400)
+  if (!dashboardSnapshotMaxWaitTimer) {
+    dashboardSnapshotMaxWaitTimer = setTimeout(flushBusinessEventDashboardSave, 2000)
+  }
+}
+
 function scenarioIdFor(source: DashboardDataset): ScenarioId {
   return Object.hasOwn(SCENARIO_PRESETS, source.id) ? source.id as ScenarioId : 'smart-campus'
 }
 
+watch(dataset, scheduleBusinessEventDashboardSave, { deep: true })
+
 watch(() => dataset.value.businessEvents, state => {
   savedBusinessEventStates[dataset.value.id] = normalizeBusinessEventState(state)
   try {
-    const derivedIds = new Set(derivedMetricDefinitions.value.map(metric => metric.id))
     localStorage.setItem(businessEventStorageKey, JSON.stringify(savedBusinessEventStates))
-    localStorage.setItem(businessEventDashboardStorageKey, JSON.stringify({
-      ...dataset.value,
-      kpis: dataset.value.kpis.filter(metric => !derivedIds.has(metric.id))
-    }))
+    persistBusinessEventDashboard()
   } catch {
     businessEventMessage.value = '浏览器未能保存业务事件，请导出 HTML 或数据集备份。'
   }
 }, { deep: true })
+
+onBeforeUnmount(() => {
+  if (dashboardSnapshotSaveTimer || dashboardSnapshotMaxWaitTimer) flushBusinessEventDashboardSave()
+})
 
 async function openBusinessEvents(event?: BusinessEvent): Promise<void> {
   selectedBusinessEventId.value = event?.id ?? ''
@@ -477,32 +497,6 @@ function locateBusinessEvent(event: BusinessEvent): void {
   businessEventDialog.value?.close()
 }
 
-function withDerivedMetrics(source: DashboardDataset, definitions: DerivedMetricDefinition[]): DashboardDataset {
-  const derivedIds = new Set(definitions.map(item => item.id))
-  const baseMetrics = source.kpis.filter(metric => !derivedIds.has(metric.id))
-  const kpis = [...baseMetrics]
-  for (const definition of definitions.filter(item => item.scenarioId === source.id)) {
-    const result = evaluateFormula(definition.formula, kpis)
-    if (result.error) continue
-    const multiplier = definition.format === 'percent' ? 100 : 1
-    kpis.push({
-      id: definition.id,
-      label: definition.label,
-      value: result.value === null ? null : result.value * multiplier,
-      unit: definition.format === 'currency' ? '$' : definition.format === 'percent' ? '%' : '',
-      decimals: definition.format === 'currency' ? 2 : definition.format === 'percent' ? 1 : 2,
-      deltaPercent: result.deltaPercent ?? 0,
-      sparkline: result.sparkline.map(value => value === null ? Number.NaN : value * multiplier),
-      accent: '#a78bfa'
-    })
-  }
-  return { ...source, kpis }
-}
-
-function toFormulaMetrics(metrics: KpiMetric[]): FormulaMetric[] {
-  return metrics.map(({ id, label, value, sparkline, unit }) => ({ id, label, value, sparkline, unit }))
-}
-
 function currentMetricFormula(definition: DerivedMetricDefinition): FormulaEvaluation {
   return evaluateFormula(definition.formula, toFormulaMetrics(dataset.value.kpis))
 }
@@ -515,7 +509,7 @@ function formulaEvaluation(metricId: string): FormulaEvaluation | undefined {
 function formulaLabel(metricId: string): string {
   const definition = derivedMetricDefinitions.value.find(item => item.id === metricId)
   if (!definition) return ''
-  const labels = new Map(dataset.value.kpis.map(metric => [metric.id, metric.label]))
+  const labels = new Map(dataset.value.kpis.map(metric => [metric.derivedDefinitionId ?? metric.id, metric.label]))
   return definition.formula.replace(/\{([^}]+)\}/g, (_reference, id: string) => labels.get(id) ?? `{${id}}`)
 }
 
@@ -537,7 +531,7 @@ function saveDerivedMetric(draft: { label: string; formula: string; format: Deri
   const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'metric'
   let id = `derived-${slug}`
   let suffix = 2
-  while (derivedMetricDefinitions.value.some(item => item.id === id)) {
+  while (derivedMetricDefinitions.value.some(item => item.id === id) || dataset.value.kpis.some(metric => metric.id === id)) {
     id = `derived-${slug}-${suffix}`
     suffix += 1
   }
@@ -750,11 +744,10 @@ function simulateTelemetryTick(): void {
   const ss = String(now.getUTCSeconds()).padStart(2, '0')
   liveClock.value = `${hh}:${mm}:${ss} UTC`
 
-  const next = JSON.parse(JSON.stringify(dataset.value)) as DashboardDataset
+  const next = withoutDerivedMetrics(JSON.parse(JSON.stringify(dataset.value)) as DashboardDataset)
   next.updatedAt = `${now.toISOString().slice(0, 19).replace('T', ' ')} UTC`
 
-  const derivedIds = new Set(derivedMetricDefinitions.value.map(item => item.id))
-  next.kpis = next.kpis.filter(metric => !derivedIds.has(metric.id)).map((kpi) => {
+  next.kpis = next.kpis.map((kpi) => {
     if (kpi.value === null) return kpi
     const jitter = (Math.random() - 0.46) * (kpi.value * 0.015)
     const decimals = kpi.decimals ?? 0

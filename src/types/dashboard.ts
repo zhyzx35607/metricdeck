@@ -20,6 +20,7 @@ export interface KpiMetric {
   accent?: string
   cumulative?: boolean
   observations?: Array<{ date: string; value: number }>
+  derivedDefinitionId?: string
 }
 
 export interface RoseSectorItem {
