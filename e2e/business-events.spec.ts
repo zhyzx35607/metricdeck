@@ -177,7 +177,21 @@ test('标注促销与发布事件，刷新后保留并离线导出', async ({ pa
   await expect(ordersChart.locator('.business-event-marker')).toHaveCount(0)
   await csvEditor.getByTestId('event-hidden').check()
   await page.reload()
-  await page.getByTestId('csv-scorecards-open').click()
+  const scorecardsOpen = page.getByTestId('csv-scorecards-open')
+  await scorecardsOpen.evaluate(element => {
+    const rect = element.getBoundingClientRect()
+    const style = getComputedStyle(element)
+    console.log('reload button state', JSON.stringify({
+      rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+      display: style.display,
+      visibility: style.visibility,
+      opacity: style.opacity,
+      disabled: (element as HTMLButtonElement).disabled,
+      animations: element.getAnimations().map(animation => animation.playState),
+      hit: document.elementsFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2).slice(0, 5).map(node => `${node.tagName}.${(node as HTMLElement).className}`)
+    }))
+  })
+  await scorecardsOpen.click({ timeout: 5000 })
   await page.getByTestId('dashboard-view-open').click()
   await page.locator('[data-testid^="dashboard-view-item-"]').filter({ hasText: '业务事件复盘' }).locator('.saved-view-select').click()
   await expect(page.getByTestId('business-event-editor').getByTestId('event-hidden')).toBeChecked()
@@ -212,5 +226,14 @@ test('标注促销与发布事件，刷新后保留并离线导出', async ({ pa
     expect(await offlineReport.locator('script[src],link[rel="stylesheet"],img[src^="http"]').count()).toBe(0)
     await offlineReport.close()
   }
+  await context.setOffline(false)
+
+  const savedViewEditor = page.getByTestId('business-event-editor')
+  await savedViewEditor.getByTestId('event-hidden').uncheck()
+  const savedPromotion = savedViewEditor.getByTestId('business-event-item').filter({ hasText: '三天促销' })
+  await expect(page.locator('[data-testid^="view-card-chart-"] .business-event-marker')).toHaveCount(1)
+  await savedPromotion.getByRole('button', { name: '删除' }).click()
+  await expect(savedPromotion).toHaveCount(0)
+  await expect(page.locator('[data-testid^="view-card-chart-"] .business-event-marker')).toHaveCount(0)
   expect(pageErrors).toEqual([])
 })
