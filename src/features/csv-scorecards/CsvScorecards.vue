@@ -28,6 +28,16 @@
           导出 HTML 报告
         </button>
         <button
+          v-if="!dashboardViewsOpen && !readOnlyShare"
+          class="back-button"
+          type="button"
+          data-testid="csv-export-trend"
+          :disabled="metrics.length === 0"
+          @click="exportTrendCsv"
+        >
+          下载趋势数据 CSV
+        </button>
+        <button
           v-if="table && !readOnlyShare"
           class="back-button"
           type="button"
@@ -53,6 +63,7 @@
           <a class="sample-link" href="/examples/subscription-metrics.csv" download>下载订阅指标样例</a>
           <a class="sample-link" href="/examples/region-month-sales.csv" download>下载地区月度销售样例</a>
           <a class="sample-link" href="/examples/period-comparison-sales.csv" download>下载周期比较销售样例</a>
+          <a class="sample-link" href="/examples/daily-moving-average.csv" download>下载移动平均样例</a>
         </div>
         <p v-if="fileName" class="file-name" data-testid="csv-file-name">{{ fileName }} · {{ table?.rows.length ?? 0 }} 行</p>
         <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
@@ -100,6 +111,21 @@
               <option :value="90">最近 90 天</option>
             </select>
           </div>
+          <div class="config-field">
+            <label for="csv-moving-average-window">移动平均线</label>
+            <select id="csv-moving-average-window" data-testid="csv-moving-average-window" v-model.number="movingAverageWindow" :disabled="aggregation === 'average'">
+              <option :value="0">不叠加</option>
+              <option :value="7">7 日</option>
+              <option :value="30">30 日</option>
+            </select>
+          </div>
+          <div class="config-field">
+            <label for="csv-missing-date-policy">缺失日期口径</label>
+            <select id="csv-missing-date-policy" data-testid="csv-missing-date-policy" v-model="missingDatePolicy">
+              <option value="leave">缺失日期留空</option>
+              <option value="zero">缺失日期补零</option>
+            </select>
+          </div>
           <div class="config-field measures-field">
             <span class="field-label">数值指标</span>
             <div v-if="measureColumns.length" class="measure-list">
@@ -115,6 +141,9 @@
             </div>
             <p v-else class="field-hint">没有识别到数值列。</p>
           </div>
+          <p class="field-hint smoothing-help" data-testid="moving-average-method">
+            {{ smoothingDescription }}
+          </p>
         </section>
 
         <section class="data-preview" aria-labelledby="preview-title">
@@ -233,25 +262,55 @@
             <article v-for="metric in metrics" :key="metric.column" class="trend-card" data-testid="scorecard-chart">
               <div class="section-heading trend-heading">
                 <div><p class="eyebrow">趋势 · {{ period }} 天</p><h2>{{ metric.column }}</h2></div>
-                <span>{{ metric.summary.trend.length }} 个数据点</span>
+                <span>{{ metric.chartTrend.length }} 个数据点</span>
               </div>
-              <svg v-if="metric.summary.trend.length" viewBox="0 0 640 220" role="img" :aria-label="`${metric.column}时间序列`">
+              <div v-if="movingAverageWindow && aggregation !== 'average'" class="trend-legend" aria-label="趋势图例">
+                <span><i class="raw-key" />原始每日{{ aggregationLabel }}</span>
+                <span><i class="average-key" />{{ movingAverageWindow }} 日移动平均</span>
+              </div>
+              <svg v-if="metric.chartTrend.length" viewBox="0 0 640 220" role="img" :aria-label="`${metric.column} 趋势图`">
                 <line class="chart-grid-line" x1="30" y1="32" x2="610" y2="32" />
                 <line class="chart-grid-line" x1="30" y1="104" x2="610" y2="104" />
                 <line class="chart-grid-line" x1="30" y1="176" x2="610" y2="176" />
-                <polyline class="chart-series" :points="chartPoints(metric.summary.trend)" />
+                <path class="chart-series" :d="chartPath(metric.chartTrend, 'value')" />
+                <path
+                  v-if="movingAverageWindow && aggregation !== 'average'"
+                  class="moving-average-series"
+                  data-testid="moving-average-series"
+                  :d="chartPath(metric.chartTrend, 'movingAverage')"
+                />
                 <circle
-                  v-for="(point, index) in metric.summary.trend"
-                  :key="`${point.label}-${index}`"
+                  v-for="point in metric.chartTrend.filter(point => point.value !== null)"
+                  :key="`${point.date}-raw`"
                   class="chart-dot"
-                  :cx="chartCoordinates(metric.summary.trend)[index]?.x"
-                  :cy="chartCoordinates(metric.summary.trend)[index]?.y"
+                  :data-date="point.date"
+                  :data-original-value="point.value"
+                  :data-moving-average="point.movingAverage ?? ''"
+                  :data-days-included="point.daysIncluded ?? 0"
+                  :cx="chartCoordinateFor(metric.chartTrend, point.date)?.x"
+                  :cy="chartCoordinateFor(metric.chartTrend, point.date)?.rawY"
                   r="4"
                 >
-                  <title>{{ point.label }} · {{ formatValue(point.value) }}</title>
+                  <title>{{ chartTooltip(point) }}</title>
                 </circle>
-                <text class="chart-axis-label" x="30" y="207">{{ metric.summary.trend[0]?.label }}</text>
-                <text class="chart-axis-label" x="610" y="207" text-anchor="end">{{ metric.summary.trend.at(-1)?.label }}</text>
+                <template v-if="movingAverageWindow && aggregation !== 'average'">
+                  <circle
+                    v-for="point in metric.chartTrend.filter(point => point.movingAverage !== null)"
+                    :key="`${point.date}-average`"
+                    class="chart-average-hit"
+                    :data-date="point.date"
+                    :data-original-value="point.value ?? ''"
+                    :data-moving-average="point.movingAverage"
+                    :data-days-included="point.daysIncluded"
+                    :cx="chartCoordinateFor(metric.chartTrend, point.date)?.x"
+                    :cy="chartCoordinateFor(metric.chartTrend, point.date)?.averageY"
+                    r="8"
+                  >
+                    <title>{{ chartTooltip(point) }}</title>
+                  </circle>
+                </template>
+                <text class="chart-axis-label" x="30" y="207">{{ metric.chartTrend[0]?.label }}</text>
+                <text class="chart-axis-label" x="610" y="207" text-anchor="end">{{ metric.chartTrend.at(-1)?.label }}</text>
               </svg>
               <p v-else class="no-chart-data">当前日期范围内没有数据。</p>
             </article>
@@ -311,16 +370,23 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import {
   dateColumns,
+  dateValue,
   numericColumns,
   parseCsv,
   summarizeMetric,
   type Aggregation,
   type CsvTable,
-  type ReportingPeriod,
-  type TrendPoint
+  type ReportingPeriod
 } from './data'
 import { buildScorecardSnapshot } from './snapshot'
-import type { SnapshotMetric } from './snapshot'
+import type { ScorecardSmoothing, ScorecardTrendPoint, SnapshotMetric } from './snapshot'
+import {
+  addMovingAverage,
+  aggregateDailyTrend,
+  type DailyTrendPoint,
+  type MissingDatePolicy,
+  type MovingAverageWindow
+} from '../trend-smoothing/calculations'
 import DashboardViews from '../dashboard-views/DashboardViews.vue'
 import { buildDashboardViewHtml } from '../dashboard-views/export'
 import PivotTable from '../pivot-table/PivotTable.vue'
@@ -357,6 +423,8 @@ const selectedMeasures = ref<string[]>([])
 const selectedDerivedMeasures = ref<string[]>([])
 const aggregation = ref<Aggregation>('sum')
 const period = ref<ReportingPeriod>(30)
+const movingAverageWindow = ref<0 | 7 | 30>(0)
+const missingDatePolicy = ref<MissingDatePolicy>('leave')
 const errorMessage = ref('')
 const saveStatus = ref('')
 const dashboardViewsOpen = ref(false)
@@ -372,6 +440,13 @@ const selectedTargetColumn = ref('')
 const viewStorageKey = 'metricdeck.dashboard-views.v1'
 const derivedMetrics = computed(() => props.derivedMetrics)
 const aggregationLabel = computed(() => aggregation.value === 'sum' ? '求和' : aggregation.value === 'count' ? '计数' : '平均值')
+const movingAverageEnabled = computed(() => movingAverageWindow.value !== 0 && aggregation.value !== 'average')
+const smoothingDescription = computed(() => {
+  if (aggregation.value === 'average') return '移动平均支持每日求和或计数；请将指标算法切换为其中一种后启用。'
+  if (!movingAverageWindow.value) return '先按日期列汇总每日求和或计数，再计算最近 7 日或 30 日的平均值。缺失日期可留空或按零计入；悬浮提示会显示窗口实际参与天数。'
+  const missingRule = missingDatePolicy.value === 'zero' ? '缺失日期按 0 计入分母' : '缺失日期不进入分子和分母'
+  return `口径：按 ${dateColumn.value} 每日${aggregationLabel.value}后，计算最近 ${movingAverageWindow.value} 个日历日的平均值；${missingRule}。不足完整窗口时按已有日期计算，并在悬浮提示显示参与天数。`
+})
 
 const measureColumns = computed(() => table.value
   ? numericColumns(table.value).filter((column) => column !== dateColumn.value)
@@ -381,7 +456,17 @@ const metrics = computed(() => {
   if (!table.value || !dateColumn.value) return []
   return selectedMeasures.value.flatMap((column) => {
     const summary = summarizeMetric(table.value!, dateColumn.value, column, aggregation.value, period.value)
-    return summary ? [{ column, summary }] : []
+    if (!summary) return []
+    const chartTrend = movingAverageEnabled.value
+      ? smoothedDailyTrend(table.value!, column, movingAverageWindow.value as MovingAverageWindow)
+      : summary.trend.map((point) => ({
+        date: point.label,
+        label: point.label,
+        value: point.value,
+        movingAverage: null,
+        daysIncluded: 0
+      }))
+    return [{ column, summary, chartTrend }]
   })
 })
 const selectedTargetMetric = computed(() => metrics.value.find(metric => metric.column === selectedTargetColumn.value))
@@ -486,6 +571,46 @@ function formatChange(value: number | null): string {
   if (value === null) return '无对比期数据'
   if (value === 0) return '较对比期持平 0.0%'
   return `较对比期${value > 0 ? '增长' : '下降'} ${value > 0 ? '+' : ''}${value.toFixed(1)}%`
+}
+
+function smoothedDailyTrend(
+  source: CsvTable,
+  column: string,
+  window: MovingAverageWindow
+): ScorecardTrendPoint[] {
+  const timestamps = source.rows.flatMap((row) => {
+    const timestamp = dateValue(row[dateColumn.value] ?? '')
+    return timestamp === null ? [] : [timestamp]
+  })
+  if (!timestamps.length) return []
+
+  const firstDate = Math.min(...timestamps)
+  const lastDate = Math.max(...timestamps)
+  const visibleStart = Math.max(firstDate, lastDate - (period.value - 1) * 86_400_000)
+  const calculationStart = Math.max(firstDate, visibleStart - (window - 1) * 86_400_000)
+  const dailyValues = aggregateDailyTrend(source, dateColumn.value, column, aggregation.value as 'sum' | 'count')
+  const byDate = new Map(dailyValues.map((point) => [point.date, point.value]))
+  const daily: DailyTrendPoint[] = []
+  for (let timestamp = calculationStart; timestamp <= lastDate; timestamp += 86_400_000) {
+    const date = new Date(timestamp).toISOString().slice(0, 10)
+    daily.push({ date, value: byDate.get(date) ?? null })
+  }
+
+  const smoothed = addMovingAverage(daily, window, missingDatePolicy.value)
+    .filter((point) => Date.parse(`${point.date}T00:00:00Z`) >= visibleStart)
+  if (!smoothed.some((point) => point.value !== null || point.movingAverage !== null)) return []
+  return smoothed
+    .map((point) => ({
+      ...point,
+      label: new Date(`${point.date}T00:00:00Z`).toLocaleDateString('zh-CN', {
+        month: 'short', day: 'numeric', timeZone: 'UTC'
+      })
+    }))
+}
+
+function csvCell(value: string | number): string {
+  const text = String(value)
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 }
 
 function targetMetricId(column: string): string {
@@ -675,19 +800,51 @@ function exportViewHtml(): void {
   window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
 }
 
-function chartCoordinates(points: TrendPoint[]): Array<{ x: number; y: number }> {
-  const values = points.map(({ value }) => value)
+function chartCoordinates(points: ScorecardTrendPoint[]): Array<{ x: number; rawY: number | null; averageY: number | null }> {
+  const values = points.flatMap(({ value, movingAverage }) => [value, movingAverage])
+    .filter((value): value is number => value !== null && Number.isFinite(value))
+  if (values.length === 0) {
+    return points.map((_, index) => ({
+      x: points.length === 1 ? 320 : 30 + (index / (points.length - 1)) * 580,
+      rawY: null,
+      averageY: null
+    }))
+  }
   const low = Math.min(...values)
   const high = Math.max(...values)
   const spread = high - low || Math.abs(high) || 1
-  return points.map(({ value }, index) => ({
+  return points.map((point, index) => ({
     x: points.length === 1 ? 320 : 30 + (index / (points.length - 1)) * 580,
-    y: 176 - ((value - low) / spread) * 136
+    rawY: point.value === null ? null : 176 - ((point.value - low) / spread) * 136,
+    averageY: point.movingAverage === null ? null : 176 - ((point.movingAverage - low) / spread) * 136
   }))
 }
 
-function chartPoints(points: TrendPoint[]): string {
-  return chartCoordinates(points).map(({ x, y }) => `${x},${y}`).join(' ')
+function chartCoordinateFor(points: ScorecardTrendPoint[], date: string) {
+  const index = points.findIndex((point) => point.date === date)
+  return index === -1 ? undefined : chartCoordinates(points)[index]
+}
+
+function chartPath(points: ScorecardTrendPoint[], series: 'value' | 'movingAverage'): string {
+  const coordinates = chartCoordinates(points)
+  let open = false
+  return coordinates.flatMap((coordinate) => {
+    const y = series === 'value' ? coordinate.rawY : coordinate.averageY
+    if (y === null) {
+      open = false
+      return []
+    }
+    const command = `${open ? 'L' : 'M'}${coordinate.x},${y}`
+    open = true
+    return [command]
+  }).join(' ')
+}
+
+function chartTooltip(point: ScorecardTrendPoint): string {
+  const original = point.value === null ? '缺失' : formatValue(point.value)
+  if (!movingAverageEnabled.value) return `${point.date} · 原值：${original}`
+  const average = point.movingAverage === null ? '暂无' : formatValue(point.movingAverage)
+  return `${point.date} · 原值：${original} · ${movingAverageWindow.value} 日移动平均：${average} · 参与计算：${point.daysIncluded} 天`
 }
 
 function exportSnapshot(): void {
@@ -707,11 +864,47 @@ function exportSnapshot(): void {
     periodEnd: item.progress.periodEnd,
     aggregation: item.goal.aggregation ?? aggregation.value
   }))
-  const html = buildScorecardSnapshot(title, fileName.value, aggregation.value, metrics.value, goals)
+  const smoothing: ScorecardSmoothing = {
+    window: movingAverageEnabled.value ? movingAverageWindow.value : 0,
+    missingDatePolicy: missingDatePolicy.value
+  }
+  const html = buildScorecardSnapshot(title, fileName.value, aggregation.value, metrics.value, goals, smoothing)
   const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = blobUrl
   link.download = `${safeFilename(title)}-scorecards.html`
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
+}
+
+function exportTrendCsv(): void {
+  if (!metrics.value.length) return
+  const policyLabel = missingDatePolicy.value === 'zero' ? '补零' : '留空'
+  const windowLabel = movingAverageEnabled.value ? `${movingAverageWindow.value} 日` : '未启用'
+  const rows: Array<Array<string | number>> = [[
+    '日期', '指标', '指标算法', '原始值', '移动平均窗口', '缺失日期口径', '移动平均值', '参与计算天数'
+  ]]
+  for (const metric of metrics.value) {
+    for (const point of metric.chartTrend) {
+      rows.push([
+        point.date,
+        metric.column,
+        aggregationLabel.value,
+        point.value ?? '',
+        windowLabel,
+        policyLabel,
+        movingAverageEnabled.value ? point.movingAverage ?? '' : '',
+        movingAverageEnabled.value ? point.daysIncluded : ''
+      ])
+    }
+  }
+  const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`
+  const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = blobUrl
+  link.download = `${safeFilename(fileName.value.replace(/\.csv$/i, '') || 'csv-scorecards')}-trend.csv`
   document.body.append(link)
   link.click()
   link.remove()
@@ -733,7 +926,9 @@ function persistDashboard(): void {
       selectedMeasures: selectedMeasures.value,
       selectedDerivedMeasures: selectedDerivedMeasures.value,
       aggregation: aggregation.value,
-      period: period.value
+      period: period.value,
+      movingAverageWindow: movingAverageWindow.value,
+      missingDatePolicy: missingDatePolicy.value
     }))
     saveStatus.value = '已保存在此设备。'
   } catch {
@@ -754,6 +949,8 @@ function restoreDashboard(): void {
       selectedDerivedMeasures?: string[]
       aggregation?: Aggregation
       period?: ReportingPeriod
+      movingAverageWindow?: 0 | 7 | 30
+      missingDatePolicy?: MissingDatePolicy
     }
     if (settings.version !== 1 || typeof settings.csvText !== 'string') return
     importCsv(settings.csvText, settings.fileName ?? 'saved-dashboard.csv')
@@ -764,6 +961,8 @@ function restoreDashboard(): void {
     selectedDerivedMeasures.value = (settings.selectedDerivedMeasures ?? []).filter(id => availableDerivedMeasures.has(id))
     if (settings.aggregation === 'average' || settings.aggregation === 'sum' || settings.aggregation === 'count') aggregation.value = settings.aggregation
     if (settings.period === 7 || settings.period === 30 || settings.period === 90) period.value = settings.period
+    if (settings.movingAverageWindow === 0 || settings.movingAverageWindow === 7 || settings.movingAverageWindow === 30) movingAverageWindow.value = settings.movingAverageWindow
+    if (settings.missingDatePolicy === 'leave' || settings.missingDatePolicy === 'zero') missingDatePolicy.value = settings.missingDatePolicy
     saveStatus.value = '已从此设备恢复。'
   } catch {
     saveStatus.value = '无法读取已保存的仪表盘。'
@@ -781,7 +980,7 @@ function restoreViews(): void {
   }
 }
 
-watch([csvText, dateColumn, selectedMeasures, selectedDerivedMeasures, aggregation, period], persistDashboard, { deep: true })
+watch([csvText, dateColumn, selectedMeasures, selectedDerivedMeasures, aggregation, period, movingAverageWindow, missingDatePolicy], persistDashboard, { deep: true })
 watch(dateColumn, () => {
   selectedMeasures.value = selectedMeasures.value.filter((column) => measureColumns.value.includes(column))
 })
@@ -905,7 +1104,7 @@ onMounted(restoreDashboard)
 .file-name { color: var(--csv-accent); }
 .error-message { color: var(--accent-danger, #fb7185); }
 
-.configuration-panel { display: grid; grid-template-columns: minmax(140px, 190px) minmax(120px, 160px) minmax(150px, 180px) minmax(300px, 1fr); align-items: start; gap: 18px; padding: 18px 20px; }
+.configuration-panel { display: grid; grid-template-columns: minmax(140px, 190px) minmax(120px, 160px) minmax(150px, 180px) minmax(130px, 160px) minmax(150px, 180px) minmax(300px, 1fr); align-items: start; gap: 18px; padding: 18px 20px; }
 .contribution-entry { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px 20px; }
 .contribution-entry h2 { margin: 2px 0 5px; font-size: 14px; }
 .contribution-entry p:last-child { margin: 0; color: var(--csv-muted); font-size: 12px; }
@@ -919,6 +1118,7 @@ onMounted(restoreDashboard)
 .measure-option input { width: 13px; height: 13px; margin: 0; accent-color: var(--csv-accent); }
 .measure-option span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .field-hint { margin: 0; color: var(--csv-muted); font-size: 12px; }
+.smoothing-help { grid-column: 1 / -1; line-height: 1.55; }
 
 .data-preview { padding: 16px 18px 12px; }
 .section-heading { gap: 12px; margin-bottom: 12px; }
@@ -952,7 +1152,13 @@ td { color: var(--csv-soft); }
 .trend-card svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart-grid-line { stroke: var(--grid-line, rgba(148, 163, 184, 0.12)); stroke-width: 1; }
 .chart-series { fill: none; stroke: var(--csv-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.moving-average-series { fill: none; stroke: #fbbf24; stroke-width: 3; stroke-dasharray: 8 5; stroke-linecap: round; stroke-linejoin: round; }
 .chart-dot { fill: var(--csv-accent-alt); stroke: var(--csv-panel); stroke-width: 2; }
+.chart-average-hit { fill: transparent; stroke: transparent; pointer-events: all; }
+.trend-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 0; color: var(--csv-muted); font-size: 10px; }
+.trend-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.trend-legend i { display: inline-block; width: 18px; border-top: 3px solid var(--csv-accent); }
+.trend-legend .average-key { border-top-style: dashed; border-color: #fbbf24; }
 .chart-axis-label { fill: var(--csv-muted); font-size: 10px; }
 .no-chart-data { margin: 22px 0; color: var(--csv-muted); font-size: 12px; }
 .empty-metrics { padding: 28px; text-align: center; }

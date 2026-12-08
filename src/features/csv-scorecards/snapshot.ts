@@ -1,5 +1,19 @@
 import type { Aggregation, MetricSummary } from './data'
 import type { GoalPeriod, ImprovementDirection, MetricAggregation } from '../metric-goals/data/goal'
+import type { MissingDatePolicy } from '../trend-smoothing/calculations'
+
+export interface ScorecardTrendPoint {
+  date: string
+  label: string
+  value: number | null
+  movingAverage: number | null
+  daysIncluded: number
+}
+
+export interface ScorecardSmoothing {
+  window: 0 | 7 | 30
+  missingDatePolicy: MissingDatePolicy
+}
 
 export interface SnapshotMetric {
   id?: string
@@ -7,6 +21,7 @@ export interface SnapshotMetric {
   summary: MetricSummary
   format?: 'number' | 'currency' | 'percent'
   currentValueMissing?: boolean
+  chartTrend?: ScorecardTrendPoint[]
 }
 
 export interface SnapshotTargetGoal {
@@ -29,9 +44,10 @@ export function buildScorecardSnapshot(
   sourceName: string,
   aggregation: Aggregation,
   metrics: SnapshotMetric[],
-  goals: SnapshotTargetGoal[] = []
+  goals: SnapshotTargetGoal[] = [],
+  smoothing: ScorecardSmoothing = { window: 0, missingDatePolicy: 'leave' }
 ): string {
-  const cards = metrics.map(({ column, summary }) => {
+  const cards = metrics.map(({ column, summary, chartTrend }) => {
     const current = formatValue(summary.currentValue)
     const previous = summary.previousValue === null ? '无对比期数据' : formatValue(summary.previousValue)
     const change = summary.changePercent === null
@@ -46,7 +62,7 @@ export function buildScorecardSnapshot(
       <p class="value">${current}</p>
       <p class="change">${escapeHtml(change)}</p>
       <div class="comparison"><span>${escapeHtml(summary.previousLabel)}</span><strong>${escapeHtml(previous)}</strong></div>
-      ${renderChart(column, summary)}
+      ${renderChart(column, summary, chartTrend, aggregation, smoothing)}
     </article>`
   }).join('\n')
   const goalCards = goals.map(goal => {
@@ -69,6 +85,13 @@ export function buildScorecardSnapshot(
     ? `<section class="goal-snapshot"><h2>指标目标进度</h2><div class="goal-grid">${goalCards}</div></section>`
     : ''
 
+  const smoothingLabel = smoothing.window
+    ? `${smoothing.window} 日移动平均 · 缺失日期${smoothing.missingDatePolicy === 'zero' ? '补零' : '留空'}`
+    : '未启用移动平均'
+  const smoothingMethod = smoothing.window
+    ? `每日${aggregationLabel(aggregation)}后计算最近 ${smoothing.window} 个日历日的均值；缺失日期${smoothing.missingDatePolicy === 'zero' ? '按 0 计入分母' : '不参与分子和分母'}，窗口内实际参与天数见图表提示。`
+    : '未启用移动平均。'
+
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -81,11 +104,13 @@ export function buildScorecardSnapshot(
     main{max-width:1440px;margin:auto}.masthead{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:28px}
     h1{font-size:clamp(28px,4vw,42px);margin:4px 0 8px}.eyebrow,.meta,.period,.prior{color:#91a4bd}.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase}
     .meta{text-align:right;font-size:13px;line-height:1.7}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}
+    .calculation-note{margin:-14px 0 18px;color:#91a4bd;font-size:12px;line-height:1.6;text-align:left}
     .metric{padding:22px;border:1px solid #263b54;border-radius:16px;background:rgba(15,28,47,.94);box-shadow:0 18px 42px #02061755;min-width:0}
     .metric-heading{display:flex;justify-content:space-between;align-items:center;margin:0 0 14px}.metric-heading h2{font-size:15px;font-weight:600;color:#a9bad0;margin:0}.metric-heading span{border:1px solid #263b54;border-radius:5px;padding:4px 6px;color:#91a4bd;font:700 9px ui-monospace,monospace}
     .value{font-size:38px;font-weight:720;letter-spacing:-.04em;margin:0 0 8px}
     .change{color:#22d3ee;font-size:14px;font-weight:650;margin:0 0 15px}.comparison{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid #263b54;color:#91a4bd;font-size:10px}.comparison strong{color:#a9bad0;font-size:12px}
-    .chart{width:100%;height:auto;display:block;margin-top:14px}.axis{stroke:#263b54;stroke-width:1}.line{fill:none;stroke:#22d3ee;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.dot{fill:#818cf8}
+    .chart{width:100%;height:auto;display:block;margin-top:14px}.axis{stroke:#263b54;stroke-width:1}.line{fill:none;stroke:#22d3ee;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.moving-average-series{fill:none;stroke:#fbbf24;stroke-width:3;stroke-dasharray:7 5;stroke-linecap:round;stroke-linejoin:round}.dot{fill:#818cf8}.average-hit{fill:transparent;stroke:transparent;pointer-events:all}
+    .chart-legend{display:flex;gap:14px;margin:8px 0 0;color:#91a4bd;font-size:10px}.chart-legend span{display:inline-flex;align-items:center;gap:6px}.chart-key{display:inline-block;width:18px;border-top:3px solid #22d3ee}.chart-key.average{border-top:3px dashed #fbbf24}
     .chart-label{fill:#91a4bd;font-size:11px}.footer{margin-top:24px;color:#71839a;font-size:12px}
     .goal-snapshot{margin-top:24px}.goal-snapshot h2{font-size:19px}.goal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
     .goal-card{padding:18px;border:1px solid #263b54;border-radius:14px;background:rgba(15,28,47,.94)}.goal-card h3{margin:0;font-size:15px}.goal-period,.goal-method{margin:5px 0;color:#91a4bd;font-size:10px}
@@ -97,8 +122,9 @@ export function buildScorecardSnapshot(
 <body>
   <main>
     <header class="masthead"><div><div class="eyebrow">MetricDeck · CSV 指标卡</div><h1>${escapeHtml(title)}</h1><div class="meta">${escapeHtml(metrics[0]?.summary.currentLabel ?? '')}<br>${escapeHtml(metrics[0]?.summary.previousLabel ?? '')}</div></div>
-      <div class="meta">数据来源：${escapeHtml(sourceName)}<br>指标算法：${aggregationLabel(aggregation)}<br>导出时间：${new Date().toLocaleString('zh-CN')}</div>
+      <div class="meta">数据来源：${escapeHtml(sourceName)}<br>指标算法：${aggregationLabel(aggregation)}<br>${escapeHtml(smoothingLabel)}<br>导出时间：${new Date().toLocaleString('zh-CN')}</div>
     </header>
+    <p class="calculation-note">计算口径：${escapeHtml(smoothingMethod)}</p>
     <section class="grid">${cards}</section>
     ${goalSection}
     <footer class="footer">本报告为独立 HTML 快照，可脱离 MetricDeck 和网络连接查看。</footer>
@@ -126,27 +152,75 @@ function aggregationLabel(aggregation: Aggregation): string {
   return '求和'
 }
 
-function renderChart(column: string, summary: MetricSummary): string {
-  const points = summary.trend
+function renderChart(
+  column: string,
+  summary: MetricSummary,
+  chartTrend: ScorecardTrendPoint[] | undefined,
+  aggregation: Aggregation,
+  smoothing: ScorecardSmoothing
+): string {
+  const enabled = smoothing.window > 0 && aggregation !== 'average'
+  const points: ScorecardTrendPoint[] = enabled && chartTrend?.length
+    ? chartTrend
+    : summary.trend.map((point) => ({
+      date: point.label,
+      label: point.label,
+      value: point.value,
+      movingAverage: null,
+      daysIncluded: 0
+    }))
   if (points.length === 0) return '<p class="prior">此日期范围内没有数据。</p>'
-  const values = points.map(({ value }) => value)
+  const values = points.flatMap(({ value, movingAverage }) => enabled ? [value, movingAverage] : [value])
+    .filter((value): value is number => value !== null && Number.isFinite(value))
   const low = Math.min(...values)
   const high = Math.max(...values)
   const spread = high - low || Math.abs(high) || 1
-  const coords = points.map(({ value }, index) => {
+  const coords = points.map((point, index) => {
     const x = points.length === 1 ? 320 : 24 + (index / (points.length - 1)) * 592
-    const y = 158 - ((value - low) / spread) * 124
-    return { x, y }
+    const y = (value: number | null): number | null => value === null ? null : 158 - ((value - low) / spread) * 124
+    return { x, rawY: y(point.value), averageY: y(enabled ? point.movingAverage : null) }
   })
-  const line = coords.map(({ x, y }) => `${x},${y}`).join(' ')
+  const line = snapshotPath(coords, 'rawY')
+  const averageLine = enabled ? snapshotPath(coords, 'averageY') : ''
+  const legend = enabled
+    ? `<div class="chart-legend"><span><i class="chart-key"></i>原始每日${aggregationLabel(aggregation)}</span><span><i class="chart-key average"></i>${smoothing.window} 日移动平均</span></div>`
+    : ''
   const start = points[0]!.label
   const end = points.at(-1)!.label
-  const dots = coords.map(({ x, y }, index) => `<circle class="dot" cx="${x}" cy="${y}" r="4"><title>${escapeHtml(formatValue(points[index]!.value))}</title></circle>`).join('')
-  return `<svg class="chart" viewBox="0 0 640 198" role="img" aria-label="${escapeHtml(column)}时间序列">
+  const dots = coords.map((point, index) => {
+    const value = points[index]!
+    const title = snapshotTooltip(value, smoothing)
+    return `${point.rawY === null ? '' : `<circle class="dot" cx="${point.x}" cy="${point.rawY}" r="4"><title>${escapeHtml(title)}</title></circle>`}${point.averageY === null ? '' : `<circle class="average-hit" cx="${point.x}" cy="${point.averageY}" r="7"><title>${escapeHtml(title)}</title></circle>`}`
+  }).join('')
+  return `${legend}<svg class="chart" viewBox="0 0 640 198" role="img" aria-label="${escapeHtml(column)} 趋势图">
     <line class="axis" x1="24" y1="34" x2="616" y2="34"/><line class="axis" x1="24" y1="96" x2="616" y2="96"/><line class="axis" x1="24" y1="158" x2="616" y2="158"/>
-    <polyline class="line" points="${line}"/>${dots}
+    <path class="line" d="${line}"/>${enabled ? `<path class="moving-average-series" d="${averageLine}"/>` : ''}${dots}
     <text class="chart-label" x="24" y="188">${escapeHtml(start)}</text><text class="chart-label" x="616" y="188" text-anchor="end">${escapeHtml(end)}</text>
   </svg>`
+}
+
+function snapshotPath(
+  coordinates: Array<{ x: number; rawY: number | null; averageY: number | null }>,
+  key: 'rawY' | 'averageY'
+): string {
+  let open = false
+  return coordinates.flatMap((point) => {
+    const y = point[key]
+    if (y === null) {
+      open = false
+      return []
+    }
+    const command = `${open ? 'L' : 'M'}${point.x},${y}`
+    open = true
+    return [command]
+  }).join(' ')
+}
+
+function snapshotTooltip(point: ScorecardTrendPoint, smoothing: ScorecardSmoothing): string {
+  const original = point.value === null ? '缺失' : formatValue(point.value)
+  if (!smoothing.window) return `${point.date} · 原值：${original}`
+  const average = point.movingAverage === null ? '暂无' : formatValue(point.movingAverage)
+  return `${point.date} · 原值：${original} · ${smoothing.window} 日移动平均：${average} · 参与计算：${point.daysIncluded} 天`
 }
 
 function formatValue(value: number): string {
