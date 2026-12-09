@@ -46,6 +46,7 @@ test('从工作台创建仪表盘，应用日期与提醒筛选，导出所选�
   await page.getByTestId('open-studio-btn').click()
   await expect(studioDrawer).toBeVisible()
   const jsonEditor = page.getByTestId('json-editor-textarea')
+  await jsonEditor.scrollIntoViewIfNeeded()
   const sample = JSON.parse(await jsonEditor.inputValue()) as {
     trend: { points: Array<{ timestamp: string }> }
     updatedAt: string
