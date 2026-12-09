@@ -44,20 +44,48 @@ test('旧版数值预警与严重阈值仍可独立配置', async ({ page }) => 
   await expect(summary).toContainText('所有指标状态正常')
 })
 
-test('收入阈值会显示当前触发值、越界趋势点，并可从异常摘要跳转趋势', async ({ page }) => {
+test('收入阈值支持边界判断、按日期查看上下限触发、删除及保存后重开', async ({ page }) => {
   await page.goto('/')
   await page.getByTestId('scenario-revenue-example').click()
   await page.getByTestId('threshold-config-toggle').click()
 
   const lower = page.getByTestId('threshold-lower-metric-revenue')
   const upper = page.getByTestId('threshold-upper-metric-revenue')
-  await lower.fill('700000')
-  await upper.fill('710000')
-
   const alertItem = page.getByTestId('metric-alert-item-metric-revenue')
+  const triggerPoints = page.getByTestId(/^threshold-trigger-metric-revenue-/)
+  const triggeredPoint = page.getByTestId('threshold-trigger-metric-revenue-7')
+  const upperTriggerDescription = /2026-12-09.*720,000.*710,000/
+
+  await upper.fill('720000')
+  await expect(alertItem).toHaveCount(0)
+  await expect(triggerPoints).toHaveCount(0)
+
+  await upper.fill('710000')
   await expect(alertItem).toContainText('720,000')
   await expect(alertItem).toContainText('710,000')
   await expect(alertItem).toContainText('高于上限')
+  await alertItem.click()
+  await expect(page.getByTestId('spark-trend-chart')).toContainText('季度收入')
+  await expect(triggeredPoint).toBeVisible()
+  await expect(triggeredPoint).toHaveAttribute('aria-label', upperTriggerDescription)
+
+  await upper.fill('')
+  await lower.fill('720000')
+  await expect(alertItem).toHaveCount(0)
+  await expect(triggeredPoint).toHaveCount(0)
+  await lower.fill('730000')
+  await expect(alertItem).toContainText('低于下限')
+  await expect(triggeredPoint).toBeVisible()
+  await expect(triggeredPoint).toHaveAttribute('aria-label', /2026-12-09.*720,000.*730,000/)
+
+  await page.getByTestId('threshold-delete-metric-revenue').click()
+  await expect(lower).toHaveValue('')
+  await expect(upper).toHaveValue('')
+  await expect(alertItem).toHaveCount(0)
+  await expect(triggerPoints).toHaveCount(0)
+
+  await lower.fill('700000')
+  await upper.fill('710000')
 
   await page.waitForFunction(() => {
     const saved = localStorage.getItem('metricdeck.business-event-dashboard.v1')
@@ -68,20 +96,19 @@ test('收入阈值会显示当前触发值、越界趋势点，并可从异常�
   })
   await page.reload()
 
-  await expect(page.getByTestId('metric-alert-item-metric-revenue')).toContainText('720,000')
+  await expect(alertItem).toContainText('720,000')
   await page.getByTestId('threshold-config-toggle').click()
-  await expect(page.getByTestId('threshold-lower-metric-revenue')).toHaveValue('700000')
-  await expect(page.getByTestId('threshold-upper-metric-revenue')).toHaveValue('710000')
+  await expect(lower).toHaveValue('700000')
+  await expect(upper).toHaveValue('710000')
 
-  await page.getByTestId('metric-alert-item-metric-revenue').click()
+  await alertItem.click()
   await expect(page.getByTestId('spark-trend-chart')).toContainText('季度收入')
-  const triggeredPoint = page.getByTestId('threshold-trigger-metric-revenue-7')
   await expect(triggeredPoint).toBeVisible()
-  await expect(triggeredPoint).toContainText('720,000')
-  await expect(triggeredPoint).toContainText('710,000')
+  await expect(triggeredPoint).toHaveAttribute('aria-label', upperTriggerDescription)
 
-  await page.getByTestId('threshold-lower-metric-revenue').fill('')
-  await page.getByTestId('threshold-upper-metric-revenue').fill('')
-  await expect(page.getByTestId('metric-alert-item-metric-revenue')).toHaveCount(0)
+  await lower.fill('')
+  await upper.fill('')
+  await expect(alertItem).toHaveCount(0)
+  await expect(triggerPoints).toHaveCount(0)
   await expect(page.getByTestId('metric-alert-summary')).toContainText('所有指标状态正常')
 })

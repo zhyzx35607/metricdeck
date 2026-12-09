@@ -135,6 +135,7 @@
             :top-reason="topAlertReason"
             :latest-transition="latestAlertTransition"
             @update-rule="updateMetricRule"
+            @delete-rule="deleteMetricRule"
             @focus-alert="openAlertTrend"
             @add-annotation="addAnnotation"
             @export-annotations="handleExportAnnotations"
@@ -925,6 +926,13 @@ function updateMetricRule(rule: MetricThresholdRule): void {
   if (index >= 0) rules[index] = rule
   else rules.push(rule)
   dataset.value = { ...dataset.value, metricThresholds: rules }
+}
+
+function deleteMetricRule(metricId: string): void {
+  dataset.value = {
+    ...dataset.value,
+    metricThresholds: metricRules.value.filter(rule => rule.metricId !== metricId)
+  }
 }
 
 function addAnnotation(annotation: Omit<MetricAnnotation, 'id'>): void {

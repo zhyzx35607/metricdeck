@@ -918,14 +918,14 @@ export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
       secondaryUnit: '单',
       warningThreshold: 700000,
       points: [
-        { timestamp: '期初', primary: 0, secondary: 0 },
-        { timestamp: '进度 1', primary: 65000, secondary: 720 },
-        { timestamp: '进度 2', primary: 132000, secondary: 1500 },
-        { timestamp: '进度 3', primary: 280000, secondary: 3050 },
-        { timestamp: '进度 4', primary: 368000, secondary: 4100 },
-        { timestamp: '进度 5', primary: 455000, secondary: 5200 },
-        { timestamp: '进度 6', primary: 640000, secondary: 7000 },
-        { timestamp: '当前', primary: 720000, secondary: 8000 }
+        { timestamp: '2026-10-01', primary: 0, secondary: 0 },
+        { timestamp: '2026-10-11', primary: 65000, secondary: 720 },
+        { timestamp: '2026-10-21', primary: 132000, secondary: 1500 },
+        { timestamp: '2026-11-01', primary: 280000, secondary: 3050 },
+        { timestamp: '2026-11-11', primary: 368000, secondary: 4100 },
+        { timestamp: '2026-11-21', primary: 455000, secondary: 5200 },
+        { timestamp: '2026-12-01', primary: 640000, secondary: 7000 },
+        { timestamp: '2026-12-09', primary: 720000, secondary: 8000 }
       ]
     }
   }

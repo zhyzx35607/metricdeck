@@ -129,19 +129,6 @@
             class="point-secondary"
           />
 
-          <g
-            v-for="marker in thresholdMarkers[coord.index]"
-            :key="marker.metricId"
-            :data-testid="`threshold-trigger-${marker.metricId}-${coord.index}`"
-            :aria-label="marker.description"
-            class="threshold-trigger"
-            :class="{ 'is-focused': marker.metricId === focusedMetricId && focusedPointIndex === coord.index }"
-          >
-            <title>{{ marker.description }}</title>
-            <circle :cx="coord.x" :cy="marker.y" r="7" class="threshold-trigger-ring" />
-            <circle :cx="coord.x" :cy="marker.y" r="3" class="threshold-trigger-center" />
-          </g>
-
           <!-- Invisible hit column for smooth crosshair hover -->
           <rect
             :x="coord.x - hitColumnWidth / 2"
@@ -153,6 +140,24 @@
             data-testid="trend-hit-column"
             @mouseenter="activeIndex = coord.index"
           />
+
+          <g
+            v-for="marker in thresholdMarkers[coord.index]"
+            :key="marker.metricId"
+            :data-testid="`threshold-trigger-${marker.metricId}-${coord.index}`"
+            :aria-label="marker.description"
+            role="button"
+            tabindex="0"
+            class="threshold-trigger"
+            :class="{ 'is-focused': marker.metricId === focusedMetricId && focusedPointIndex === coord.index }"
+            @click.stop="activeIndex = coord.index"
+            @keydown.enter.prevent="activeIndex = coord.index"
+            @keydown.space.prevent="activeIndex = coord.index"
+          >
+            <title>{{ marker.description }}</title>
+            <circle :cx="coord.x" :cy="marker.y" r="7" class="threshold-trigger-ring" />
+            <circle :cx="coord.x" :cy="marker.y" r="3" class="threshold-trigger-center" />
+          </g>
         </g>
 
         <g v-for="marker in annotationMarkers" :key="marker.annotation.id" data-testid="chart-annotation-marker">
@@ -193,7 +198,7 @@
         :style="tooltipStyle"
         data-testid="trend-tooltip"
       >
-        <div class="tt-time">{{ activeCoord.timestamp }} 时段</div>
+        <div class="tt-time">{{ activeCoord.timestamp }}</div>
         <div class="tt-row">
           <span>{{ config.primaryLabel }}:</span>
           <strong :class="{ 'breach-text': (!singleSeries && activeCoord.primaryValue >= config.warningThreshold) || activeThresholdMarkers.some(marker => marker.series === 'primary') }">
@@ -285,6 +290,11 @@ const geometry = computed(() =>
   })
 )
 
+function displayThresholdValue(value: number, unit: string): string {
+  const formatted = value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+  return unit === '%' ? `${formatted}${unit}` : `${formatted}${unit ? ` ${unit}` : ''}`
+}
+
 const thresholdMarkers = computed(() => {
   const rules = props.metricIds.map(metricId => props.thresholdRules.find(rule =>
     rule.metricId === metricId && rule.type === 'numeric' && (rule.lowerBound !== undefined || rule.upperBound !== undefined)
@@ -316,7 +326,7 @@ const thresholdMarkers = computed(() => {
       series: series.series,
       metricId: series.metricId,
       y: series.y,
-      description: `${series.label} · ${result.reason}`
+      description: `${coord.timestamp} · ${series.label} · 实际值 ${displayThresholdValue(series.value, series.unit)} · ${result.reason}`
     }]
   }))
 })
@@ -521,7 +531,8 @@ const tooltipStyle = computed(() => {
 }
 
 .threshold-trigger {
-  pointer-events: none;
+  cursor: pointer;
+  pointer-events: all;
 }
 
 .threshold-trigger-ring {
@@ -534,6 +545,7 @@ const tooltipStyle = computed(() => {
   fill: var(--accent-danger);
 }
 .threshold-trigger.is-focused .threshold-trigger-ring { stroke-width: 3; r: 9px; }
+.threshold-trigger:focus-visible .threshold-trigger-ring { stroke-width: 3; r: 9px; }
 
 .threshold-trigger-reason {
   margin: 6px 0 0;
