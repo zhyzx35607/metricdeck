@@ -29,6 +29,7 @@
     "lint": "eslint --quiet src tests e2e",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:business-events": "playwright test e2e/business-events.spec.ts",
     "smoke:metric-targets": "node scripts/smoke-metric-targets.mjs"
   },
   "dependencies": {

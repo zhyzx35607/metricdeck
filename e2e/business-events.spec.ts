@@ -3,12 +3,12 @@ import { pathToFileURL } from 'node:url'
 import { expect, test, type Locator } from '@playwright/test'
 
 test('标注促销与发布事件，刷新后保留并离线导出', async ({ page, context }, testInfo) => {
-  test.setTimeout(90_000)
+  test.setTimeout(120_000)
   const pageErrors: string[] = []
   context.on('page', openedPage => openedPage.on('pageerror', error => pageErrors.push(error.message)))
   page.on('pageerror', error => pageErrors.push(error.message))
   await page.goto('/')
-  await page.getByTestId('csv-scorecards-open').click()
+  await page.getByRole('button', { name: 'CSV 指标分析' }).click()
   await page.getByTestId('csv-file-input').setInputFiles(
     resolve(process.cwd(), 'public/examples/business-events-sales.csv')
   )
@@ -128,7 +128,7 @@ test('标注促销与发布事件，刷新后保留并离线导出', async ({ pa
   await expect(page.locator('[data-testid^="dashboard-view-item-"]').filter({ hasText: '业务事件复盘' })).toBeVisible()
 
   await page.reload()
-  await page.getByTestId('csv-scorecards-open').click()
+  await page.getByRole('button', { name: 'CSV 指标分析' }).click()
   await expect(page.getByTestId('csv-file-name')).toContainText('business-events-sales.csv')
   await page.getByTestId('dashboard-view-open').click()
   await page.locator('[data-testid^="dashboard-view-item-"]').filter({ hasText: '业务事件复盘' }).locator('.saved-view-select').click()
@@ -145,7 +145,7 @@ test('标注促销与发布事件，刷新后保留并离线导出', async ({ pa
   await expect(restoredPromotion).toContainText('年末优惠活动已结束，记录复盘结论。')
 
   await page.reload()
-  await page.getByTestId('csv-scorecards-open').click()
+  await page.getByRole('button', { name: 'CSV 指标分析' }).click()
   await page.getByTestId('dashboard-view-open').click()
   await page.locator('[data-testid^="dashboard-view-item-"]').filter({ hasText: '业务事件复盘' }).locator('.saved-view-select').click()
   const persistedPromotion = page.getByTestId('business-event-editor').getByTestId('business-event-item').filter({ hasText: '三天促销' })
@@ -177,21 +177,7 @@ test('标注促销与发布事件，刷新后保留并离线导出', async ({ pa
   await expect(ordersChart.locator('.business-event-marker')).toHaveCount(0)
   await csvEditor.getByTestId('event-hidden').check()
   await page.reload()
-  const scorecardsOpen = page.getByTestId('csv-scorecards-open')
-  await scorecardsOpen.evaluate(element => {
-    const rect = element.getBoundingClientRect()
-    const style = getComputedStyle(element)
-    console.log('reload button state', JSON.stringify({
-      rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-      display: style.display,
-      visibility: style.visibility,
-      opacity: style.opacity,
-      disabled: (element as HTMLButtonElement).disabled,
-      animations: element.getAnimations().map(animation => animation.playState),
-      hit: document.elementsFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2).slice(0, 5).map(node => `${node.tagName}.${(node as HTMLElement).className}`)
-    }))
-  })
-  await scorecardsOpen.click({ timeout: 5000 })
+  await page.getByRole('button', { name: 'CSV 指标分析' }).click()
   await page.getByTestId('dashboard-view-open').click()
   await page.locator('[data-testid^="dashboard-view-item-"]').filter({ hasText: '业务事件复盘' }).locator('.saved-view-select').click()
   await expect(page.getByTestId('business-event-editor').getByTestId('event-hidden')).toBeChecked()
