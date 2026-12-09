@@ -38,6 +38,18 @@ describe('业务事件标记', () => {
     expect(promotion!.endX - promotion!.startX).toBeGreaterThan(0)
   })
 
+  it('按不规则观测日期的间隔插值缺失日期事件区间', () => {
+    const sparsePoints = [
+      { date: '2026-06-01', x: 100 },
+      { date: '2026-06-11', x: 200 },
+      { date: '2026-06-21', x: 300 }
+    ]
+    const promotion = { ...events[0]!, startDate: '2026-06-04', endDate: '2026-06-08' }
+    const [marker] = businessEventMarkers([promotion], sparsePoints, { left: 50, right: 350 }, ['revenue'])
+
+    expect(marker).toMatchObject({ range: true, startX: 125, endX: 175 })
+  })
+
   it('清理无效持久化事件，并在离线导出中保留标记、说明和定位入口', () => {
     const state = normalizeBusinessEventState({ events: [...events, { ...events[0], id: 'sale', title: '重复' }, { ...events[1], id: 'bad', startDate: '2026-02-30' }], hidden: true })
     const points = Array.from({ length: 5 }, (_, index) => ({ date: `2026-06-0${index + 1}`, x: 100 + index * 100 }))
