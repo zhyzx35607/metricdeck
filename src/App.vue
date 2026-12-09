@@ -1,6 +1,12 @@
 <template>
-  <div class="metricdeck-root" :data-theme="themeMode"><slot name="compat" />
-    <CsvScorecards v-if="csvScorecardsOpen" :derived-metrics="derivedViewMetrics" @close="closeCsvScorecards" />
+  <div class="metricdeck-root" :data-theme="dashboardShareSnapshot?.theme ?? themeMode"><slot name="compat" />
+    <DashboardShareSnapshotView v-if="dashboardShareRoute && dashboardShareSnapshot" :snapshot="dashboardShareSnapshot" />
+    <main v-else-if="dashboardShareRoute" class="snapshot-unavailable" data-testid="dashboard-share-unavailable">
+      <h1>此只读分享链接无效或已撤销</h1>
+      <p>请向发布者索取有效的仪表盘分享链接。</p>
+      <a href="#">返回 MetricDeck</a>
+    </main>
+    <CsvScorecards v-else-if="csvScorecardsOpen" :derived-metrics="derivedViewMetrics" @close="closeCsvScorecards" />
     <template v-else>
     <AutoScaleStage
       :mode="scaleMode"
@@ -89,6 +95,10 @@
                 业务事件{{ focusedBusinessEvent ? '（已定位）' : '' }}
               </button>
 
+              <button type="button" class="ctrl-btn" data-testid="dashboard-snapshot-open" @click="openDashboardSnapshotPanel">
+                分享快照
+              </button>
+
               <button type="button" class="ctrl-btn" aria-label="键盘快捷键" @click="help?.showModal()">?</button>
               <button type="button" class="ctrl-btn" data-testid="edit-mode-toggle" @click="editMode = !editMode">{{ editMode ? '完成编辑' : '编辑布局' }}</button>
               <button
@@ -171,7 +181,7 @@
             </article>
           </section>
 
-          <LayoutEditor :editing="editMode" :scenario="String(dataset.id)">
+          <LayoutEditor ref="layoutEditor" :editing="editMode" :scenario="String(dataset.id)">
             <template #default="{ kind }">
               <component :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" @clear-focus="focusedTrendMetricId = ''" />
             </template>
@@ -237,6 +247,18 @@
       <BusinessEventDetails :event="selectedBusinessEvent" @close="selectedBusinessEventId = ''" />
       <BusinessEventEditor v-model="businessEvents" :metrics="businessEventMetrics" :default-date="calendarTrendPoints.at(-1)?.date" @locate="locateBusinessEvent" />
     </dialog>
+    <dialog ref="dashboardSnapshotDialog" class="dashboard-snapshot-dialog" aria-labelledby="snapshot-panel-title" data-testid="dashboard-snapshot-dialog">
+      <SnapshotPanel
+        :draft="dashboardShareDraft"
+        :snapshots="dashboardShareSnapshots"
+        @publish="publishDashboardShareSnapshot"
+        @update="updateDashboardShareSnapshot"
+        @duplicate="duplicateDashboardShareSnapshot"
+        @revoke="revokeDashboardShareSnapshot"
+        @close="dashboardSnapshotDialog?.close()"
+      />
+      <p v-if="dashboardShareMessage" class="dashboard-snapshot-message" role="status">{{ dashboardShareMessage }}</p>
+    </dialog>
     <LiveStudioDrawer
       :open="drawerOpen"
       :dataset="dataset"
@@ -285,7 +307,7 @@ import BoxDistributionChart from './components/charts/BoxDistributionChart.vue'
 import GaugeClusterCard from './components/charts/GaugeClusterCard.vue'
 import LayoutEditor from './components/studio/LayoutEditor.vue'
 import { startTelemetry, streamUrl } from './services/telemetryStream'
-import { chartNames, type ChartKind } from './utils/layout'
+import { chartNames, defaultLayout, type ChartKind } from './utils/layout'
 import type { ConnectionStatus, TelemetrySource } from './services/telemetryStream'
 import DonutRoseChart from './components/charts/DonutRoseChart.vue'
 import KpiTickerCard from './components/charts/KpiTickerCard.vue'
@@ -299,6 +321,16 @@ import MetricGoalPanel from './features/metric-goals/ui/MetricGoalPanel.vue'
 import MetricGoalCard from './features/metric-goals/ui/MetricGoalCard.vue'
 import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
 import DashboardPdfExport, { type DashboardPdfChart } from './features/dashboard-pdf-export/DashboardPdfExport.vue'
+import SnapshotPanel from './features/dashboard-share-snapshot/SnapshotPanel.vue'
+import DashboardShareSnapshotView from './features/dashboard-share-snapshot/DashboardShareSnapshotView.vue'
+import {
+  deserializeDashboardShareSnapshot,
+  loadDashboardShareSnapshots,
+  revokeDashboardShareSnapshot as revokeStoredDashboardShareSnapshot,
+  saveDashboardShareSnapshot,
+  type DashboardShareSnapshot,
+  type DashboardShareSnapshotDraft
+} from './features/dashboard-share-snapshot/snapshot'
 import BusinessEventEditor from './features/business-event-annotations/BusinessEventEditor.vue'
 import BusinessEventDetails from './features/business-event-annotations/BusinessEventDetails.vue'
 import { isBusinessEventDate, normalizeBusinessEventState, type BusinessEvent, type BusinessEventState } from './features/business-event-annotations/events'
@@ -330,6 +362,15 @@ const derivedMetricDefinitions = ref<DerivedMetricDefinition[]>(loadDerivedMetri
 const savedBusinessEventStates = loadBusinessEventStates()
 const dataset = ref<DashboardDataset>(withDerivedMetrics(restoreBusinessEvents(loadBusinessEventDashboard()), derivedMetricDefinitions.value))
 const activeScenario = ref<ScenarioId>(scenarioIdFor(dataset.value))
+const dashboardShareRoute = ref(typeof window !== 'undefined' && window.location.hash.startsWith('#dashboard-share='))
+const dashboardShareSnapshot = ref<DashboardShareSnapshot | null>(dashboardShareRoute.value && typeof window !== 'undefined'
+  ? deserializeDashboardShareSnapshot(window.location.hash)
+  : null)
+const dashboardShareSnapshots = ref<DashboardShareSnapshot[]>(loadDashboardShareSnapshots())
+const dashboardShareDraft = ref<DashboardShareSnapshotDraft>({
+  dateRange: '', dataset: dataset.value, theme: 'cyber-dark', layout: [], filters: {}
+})
+const dashboardShareMessage = ref('')
 const csvScorecardsOpen = ref(typeof window !== 'undefined' && window.location.hash.startsWith('#dashboard-view='))
 const themeMode = ref<ThemeMode>('cyber-dark')
 const scaleMode = ref<ScaleMode>('fit')
@@ -344,6 +385,8 @@ const editMode = ref(false)
 const help = ref<HTMLDialogElement>()
 const metricDetailDialog = ref<HTMLDialogElement>()
 const businessEventDialog = ref<HTMLDialogElement>()
+const dashboardSnapshotDialog = ref<HTMLDialogElement>()
+const layoutEditor = ref<InstanceType<typeof LayoutEditor>>()
 const selectedBusinessEventId = ref('')
 const focusedBusinessEventId = ref('')
 const focusedTrendMetricId = ref('')
@@ -679,6 +722,65 @@ function reportDateRange(): string {
   return `数据日期：${snapshotDate}（${first} 至 ${last}）`
 }
 
+function createDashboardShareDraft(): DashboardShareSnapshotDraft {
+  return {
+    dateRange: reportDateRange(),
+    dataset: {
+      ...JSON.parse(JSON.stringify(dataset.value)) as DashboardDataset,
+      trend: JSON.parse(JSON.stringify(displayedTrend.value)) as TrendSeriesConfig
+    },
+    theme: themeMode.value,
+    layout: layoutEditor.value?.getLayout() ?? defaultLayout(String(dataset.value.id)),
+    filters: {
+      selectedMetricIds: dataset.value.kpis.map(metric => metric.id),
+      ...(focusedTrendMetricId.value ? { focusedTrendMetricId: focusedTrendMetricId.value } : {}),
+      ...(focusedBusinessEventId.value ? { focusedBusinessEventId: focusedBusinessEventId.value } : {})
+    }
+  }
+}
+
+async function openDashboardSnapshotPanel(): Promise<void> {
+  dashboardShareDraft.value = createDashboardShareDraft()
+  dashboardShareMessage.value = ''
+  await nextTick()
+  if (dashboardSnapshotDialog.value && !dashboardSnapshotDialog.value.open) dashboardSnapshotDialog.value.showModal()
+}
+
+function refreshDashboardShareSnapshots(): void {
+  dashboardShareSnapshots.value = loadDashboardShareSnapshots()
+}
+
+function publishDashboardShareSnapshot(snapshot: DashboardShareSnapshot): void {
+  saveDashboardShareSnapshot(snapshot)
+  refreshDashboardShareSnapshots()
+  dashboardShareMessage.value = '只读分享快照已发布。'
+}
+
+function updateDashboardShareSnapshot(snapshot: DashboardShareSnapshot): void {
+  saveDashboardShareSnapshot(snapshot)
+  refreshDashboardShareSnapshots()
+  dashboardShareMessage.value = '只读分享快照已更新。'
+}
+
+function duplicateDashboardShareSnapshot(snapshot: DashboardShareSnapshot): void {
+  saveDashboardShareSnapshot(snapshot)
+  refreshDashboardShareSnapshots()
+  dashboardShareMessage.value = '已复制为新的只读分享快照。'
+}
+
+function revokeDashboardShareSnapshot(id: string): void {
+  revokeStoredDashboardShareSnapshot(id)
+  refreshDashboardShareSnapshots()
+  dashboardShareMessage.value = '此浏览器中的快照已撤销。'
+}
+
+function syncDashboardShareRoute(): void {
+  dashboardShareRoute.value = window.location.hash.startsWith('#dashboard-share=')
+  dashboardShareSnapshot.value = dashboardShareRoute.value
+    ? deserializeDashboardShareSnapshot(window.location.hash)
+    : null
+}
+
 async function openPdfExport(): Promise<void> {
   await nextTick()
   const slots = cockpitDomRef.value?.querySelectorAll<HTMLElement>('.dashboard-grid .dashboard-slot') ?? []
@@ -937,9 +1039,13 @@ function keyboard(event: KeyboardEvent) {
   if (event.key.toLowerCase() === 'e' && !help.value?.open && !drawerOpen.value && !businessEventDialog.value?.open && !metricDetailDialog.value?.open) editMode.value = !editMode.value
   if (event.key === 'Escape' && !help.value?.open) drawerOpen.value = false
 }
-onMounted(() => window.addEventListener('keydown', keyboard))
+onMounted(() => {
+  window.addEventListener('keydown', keyboard)
+  window.addEventListener('hashchange', syncDashboardShareRoute)
+})
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', keyboard)
+  window.removeEventListener('hashchange', syncDashboardShareRoute)
   stopTelemetry?.()
   for (const key of Object.keys(paletteTokens)) document.documentElement.style.removeProperty(key)
 })

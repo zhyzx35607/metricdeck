@@ -67,6 +67,7 @@ function shortcut(event:KeyboardEvent){
   if(event.shiftKey)history.value.redo();else history.value.undo()
   sync()
 }
+defineExpose({ getLayout: () => history.value.current })
 </script>
 <template>
   <section class="layout-editor" aria-label="仪表盘网格" @keydown="editing && shortcut($event)">
