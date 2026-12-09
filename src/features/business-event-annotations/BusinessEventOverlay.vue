@@ -12,6 +12,7 @@
       tabindex="0"
       class="business-event-marker"
       @click="emit('select', marker.event)"
+      @pointermove="forwardTrendHover"
       @keydown.enter.prevent="emit('select', marker.event)"
       @keydown.space.prevent="emit('select', marker.event)"
     >
@@ -80,6 +81,28 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ select: [event: BusinessEvent] }>()
 const markers = computed(() => businessEventMarkers(props.events, props.points, props, props.metricIds))
 const labelWidth = computed(() => Math.min(112, props.right - props.left))
+
+function forwardTrendHover(event: PointerEvent): void {
+  const svg = (event.currentTarget as SVGGElement).ownerSVGElement
+  if (!svg) return
+
+  const screenMatrix = svg.getScreenCTM()
+  if (!screenMatrix) return
+  const pointer = svg.createSVGPoint()
+  pointer.x = event.clientX
+  pointer.y = event.clientY
+  const pointerX = pointer.matrixTransform(screenMatrix.inverse()).x
+  const hitColumns = Array.from(svg.querySelectorAll<SVGRectElement>('[data-testid="trend-hit-column"]'))
+  const nearest = hitColumns.reduce<SVGRectElement | null>((closest, column) => {
+    const center = Number(column.getAttribute('x')) + Number(column.getAttribute('width')) / 2
+    if (!Number.isFinite(center)) return closest
+    if (!closest) return column
+    const closestCenter = Number(closest.getAttribute('x')) + Number(closest.getAttribute('width')) / 2
+    return Math.abs(center - pointerX) < Math.abs(closestCenter - pointerX) ? column : closest
+  }, null)
+
+  nearest?.dispatchEvent(new MouseEvent('mouseenter'))
+}
 
 function labelX(anchor: number): number {
   return Math.max(props.left, Math.min(props.right - labelWidth.value, anchor - labelWidth.value / 2))

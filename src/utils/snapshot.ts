@@ -260,7 +260,7 @@ function escapeXml(raw: string): string {
 }
 
 /** Capture the current grid in stage coordinates, independent of the viewport scale. */
-export function captureStageSvg(stage: HTMLElement): string {
+export function captureStageSvg(stage: HTMLElement, includeBusinessEvents = false): string {
   const style = getComputedStyle(stage)
   const bounds = stage.getBoundingClientRect()
   const width = parseFloat(style.width) || stage.offsetWidth
@@ -277,7 +277,8 @@ export function captureStageSvg(stage: HTMLElement): string {
     if (node.matches('[data-snapshot-exclude], script, style, input, select, textarea')) return
     const css = getComputedStyle(node)
     const isBusinessEventOverlay = node.classList.contains('business-event-overlay')
-    if ((css.display === 'none' && !isBusinessEventOverlay) || css.visibility === 'hidden') return
+    const includeHiddenBusinessEventOverlay = includeBusinessEvents && isBusinessEventOverlay
+    if ((css.display === 'none' && !includeHiddenBusinessEventOverlay) || css.visibility === 'hidden') return
     const {x,y,w,h} = point(node.getBoundingClientRect())
     if (node instanceof SVGSVGElement) {
       const copy = node.cloneNode(true) as SVGSVGElement
@@ -285,12 +286,12 @@ export function captureStageSvg(stage: HTMLElement): string {
       ;[copy, ...copy.querySelectorAll('*')].forEach((target,i) => {
         const resolved = getComputedStyle(originals[i]!)
         for (const key of visualStyles) {
-          if (isBusinessEventOverlay && key === 'display') continue
+          if (includeBusinessEvents && target.classList.contains('business-event-overlay') && key === 'display') continue
           const val = resolved.getPropertyValue(key).replace(/url\(["']?[^#"')]*#([^"')]+)["']?\)/g,'url(#$1)')
           if (val) (target as SVGElement).style.setProperty(key,val)
         }
         target.removeAttribute('tabindex')
-        if (target.classList.contains('business-event-overlay')) {
+        if (includeBusinessEvents && target.classList.contains('business-event-overlay')) {
           target.classList.remove('business-events-hidden')
           ;(target as SVGElement).style.setProperty('display', 'inline')
         }

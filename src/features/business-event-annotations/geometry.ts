@@ -60,8 +60,11 @@ export function businessEventMarkers(
     const end = dayNumber(event.endDate)
     if (start === null || end === null || end < start || end < first.day || start > last.day) return []
     const range = start !== end
-    const startX = range ? (days.length === 1 ? bounds.left : dateX(start - 0.5)) : dateX(start)
-    const endX = range ? (days.length === 1 ? bounds.right : dateX(end + 0.5)) : startX
+    const firstX = range ? (days.length === 1 ? bounds.left : dateX(start - 0.5)) : dateX(start)
+    const lastX = range ? (days.length === 1 ? bounds.right : dateX(end + 0.5)) : firstX
+    // 趋势点允许按倒序传入；区间在反向 X 轴上仍需输出正宽度矩形。
+    const startX = Math.min(firstX, lastX)
+    const endX = Math.max(firstX, lastX)
     return [{ event, startX, endX, anchorX: range ? (startX + endX) / 2 : startX, range }]
   })
 }

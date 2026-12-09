@@ -49,6 +49,8 @@ test('主看板事件可维护、定位、持久化并离线复盘', async ({ pa
   await expect(promotion).toContainText('2026-12-03 至 2026-12-05')
   await expect(promotionMarker).toHaveAttribute('data-end-date', '2026-12-05')
   await expect(promotionMarker).toHaveAttribute('data-event-kind', 'range')
+  await promotionMarker.locator('[data-testid="business-event-range"]').hover()
+  await expect(trend.getByTestId('trend-tooltip')).toContainText('2026-12-04 时段')
 
   await editor.getByTestId('event-add').click()
   await editor.getByTestId('event-title').fill('版本发布')

@@ -27,6 +27,17 @@ describe('业务事件标记', () => {
     ])
   })
 
+  it('趋势日期倒序时仍将多日事件绘制为正宽度区间', () => {
+    const reversedPoints = Array.from({ length: 5 }, (_, index) => ({
+      date: `2026-06-0${5 - index}`,
+      x: 100 + index * 100
+    }))
+    const [promotion] = businessEventMarkers([events[0]!], reversedPoints, { left: 50, right: 550 }, ['revenue'])
+
+    expect(promotion).toMatchObject({ range: true, startX: 150, endX: 450 })
+    expect(promotion!.endX - promotion!.startX).toBeGreaterThan(0)
+  })
+
   it('清理无效持久化事件，并在离线导出中保留标记、说明和定位入口', () => {
     const state = normalizeBusinessEventState({ events: [...events, { ...events[0], id: 'sale', title: '重复' }, { ...events[1], id: 'bad', startDate: '2026-02-30' }], hidden: true })
     const points = Array.from({ length: 5 }, (_, index) => ({ date: `2026-06-0${index + 1}`, x: 100 + index * 100 }))

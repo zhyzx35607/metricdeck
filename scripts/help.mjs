@@ -1,4 +1,5 @@
 const commands = [
+  ['npm run help', '显示本帮助与常用操作示例'],
   ['npm run dev', '启动本地开发服务'],
   ['npm run typecheck', '检查 Vue 与 TypeScript 类型'],
   ['npm run test', '运行单元与组件测试'],
@@ -15,7 +16,7 @@ const commandWidth = Math.max(...commands.map(([command]) => command.length)) + 
 console.log([
   'MetricDeck 命令行帮助',
   '',
-  '用法为 npm run <命令>。',
+  '用法为 npm run <命令>。首次运行前执行 npm ci，再运行 npm run dev 启动网页应用。',
   '',
   '可用命令',
   ...commands.map(([command, description]) => `  ${command.padEnd(commandWidth)}${description}`),

@@ -32,6 +32,12 @@ npm run dev
 
 打开终端显示的本地地址，点击顶部“CSV 指标分析”，导入文件后选择日期列、数值指标和计算方式。仓库提供订阅指标样例，可用于熟悉导入流程，文件位于 `public/examples/subscription-metrics.csv`。
 
+查看可用脚本和业务事件操作示例：
+
+```bash
+npm run help
+```
+
 如需查看生产构建，可执行以下命令。
 
 ```bash
