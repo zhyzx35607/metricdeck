@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeBusinessEventState, validateBusinessEvent, type BusinessEvent } from '../src/features/business-event-annotations/events'
 import { businessEventMarkers } from '../src/features/business-event-annotations/geometry'
+import { businessEventTrendCoversRange, businessEventTrendWindow } from '../src/features/business-event-annotations/locate'
 import { renderBusinessEventMarkers, renderBusinessEventSection } from '../src/features/business-event-annotations/export'
 
 const events: BusinessEvent[] = [
@@ -36,6 +37,28 @@ describe('业务事件标记', () => {
 
     expect(promotion).toMatchObject({ range: true, startX: 150, endX: 450 })
     expect(promotion!.endX - promotion!.startX).toBeGreaterThan(0)
+  })
+
+  it('按事件日期定位窗口，并保留升序或倒序趋势中的相邻观测点', () => {
+    const points = Array.from({ length: 7 }, (_, index) => ({
+      timestamp: `2026-06-0${index + 1}T00:00:00Z`,
+      value: index + 1
+    }))
+
+    expect(businessEventTrendWindow(points, '2026-06-03', '2026-06-05').map(point => point.value))
+      .toEqual([2, 3, 4, 5, 6])
+    const reversed = [...points].reverse()
+    expect(businessEventTrendCoversRange(reversed, '2026-06-03', '2026-06-05')).toBe(true)
+    expect(businessEventTrendCoversRange(reversed, '2026-06-08', '2026-06-09')).toBe(false)
+    expect(businessEventTrendWindow(reversed, '2026-06-03', '2026-06-05').map(point => point.value))
+      .toEqual([6, 5, 4, 3, 2])
+
+    const shuffled = [1, 5, 2, 3, 4, 6, 7].map((day, index) => ({
+      timestamp: `2026-06-0${day}T00:00:00Z`,
+      value: index + 1
+    }))
+    expect(businessEventTrendWindow(shuffled, '2026-06-03', '2026-06-04').map(point => point.value))
+      .toEqual([3, 4, 5, 2])
   })
 
   it('按不规则观测日期的间隔插值缺失日期事件区间', () => {

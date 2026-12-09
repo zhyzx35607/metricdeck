@@ -300,6 +300,7 @@ import DashboardPdfExport, { type DashboardPdfChart } from './features/dashboard
 import BusinessEventEditor from './features/business-event-annotations/BusinessEventEditor.vue'
 import BusinessEventDetails from './features/business-event-annotations/BusinessEventDetails.vue'
 import { isBusinessEventDate, normalizeBusinessEventState, type BusinessEvent, type BusinessEventState } from './features/business-event-annotations/events'
+import { businessEventTrendCoversRange, businessEventTrendWindow } from './features/business-event-annotations/locate'
 import { evaluateFormula, type FormulaEvaluation } from './features/formula-builder/formula'
 import { toFormulaMetrics, withDerivedMetrics, withoutDerivedMetrics, type DerivedMetricDefinition, type DerivedMetricFormat } from './features/derived-metrics/metrics'
 import type { SnapshotMetric } from './features/csv-scorecards/snapshot'
@@ -369,15 +370,10 @@ const calendarTrendPoints = computed(() => dataset.value.trend.points.flatMap((p
 const businessEventTrend = computed(() => {
   const event = focusedBusinessEvent.value
   if (!event) return dataset.value.trend
-  const dates = calendarTrendPoints.value
-  const firstAfterStart = dates.findIndex(point => point.date >= event.startDate)
-  const firstAfterEnd = dates.findIndex(point => point.date > event.endDate)
-  const startIndex = Math.max(0, firstAfterStart - 1)
-  const endIndex = firstAfterEnd < 0 ? dates.length - 1 : Math.min(dates.length - 1, firstAfterEnd)
-  const first = dates[startIndex]
-  const last = dates[endIndex]
-  if (!first || !last) return dataset.value.trend
-  return { ...dataset.value.trend, points: dataset.value.trend.points.slice(first.index, last.index + 1) }
+  return {
+    ...dataset.value.trend,
+    points: businessEventTrendWindow(dataset.value.trend.points, event.startDate, event.endDate)
+  }
 })
 const selectedMetric = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
 const activeGoalsOnDataset = computed(() => metricGoals.value.filter(goal => dataset.value.kpis.some(metric => metric.id === goal.metricId)))
@@ -505,7 +501,7 @@ function locateBusinessEvent(event: BusinessEvent): void {
     businessEventMessage.value = '当前趋势缺少日历日期，请先导入含 YYYY-MM-DD 日期的趋势数据。'
     return
   }
-  if (event.endDate < dates[0]! || event.startDate > dates.at(-1)!) {
+  if (!businessEventTrendCoversRange(dataset.value.trend.points, event.startDate, event.endDate)) {
     businessEventMessage.value = '当前趋势没有覆盖该事件日期的数据。'
     return
   }
