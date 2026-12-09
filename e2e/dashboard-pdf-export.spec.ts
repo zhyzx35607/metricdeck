@@ -28,19 +28,23 @@ function hasVectorStroke(svg: string, expectedColor: string, expectedWidth: numb
   })
 }
 
-test('从工作台创建示例仪表盘，选择趋势图并导出含日期和图形的打印 PDF', async ({ page }, testInfo) => {
+test('从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印 PDF', async ({ page }, testInfo) => {
   test.setTimeout(150_000)
   await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 60_000 })
   await page.locator('.deck-main-title').waitFor()
 
   const dashboardTitle = '示例园区能源指标仪表盘'
   await page.getByTestId('open-studio-btn').click()
+  const studioDrawer = page.getByTestId('live-studio-drawer')
+  await expect(studioDrawer).toBeVisible()
   await page.getByLabel('根据描述生成仪表盘').fill(dashboardTitle)
   await page.getByRole('button', { name: '生成离线预览' }).click()
+  await expect(studioDrawer).toBeHidden()
   await expect(page.locator('.deck-main-title')).toHaveText(dashboardTitle)
 
   // Set explicit dates through the real JSON editor so the printed report has a deterministic range.
   await page.getByTestId('open-studio-btn').click()
+  await expect(studioDrawer).toBeVisible()
   const jsonEditor = page.getByTestId('json-editor-textarea')
   const sample = JSON.parse(await jsonEditor.inputValue()) as {
     trend: { points: Array<{ timestamp: string }> }
@@ -54,16 +58,29 @@ test('从工作台创建示例仪表盘，选择趋势图并导出含日期和�
   await page.getByTestId('apply-json-btn').click()
 
   const dashboardTrend = page.locator('.dashboard-grid .dashboard-slot[data-card="trend"]')
+  const dashboardAlerts = page.locator('.dashboard-grid .dashboard-slot[data-card="alerts"]')
   await expect(dashboardTrend).toHaveCount(1)
+  await expect(dashboardAlerts).toHaveCount(1)
   const trendCardId = await dashboardTrend.getAttribute('data-card-id')
+  const alertsCardId = await dashboardAlerts.getAttribute('data-card-id')
   expect(trendCardId).toBeTruthy()
+  expect(alertsCardId).toBeTruthy()
   const sourceTrendPath = dashboardTrend.locator('[data-testid="trend-primary-path"]')
   await expect(sourceTrendPath).toHaveAttribute('d', /[CL].*[CL].*[CL]/)
+
+  await dashboardAlerts.getByTestId('alert-filter-warning').click()
+  await expect(dashboardAlerts.getByTestId('alert-filter-warning')).toHaveClass(/is-active/)
+  const warningRows = dashboardAlerts.locator('.alert-row.sev-warning')
+  await expect(warningRows).not.toHaveCount(0)
+  await expect(dashboardAlerts.locator('.alert-row:not(.sev-warning)')).toHaveCount(0)
+  const warningMessage = await warningRows.first().locator('.alert-msg').innerText()
 
   await page.getByTestId('dashboard-pdf-export-open').click()
   const report = page.getByTestId('dashboard-pdf-report')
   const trendSelection = page.getByTestId(`dashboard-pdf-select-${trendCardId}`)
+  const alertsSelection = page.getByTestId(`dashboard-pdf-select-${alertsCardId}`)
   const reportTrend = page.getByTestId(`dashboard-pdf-chart-${trendCardId}`)
+  const reportAlerts = page.getByTestId(`dashboard-pdf-chart-${alertsCardId}`)
 
   await expect(report).toBeVisible()
   await expect(trendSelection).toBeChecked()
@@ -75,8 +92,13 @@ test('从工作台创建示例仪表盘，选择趋势图并导出含日期和�
   }
   await expect(page.getByTestId('dashboard-pdf-print')).toBeDisabled()
   await trendSelection.check()
-  await expect(report.locator('.report-chart')).toHaveCount(1)
+  await alertsSelection.check()
+  await expect(report.locator('.report-chart')).toHaveCount(2)
   await expect(reportTrend).toBeVisible()
+  await expect(reportAlerts).toBeVisible()
+  await expect(reportAlerts.getByTestId('alert-filter-warning')).toHaveClass(/is-active/)
+  await expect(reportAlerts.locator('.alert-row.sev-warning')).not.toHaveCount(0)
+  await expect(reportAlerts.locator('.alert-row:not(.sev-warning)')).toHaveCount(0)
   await expect(reportTrend.locator('svg')).toHaveCount(1)
   await expect(report).toContainText(dashboardTitle)
   await expect(report).toContainText('2026-12-01 至 2026-12-08')
@@ -109,6 +131,7 @@ test('从工作台创建示例仪表盘，选择趋势图并导出含日期和�
   expect(pdfText.stdout).toContain(dashboardTitle)
   expect(pdfText.stdout).toMatch(/日期范围：\s*2026-12-01\s*至\s*2026-12-08/)
   expect(pdfText.stdout).toContain('电网负载')
+  expect(pdfText.stdout).toContain(warningMessage)
   expect(pdfText.stdout).toContain(chartDescription)
 
   const vectorBase = testInfo.outputPath('报告图表矢量')

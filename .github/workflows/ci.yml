@@ -36,6 +36,15 @@ jobs:
       - name: Typecheck & build production bundle
         run: npm run build
 
+      - name: Install browser and PDF smoke dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          npx playwright install --with-deps chromium
+
+      - name: Verify dashboard PDF export in Chromium
+        run: npm run test:e2e -- e2e/dashboard-pdf-export.spec.ts
+
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: actions/upload-pages-artifact@v3
