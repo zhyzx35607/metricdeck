@@ -31,7 +31,42 @@ test('imports CSV, saves an arranged filtered dashboard view, shares it read-onl
   ])
   await page.getByTestId('dashboard-view-name').fill('Growth team · 90 days')
   await page.getByTestId('dashboard-view-save').click()
-  await expect(page.locator('.saved-view').filter({ hasText: 'Growth team · 90 days' })).toBeVisible()
+  const savedView = page.locator('.saved-view').filter({ hasText: 'Growth team · 90 days' })
+  await expect(savedView).toBeVisible()
+  await savedView.locator('.saved-view-select').click()
+
+  const dashboardViews = page.getByTestId('dashboard-views')
+  const filterSummary = dashboardViews.locator('.view-summary')
+  const savedFilters = await filterSummary.innerText()
+  const savedCardOrder = await dashboardViews.locator('[data-drag-card]').evaluateAll(cards =>
+    cards.map(card => card.getAttribute('data-drag-card'))
+  )
+  await dashboardViews.getByTestId('dashboard-display-enter').click()
+  await expect(dashboardViews).toHaveClass(/is-display-mode/)
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true)
+  await expect(page.locator('.scorecards-header')).toBeHidden()
+  await expect(dashboardViews.locator('.view-manager, .views-heading .view-actions')).toBeHidden()
+  await expect(dashboardViews.getByTestId('dashboard-display-exit')).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(dashboardViews).not.toHaveClass(/is-display-mode/)
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true)
+  await expect(page.locator('.scorecards-header')).toBeVisible()
+  expect(await filterSummary.innerText()).toBe(savedFilters)
+  expect(await dashboardViews.locator('[data-drag-card]').evaluateAll(cards =>
+    cards.map(card => card.getAttribute('data-drag-card'))
+  )).toEqual(savedCardOrder)
+
+  await dashboardViews.getByTestId('dashboard-display-enter').click()
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true)
+  await dashboardViews.getByTestId('dashboard-display-exit').click()
+  await expect(dashboardViews).not.toHaveClass(/is-display-mode/)
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true)
+  expect(await filterSummary.innerText()).toBe(savedFilters)
+  expect(await dashboardViews.locator('[data-drag-card]').evaluateAll(cards =>
+    cards.map(card => card.getAttribute('data-drag-card'))
+  )).toEqual(savedCardOrder)
+
   await page.getByTestId('csv-measure-active_subscribers').uncheck()
   await page.getByTestId('csv-measure-active_subscribers').check()
   await expect(page.getByTestId('view-card-kpi-active_subscribers')).toBeVisible()

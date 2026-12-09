@@ -1375,6 +1375,10 @@ onMounted(restoreDashboard)
   gap: 24px;
 }
 
+:global(html.dashboard-display-mode .scorecards-header) {
+  display: none;
+}
+
 .back-button,
 .primary-button,
 .upload-button {

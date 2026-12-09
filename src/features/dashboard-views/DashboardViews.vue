@@ -1,7 +1,8 @@
 <template>
   <section
+    ref="dashboardRoot"
     class="dashboard-views"
-    :class="{ 'is-readonly': readOnly }"
+    :class="{ 'is-readonly': readOnly, 'is-display-mode': isDisplayMode }"
     :data-testid="readOnly ? 'shared-dashboard-view' : 'dashboard-views'"
     :aria-label="readOnly ? '共享仪表盘视图' : '仪表盘视图'"
   >
@@ -11,9 +12,18 @@
         <h2>{{ currentView?.name ?? '仪表盘画布' }}</h2>
         <p v-if="sourceName" class="source-name">{{ sourceName }}</p>
       </div>
-      <div class="view-actions">
+      <div v-if="!isDisplayMode" class="view-actions">
         <button
-          v-if="currentView && !readOnly"
+          v-if="currentView && !readOnly && !isDisplayMode"
+          type="button"
+          class="secondary-button"
+          data-testid="dashboard-display-enter"
+          @click="enterDisplayMode"
+        >
+          进入大屏展示
+        </button>
+        <button
+          v-if="currentView && !readOnly && !isDisplayMode"
           type="button"
           class="secondary-button"
           data-testid="dashboard-view-share"
@@ -23,7 +33,7 @@
           创建分享链接
         </button>
         <button
-          v-if="currentView"
+          v-if="currentView && !isDisplayMode"
           type="button"
           class="secondary-button"
           data-testid="dashboard-view-html-export"
@@ -33,9 +43,18 @@
           导出 HTML
         </button>
       </div>
+      <button
+        v-if="isDisplayMode"
+        type="button"
+        class="secondary-button"
+        data-testid="dashboard-display-exit"
+        @click="exitDisplayMode"
+      >
+        退出大屏展示（Esc）
+      </button>
     </header>
 
-    <div v-if="!readOnly" class="view-manager">
+    <div v-if="!readOnly && !isDisplayMode" class="view-manager">
       <form class="save-view-form" @submit.prevent="saveView">
         <label for="dashboard-view-name">保存当前筛选条件和布局</label>
         <div class="save-row">
@@ -92,21 +111,21 @@
       </div>
     </div>
 
-    <div v-if="shareUrl" class="share-url-row">
+    <div v-if="shareUrl && !isDisplayMode" class="share-url-row">
       <label for="dashboard-view-share-url">只读分享链接</label>
       <input id="dashboard-view-share-url" data-testid="dashboard-view-share-url" :value="shareUrl" readonly />
       <button type="button" class="secondary-button" @click="copyShareUrl">复制链接</button>
     </div>
 
     <BusinessEventEditor
-      v-if="!readOnly && metrics.length"
+      v-if="!isDisplayMode && !readOnly && metrics.length"
       :model-value="displayedBusinessEvents"
       :metrics="eventMetricOptions"
       :default-date="latestChartDate"
       @update:model-value="emit('business-events-change', $event)"
       @locate="locateEvent"
     />
-    <section v-else-if="displayedBusinessEvents.events.length" class="readonly-events" aria-label="业务事件">
+    <section v-else-if="!isDisplayMode && displayedBusinessEvents.events.length" class="readonly-events" aria-label="业务事件">
       <label><input v-model="readonlyEventsHidden" type="checkbox" /> 隐藏全部事件</label>
       <button
         v-for="event in displayedBusinessEvents.events"
@@ -116,7 +135,7 @@
         @click="locateEvent(event)"
       >{{ event.title }} · {{ event.startDate }}<template v-if="event.endDate !== event.startDate"> 至 {{ event.endDate }}</template></button>
     </section>
-    <div v-if="locatedEvent" class="event-location" role="status">
+    <div v-if="locatedEvent && !isDisplayMode" class="event-location" role="status">
       <span>已定位 {{ locatedEvent.title }} · {{ locatedEvent.startDate }}<template v-if="locatedEvent.endDate !== locatedEvent.startDate"> 至 {{ locatedEvent.endDate }}</template></span>
       <button type="button" class="secondary-button" @click="clearEventLocation">显示完整趋势</button>
     </div>
@@ -132,7 +151,7 @@
         :class="card.kind === 'chart' ? 'chart-card' : card.kind === 'kpi' ? 'kpi-card' : 'segment-change-card'"
         :data-testid="`view-card-${card.kind}-${card.id}`"
         :data-drag-card="cardKey(card)"
-        :draggable="!readOnly"
+        :draggable="!readOnly && !isDisplayMode"
         @dragstart="startDrag($event, cardKey(card))"
         @dragover.prevent
         @drop="dropCard($event, index)"
@@ -215,8 +234,8 @@
       <ul v-if="displayedAnnotations.length" class="annotation-list">
         <li v-for="(annotation, index) in displayedAnnotations" :key="`${index}-${annotation}`">{{ annotation }}</li>
       </ul>
-      <p v-else class="annotation-empty">添加团队或汇报会议的背景信息。</p>
-      <form v-if="!readOnly" class="annotation-form" @submit.prevent="addAnnotation">
+      <p v-else-if="!isDisplayMode" class="annotation-empty">添加团队或汇报会议的背景信息。</p>
+      <form v-if="!readOnly && !isDisplayMode" class="annotation-form" @submit.prevent="addAnnotation">
         <input v-model="annotationText" data-testid="view-annotation" type="text" maxlength="300" placeholder="为此视图添加注释" />
         <button type="submit" :disabled="!annotationText.trim()">添加注释</button>
       </form>
@@ -234,6 +253,7 @@ import { normalizeBusinessEventState, type BusinessEvent, type BusinessEventStat
 import type { BusinessEventPoint } from '../business-event-annotations/geometry'
 import type { DashboardCard, DashboardFilters, DashboardView } from './views'
 import { defaultCards } from './views'
+import { useDashboardDisplayMode } from '../dashboard-display-mode/useDashboardDisplayMode'
 
 const props = withDefaults(defineProps<{
   metrics: SnapshotMetric[]
@@ -252,6 +272,9 @@ const props = withDefaults(defineProps<{
   sourceName: '',
   shareUrl: ''
 })
+
+const dashboardRoot = ref<HTMLElement | null>(null)
+const { isDisplayMode, enter: requestDisplayMode, exit: leaveDisplayMode } = useDashboardDisplayMode()
 
 const emit = defineEmits<{
   save: [name: string]
@@ -375,14 +398,14 @@ function addAnnotation(): void {
 }
 
 function startDrag(event: DragEvent, key: string): void {
-  if (props.readOnly || !event.dataTransfer) return
+  if (props.readOnly || isDisplayMode.value || !event.dataTransfer) return
   draggedCard.value = key
   event.dataTransfer.effectAllowed = 'move'
   event.dataTransfer.setData('text/plain', key)
 }
 
 function dropCard(event: DragEvent, targetIndex: number): void {
-  if (props.readOnly) return
+  if (props.readOnly || isDisplayMode.value) return
   event.preventDefault()
   const sourceKey = draggedCard.value ?? event.dataTransfer?.getData('text/plain')
   if (!sourceKey) return
@@ -492,6 +515,14 @@ async function copyShareUrl(): Promise<void> {
     // The URL remains visible and selectable when clipboard access is unavailable.
   }
 }
+
+function enterDisplayMode(): void {
+  if (dashboardRoot.value) void requestDisplayMode(dashboardRoot.value)
+}
+
+function exitDisplayMode(): void {
+  void leaveDisplayMode()
+}
 </script>
 
 <style scoped>
@@ -506,6 +537,29 @@ async function copyShareUrl(): Promise<void> {
   display: grid;
   gap: 14px;
   color: var(--view-text);
+}
+
+.dashboard-views.is-display-mode {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100vh;
+  min-height: 100dvh;
+  overflow: auto;
+  align-content: start;
+  padding: clamp(16px, 3vw, 40px);
+  background: var(--bg-stage-radial, none), var(--bg-canvas, #050a15);
+}
+
+.dashboard-views.is-display-mode .dashboard-canvas {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 18px;
+}
+
+.dashboard-views.is-display-mode .canvas-card {
+  padding: clamp(18px, 2vw, 28px);
 }
 
 .views-heading,
