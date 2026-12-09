@@ -16,7 +16,7 @@ MetricDeck 是基于 Vue 3 和 TypeScript 的轻量经营指标工作台。你�
 - 为经营看板和 CSV 记分卡配置周目标或月目标，选择“越高越好”或“越低越好”，按求和、计数或均值口径计算进度与差距。
 - 为关注指标设置数值下限和上限，在趋势图标出越界数据点，并在仪表盘查看触发值与对应阈值，点击异常项定位趋势。
 - 使用公式创建派生指标，配置阈值告警、注释和可保存的仪表盘视图。
-- 在趋势图标记促销上线、门店停业或版本发布，填写日期范围、颜色、说明与关联指标；点击标记查看详情，并可编辑、隐藏或按事件定位日期。
+- 在趋势图标记促销上线、门店停业或版本发布，填写日期范围、颜色、说明与关联指标；点击标记查看详情，并可编辑、隐藏或按事件定位日期。保存仪表盘后，重新打开仍可查看和编辑这些标注。
 - 导出独立 HTML、SVG 或 PNG。HTML 报告保留导出时的指标快照，可断网查看。
 - 可选择当前布局中的指标图表生成打印报告，报告标注看板和场景名称、趋势图起止标签、指标名称及图表说明。
 
@@ -156,6 +156,12 @@ npm run test:e2e -- e2e/metric-alerts.spec.ts
 npm run test:e2e:business-events
 ```
 
+验证主仪表盘趋势图上的日期标注，覆盖区间促销与单日发布、编辑、删除、图表说明、隐藏与定位，以及保存后重开恢复。
+
+```bash
+npm run test:e2e:dashboard-business-events
+```
+
 仅验证月度销售目标，覆盖设置目标、切换月份、地区筛选、保存重开和断网查看 HTML 导出。
 
 ```bash
@@ -168,7 +174,7 @@ npm run test:e2e -- e2e/monthly-targets.spec.ts
 npm run smoke:metric-targets
 ```
 
-Playwright 会自动启动本地 Vite 服务，默认使用 5173 端口。如果端口已被占用，可在命令前设置 `METRICDECK_TEST_PORT=41738`。若环境中没有默认 Chromium，可用 `METRICDECK_CHROMIUM_PATH` 指定浏览器可执行文件。GitHub Actions 使用 Node.js 22，依次执行 `npm ci`、`npm test`、`npm run lint`、`npm run build`、业务事件浏览器冒烟、指标阈值浏览器冒烟和 PDF 导出浏览器冒烟。
+Playwright 会自动启动本地 Vite 服务，默认使用 5173 端口。如果端口已被占用，可在命令前设置 `METRICDECK_TEST_PORT=41738`。若环境中没有默认 Chromium，可用 `METRICDECK_CHROMIUM_PATH` 指定浏览器可执行文件。GitHub Actions 使用 Node.js 22，依次执行 `npm ci`、`npm test`、`npm run lint`、`npm run build`、CSV 业务事件、主仪表盘趋势标注、指标阈值和 PDF 导出浏览器冒烟。
 
 PDF 导出端到端冒烟通过真实 Chromium 页面创建示例仪表盘，设置日期范围和提醒级别筛选，选择趋势图与筛选后的提醒图表，再点击打印并使用 Chromium 打印引擎生成 PDF。Playwright 的 `page.pdf()` 生成实际 PDF 文件，Poppler 的 `pdftotext`、`pdfinfo` 和 `pdftocairo` 检查文件结构、页数、日期、指标名称、筛选后的提醒内容和矢量图表。运行该用例前请安装 Chromium 与 Poppler 工具。
 

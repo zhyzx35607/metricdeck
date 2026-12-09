@@ -26,9 +26,9 @@ test('主看板事件可维护、定位、持久化并离线复盘', async ({ pa
   const dates = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08']
   expect(dataset.trend.points).toHaveLength(dates.length)
   dataset.trend.points = dataset.trend.points.map((point, index) => ({ ...point, timestamp: dates[index]! }))
-  await jsonEditor.scrollIntoViewIfNeeded()
   await jsonEditor.fill(JSON.stringify(dataset, null, 2))
   await page.getByTestId('apply-json-btn').click()
+  await page.getByTestId('drawer-close-btn').click()
 
   const kpiValuesBefore = await kpis.allTextContents()
   const trendBefore = await trendData()
