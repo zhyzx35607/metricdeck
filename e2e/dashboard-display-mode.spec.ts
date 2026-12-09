@@ -1,0 +1,32 @@
+import { test, expect } from '@playwright/test'
+import { resolve } from 'node:path'
+
+test('enters dashboard display mode and returns with Escape', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('csv-scorecards-open').click()
+  await page.getByTestId('csv-file-input').setInputFiles(resolve(process.cwd(), 'public/examples/subscription-metrics.csv'))
+  await page.getByTestId('csv-date-column').selectOption('date')
+  await page.getByTestId('csv-measure-monthly_revenue').check()
+  await page.getByTestId('dashboard-view-open').click()
+
+  const dashboard = page.getByTestId('dashboard-views')
+  await expect(dashboard.getByTestId('view-card-kpi-monthly_revenue')).toBeVisible()
+  await page.getByTestId('dashboard-view-name').fill('Display mode smoke test')
+  await page.getByTestId('dashboard-view-save').click()
+  const savedView = page.locator('.saved-view').filter({ hasText: 'Display mode smoke test' })
+  await expect(savedView).toBeVisible()
+  await savedView.locator('.saved-view-select').click()
+  await expect(savedView.locator('.saved-view-select')).toHaveAttribute('aria-pressed', 'true')
+
+  await dashboard.getByTestId('dashboard-display-enter').click()
+  await expect(dashboard).toHaveClass(/is-display-mode/)
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true)
+  await expect(dashboard.getByTestId('dashboard-display-exit')).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(dashboard).not.toHaveClass(/is-display-mode/)
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true)
+  await expect(dashboard.getByTestId('view-card-kpi-monthly_revenue')).toBeVisible()
+  await expect(savedView.locator('.saved-view-select')).toHaveAttribute('aria-pressed', 'true')
+  await expect(dashboard.getByTestId('dashboard-display-enter')).toBeVisible()
+})
