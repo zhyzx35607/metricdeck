@@ -45,6 +45,9 @@ jobs:
       - name: Verify business event annotations in Chromium
         run: npm run test:e2e:business-events
 
+      - name: 验证指标上下限与异常趋势
+        run: npm run test:e2e -- e2e/metric-alerts.spec.ts
+
       - name: Verify dashboard PDF export in Chromium
         run: npm run test:e2e -- e2e/dashboard-pdf-export.spec.ts
 

@@ -908,7 +908,26 @@ export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
       id: 'metric-cost-per-order', label: '每单成本', value: 12.4, unit: '$ / 单', aggregation: 'average', decimals: 2,
       deltaPercent: -4.2, sparkline: [16.2, 15.8, 15.1, 14.7, 14.1, 13.5, 12.9, 12.4],
       accent: '#f59e0b', observations: seededCostObservations()
-    }]
+    }],
+    trend: {
+      title: '季度收入与订单趋势',
+      subtitle: '当前季度累计收入与订单量',
+      primaryLabel: '季度收入',
+      primaryUnit: '$',
+      secondaryLabel: '季度订单',
+      secondaryUnit: '单',
+      warningThreshold: 700000,
+      points: [
+        { timestamp: '期初', primary: 0, secondary: 0 },
+        { timestamp: '进度 1', primary: 65000, secondary: 720 },
+        { timestamp: '进度 2', primary: 132000, secondary: 1500 },
+        { timestamp: '进度 3', primary: 280000, secondary: 3050 },
+        { timestamp: '进度 4', primary: 368000, secondary: 4100 },
+        { timestamp: '进度 5', primary: 455000, secondary: 5200 },
+        { timestamp: '进度 6', primary: 640000, secondary: 7000 },
+        { timestamp: '当前', primary: 720000, secondary: 8000 }
+      ]
+    }
   }
 }
 for (const id of Object.keys(SCENARIO_PRESETS) as ScenarioId[]) SCENARIO_PRESETS[id].advanced=demoCharts(id)

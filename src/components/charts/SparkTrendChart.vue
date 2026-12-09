@@ -10,14 +10,15 @@
           <i class="dot primary-dot" />
           {{ config.primaryLabel }} ({{ config.primaryUnit }})
         </span>
-        <span class="legend-chip">
+        <span v-if="!singleSeries" class="legend-chip">
           <i class="dot secondary-dot" />
           {{ config.secondaryLabel }} ({{ config.secondaryUnit }})
         </span>
-        <span class="legend-chip threshold-chip">
+        <span v-if="!singleSeries" class="legend-chip threshold-chip">
           阈值 {{ config.warningThreshold }} {{ config.primaryUnit }}
         </span>
         <button type="button" class="event-manager-button" data-testid="trend-manage-events" @click="emit('manage-events')">业务事件</button>
+        <button v-if="focusedMetricId" type="button" class="event-manager-button" data-testid="trend-reset-focus" @click="emit('clear-focus')">返回趋势总览</button>
       </div>
     </header>
 
@@ -56,7 +57,7 @@
           <text :x="padding.left - 8" :y="tick.y + 4" text-anchor="end" class="axis-label">
             {{ tick.primaryLabel }}
           </text>
-          <text :x="svgWidth - padding.right + 8" :y="tick.y + 4" text-anchor="start" class="axis-label secondary-axis">
+          <text v-if="!singleSeries" :x="svgWidth - padding.right + 8" :y="tick.y + 4" text-anchor="start" class="axis-label secondary-axis">
             {{ tick.secondaryLabel }}
           </text>
         </g>
@@ -92,7 +93,7 @@
           data-testid="trend-primary-path"
         />
         <path
-          v-if="geometry.secondaryLinePath"
+          v-if="!singleSeries && geometry.secondaryLinePath"
           :d="geometry.secondaryLinePath"
           fill="none"
           stroke="var(--accent-secondary)"
@@ -116,16 +117,30 @@
           <circle
             :cx="coord.x"
             :cy="coord.primaryY"
-            :r="activeIndex === coord.index ? 5 : 3.2"
-            :class="{ 'is-breach': coord.primaryValue >= config.warningThreshold }"
+            :r="activePointIndex === coord.index ? 5 : 3.2"
+            :class="{ 'is-breach': !singleSeries && coord.primaryValue >= config.warningThreshold }"
             class="point-primary"
           />
           <circle
+            v-if="!singleSeries"
             :cx="coord.x"
             :cy="coord.secondaryY"
-            :r="activeIndex === coord.index ? 4.5 : 2.8"
+            :r="activePointIndex === coord.index ? 4.5 : 2.8"
             class="point-secondary"
           />
+
+          <g
+            v-for="marker in thresholdMarkers[coord.index]"
+            :key="marker.metricId"
+            :data-testid="`threshold-trigger-${marker.metricId}-${coord.index}`"
+            :aria-label="marker.description"
+            class="threshold-trigger"
+            :class="{ 'is-focused': marker.metricId === focusedMetricId && focusedPointIndex === coord.index }"
+          >
+            <title>{{ marker.description }}</title>
+            <circle :cx="coord.x" :cy="marker.y" r="7" class="threshold-trigger-ring" />
+            <circle :cx="coord.x" :cy="marker.y" r="3" class="threshold-trigger-center" />
+          </g>
 
           <!-- Invisible hit column for smooth crosshair hover -->
           <rect
@@ -181,24 +196,29 @@
         <div class="tt-time">{{ activeCoord.timestamp }} 时段</div>
         <div class="tt-row">
           <span>{{ config.primaryLabel }}:</span>
-          <strong :class="{ 'breach-text': activeCoord.primaryValue >= config.warningThreshold }">
+          <strong :class="{ 'breach-text': (!singleSeries && activeCoord.primaryValue >= config.warningThreshold) || activeThresholdMarkers.some(marker => marker.series === 'primary') }">
             {{ activeCoord.primaryValue }} {{ config.primaryUnit }}
           </strong>
         </div>
-        <div class="tt-row">
+        <div v-if="!singleSeries" class="tt-row">
           <span>{{ config.secondaryLabel }}:</span>
-          <strong>{{ activeCoord.secondaryValue }} {{ config.secondaryUnit }}</strong>
+          <strong :class="{ 'breach-text': activeThresholdMarkers.some(marker => marker.series === 'secondary') }">
+            {{ activeCoord.secondaryValue }} {{ config.secondaryUnit }}
+          </strong>
         </div>
+        <p v-for="marker in activeThresholdMarkers" :key="marker.metricId" class="threshold-trigger-reason">
+          {{ marker.description }}
+        </p>
       </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { TrendSeriesConfig } from '../../types/dashboard'
 import type { MetricAnnotation } from '../../features/metric-alerts/annotations'
-import type { MetricAlertStatus } from '../../features/metric-alerts/thresholds'
+import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from '../../features/metric-alerts/thresholds'
 import type { BusinessEvent } from '../../features/business-event-annotations/events'
 import BusinessEventOverlay from '../../features/business-event-annotations/BusinessEventOverlay.vue'
 import { computeDualAxisTrend } from '../../utils/geometry'
@@ -211,18 +231,25 @@ const props = withDefaults(defineProps<{
   events?: BusinessEvent[]
   eventsHidden?: boolean
   metricIds?: string[]
+  thresholdRules?: MetricThresholdRule[]
+  focusedMetricId?: string
+  singleSeries?: boolean
 }>(), {
   alertState: 'healthy',
   alertReason: '当前没有超过阈值的指标。',
   annotations: () => [],
   events: () => [],
   eventsHidden: false,
-  metricIds: () => []
+  metricIds: () => [],
+  thresholdRules: () => [],
+  focusedMetricId: '',
+  singleSeries: false
 })
 
 const emit = defineEmits<{
   'event-select': [event: BusinessEvent]
   'manage-events': []
+  'clear-focus': []
 }>()
 
 const svgWidth = 680
@@ -230,6 +257,7 @@ const svgHeight = 228
 const padding = { top: 18, right: 52, bottom: 28, left: 52 }
 
 const activeIndex = ref<number | null>(null)
+watch(() => [props.config, props.focusedMetricId], () => { activeIndex.value = null })
 function statusLabel(status: MetricAlertStatus): string {
   return ({ healthy: '正常', warning: '警告', critical: '严重' })[status]
 }
@@ -253,9 +281,55 @@ const geometry = computed(() =>
     width: svgWidth,
     height: svgHeight,
     padding,
-    warningThreshold: props.config.warningThreshold
+    warningThreshold: props.singleSeries ? undefined : props.config.warningThreshold
   })
 )
+
+const thresholdMarkers = computed(() => {
+  const rules = props.metricIds.map(metricId => props.thresholdRules.find(rule =>
+    rule.metricId === metricId && rule.type === 'numeric' && (rule.lowerBound !== undefined || rule.upperBound !== undefined)
+  ))
+
+  return geometry.value.coordinates.map(coord => [
+    {
+      series: 'primary',
+      metricId: props.metricIds[0],
+      label: props.config.primaryLabel,
+      unit: props.config.primaryUnit,
+      value: coord.primaryValue,
+      y: coord.primaryY,
+      rule: rules[0]
+    },
+    {
+      series: 'secondary',
+      metricId: props.metricIds[1],
+      label: props.config.secondaryLabel,
+      unit: props.config.secondaryUnit,
+      value: coord.secondaryValue,
+      y: coord.secondaryY,
+      rule: rules[1]
+    }
+  ].flatMap(series => {
+    if (!series.metricId || !series.rule || !Number.isFinite(series.value)) return []
+    const result = evaluateMetricThreshold(series.rule, series.value, { unit: series.unit })
+    return result.status === 'healthy' ? [] : [{
+      series: series.series,
+      metricId: series.metricId,
+      y: series.y,
+      description: `${series.label} · ${result.reason}`
+    }]
+  }))
+})
+
+const focusedPointIndex = computed(() => {
+  if (!props.focusedMetricId) return null
+  const matchingPoints = thresholdMarkers.value.map(markers => markers.some(marker => marker.metricId === props.focusedMetricId))
+  const lastIndex = matchingPoints.lastIndexOf(true)
+  return lastIndex >= 0 ? lastIndex : null
+})
+
+const activePointIndex = computed(() => activeIndex.value ?? focusedPointIndex.value)
+const activeThresholdMarkers = computed(() => activePointIndex.value === null ? [] : thresholdMarkers.value[activePointIndex.value] ?? [])
 
 const calendarEventPoints = computed(() => geometry.value.coordinates.flatMap(coord => {
   const date = coord.timestamp.match(/^\d{4}-\d{2}-\d{2}/)?.[0]
@@ -299,8 +373,8 @@ const yGridTicks = computed(() => {
 })
 
 const activeCoord = computed(() => {
-  if (activeIndex.value === null) return null
-  return geometry.value.coordinates[activeIndex.value] ?? null
+  if (activePointIndex.value === null) return null
+  return geometry.value.coordinates[activePointIndex.value] ?? null
 })
 
 const tooltipStyle = computed(() => {
@@ -444,6 +518,29 @@ const tooltipStyle = computed(() => {
   stroke: var(--accent-secondary);
   stroke-width: 2;
   transition: r 0.15s ease;
+}
+
+.threshold-trigger {
+  pointer-events: none;
+}
+
+.threshold-trigger-ring {
+  fill: var(--bg-stage);
+  stroke: var(--accent-danger);
+  stroke-width: 2;
+}
+
+.threshold-trigger-center {
+  fill: var(--accent-danger);
+}
+.threshold-trigger.is-focused .threshold-trigger-ring { stroke-width: 3; r: 9px; }
+
+.threshold-trigger-reason {
+  margin: 6px 0 0;
+  max-width: 240px;
+  color: var(--accent-danger);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .hit-column {

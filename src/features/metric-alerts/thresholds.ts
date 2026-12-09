@@ -6,6 +6,8 @@ export interface MetricThresholdRule {
   metricId: string
   type: MetricThresholdType
   direction?: MetricThresholdDirection
+  lowerBound?: number
+  upperBound?: number
   warning?: number
   critical?: number
   warningAfterMissing?: number
@@ -82,6 +84,16 @@ export function evaluateMetricThreshold(
 
   const unit = context.unit ? `${context.unit === '%' ? '' : ' '}${context.unit}` : ''
   const observed = `${numberText(value)}${unit}`
+  if (rule.lowerBound !== undefined || rule.upperBound !== undefined) {
+    if (rule.lowerBound !== undefined && value < rule.lowerBound) {
+      return alertResult('warning', `当前值 ${observed} 低于下限 ${numberText(rule.lowerBound)}${unit}。`)
+    }
+    if (rule.upperBound !== undefined && value > rule.upperBound) {
+      return alertResult('warning', `当前值 ${observed} 高于上限 ${numberText(rule.upperBound)}${unit}。`)
+    }
+    return alertResult('healthy', `${observed}在已配置的上下限范围内。`)
+  }
+
   if (rule.critical !== undefined && isBreached(value, rule.critical)) {
     return alertResult('critical', `${observed}已${comparator}严重阈值 ${numberText(rule.critical)}${unit}。`)
   }

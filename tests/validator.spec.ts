@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SCENARIO_PRESETS, cloneScenarioDataset } from '../src/data/presets'
+import { evaluateMetricThreshold, type MetricThresholdRule } from '../src/features/metric-alerts/thresholds'
 import { validateDashboardJson } from '../src/utils/validator'
 
 describe('Dashboard JSON Schema validator & presets', () => {
@@ -16,6 +17,29 @@ describe('Dashboard JSON Schema validator & presets', () => {
     const result = validateDashboardJson('{ "id": "broken", ')
     expect(result.valid).toBe(false)
     expect(result.errors[0]).toContain('JSON Parse Error')
+  })
+
+  it('preserves threshold bounds and legacy alert rules when restoring saved JSON', () => {
+    const data = cloneScenarioDataset('revenue-example')
+    const metricId = data.kpis[0]!.id
+    const rules: MetricThresholdRule[] = [
+      { metricId, type: 'numeric', lowerBound: 700000, upperBound: 710000 },
+      { metricId, type: 'numeric', lowerBound: 730000 },
+      { metricId, type: 'numeric', upperBound: 0 },
+      { metricId, type: 'numeric' },
+      { metricId, type: 'numeric', direction: 'above', warning: 710000, critical: 800000 },
+      { metricId, type: 'percentage-change', direction: 'below', warning: 5, critical: 10 },
+      { metricId, type: 'missing-data', warningAfterMissing: 2, criticalAfterMissing: 4 }
+    ]
+    for (const rule of rules) {
+      data.metricThresholds = [rule]
+      const restored = validateDashboardJson(JSON.stringify(data))
+      expect(restored.valid).toBe(true)
+      expect(restored.data?.metricThresholds).toEqual([rule])
+      const context = { deltaPercent: -8, missingCount: 3, unit: '$' }
+      expect(evaluateMetricThreshold(restored.data!.metricThresholds![0]!, data.kpis[0]!.value, context))
+        .toEqual(evaluateMetricThreshold(rule, data.kpis[0]!.value, context))
+    }
   })
 
   it('rejects out-of-range spatial utilization (>100) and invalid alert severity', () => {

@@ -9,7 +9,8 @@ export function defaultLayout(id:string): LayoutCard[] {
     'ai-compute':['sankey','flame','box','topology','gauge','trend'],
     'supply-chain':['sankey','spatial','gauge','rose','trend','alerts'],
     finance:['flame','box','topology','sankey','trend','alerts'],
-    'agent-eval':['radar','box','gauge','topology','trend','alerts']
+    'agent-eval':['radar','box','gauge','topology','trend','alerts'],
+    'revenue-example':['trend','goal','alerts','gauge','box','sankey']
   } as Record<string,ChartKind[]>)[id] ?? ['sankey','radar','flame','topology','box','gauge']
   return charts.map((kind,i)=>({id:`card-${i}`,kind,x:i%3*4,y:Math.floor(i/3)*3,w:4,h:3}))
 }

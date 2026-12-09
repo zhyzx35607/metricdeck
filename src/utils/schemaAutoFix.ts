@@ -40,20 +40,23 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
     if (isRecord(seed)) {
       if (!isRecord(value)) { recordChange(path,'Restored missing or invalid object'); value = {} }
       const supplied = isRecord(value) ? value : {}
+      const thresholdRule = field === 'metricThresholds' && parts.length === 1
       const result: Record<string,unknown> = {}
       for (const [key,template] of Object.entries(seed)) {
-        const optionalField = optional.includes(key)
+        const optionalField = optional.includes(key) || (thresholdRule &&
+          ['direction','warning','critical','warningAfterMissing','criticalAfterMissing','lowerBound','upperBound'].includes(key))
         const fieldPath = path ? `${path}.${key}` : key
         if (optionalField && supplied[key] === undefined) continue
         result[key] = merge(template,supplied[key],fieldPath)
       }
-      for (const key of optional) {
+      for (const key of [...optional, ...(thresholdRule ? ['lowerBound','upperBound'] : [])]) {
         if (Object.hasOwn(seed,key) || supplied[key] === undefined) continue
         const fieldPath = path ? `${path}.${key}` : key
         const allowed = (parts[0] === 'kpis' && parts.length === 1 && ['decimals','inverseTrend','accent','cumulative','observations','aggregation'].includes(key)) ||
           (field === 'roseSectors' && key === 'description') ||
           (field === 'subMetrics' && key === 'status') ||
-          (field === 'alerts' && key === 'acknowledged')
+          (field === 'alerts' && key === 'acknowledged') ||
+          (thresholdRule && supplied.type === 'numeric' && ['lowerBound','upperBound'].includes(key))
         if (allowed && key === 'observations') {
           if (!Array.isArray(supplied[key])) {
             recordChange(fieldPath, 'Restored an invalid observation list')
@@ -86,6 +89,9 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
             recordChange(fieldPath, 'Restored an invalid metric aggregation')
             result[key] = 'sum'
           }
+        } else if (allowed && ['lowerBound','upperBound'].includes(key)) {
+          if (typeof supplied[key] === 'number' && Number.isFinite(supplied[key])) result[key] = supplied[key]
+          else recordChange(fieldPath, 'Removed an invalid metric threshold bound')
         } else if (allowed) {
           result[key] = defaults[key]
         }

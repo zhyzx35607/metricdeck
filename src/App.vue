@@ -119,11 +119,13 @@
           <MetricAlertCenter
             :metrics="dataset.kpis"
             :rules="metricRules"
+            :alerts="activeAlerts"
             :overall-status="overallAlertStatus"
             :active-count="activeAlertCount"
             :top-reason="topAlertReason"
             :latest-transition="latestAlertTransition"
             @update-rule="updateMetricRule"
+            @focus-alert="openAlertTrend"
             @add-annotation="addAnnotation"
             @export-annotations="handleExportAnnotations"
           />
@@ -171,7 +173,7 @@
 
           <LayoutEditor :editing="editMode" :scenario="String(dataset.id)">
             <template #default="{ kind }">
-              <component :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" />
+              <component :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" @clear-focus="focusedTrendMetricId = ''" />
             </template>
           </LayoutEditor>
         </main>
@@ -308,7 +310,7 @@ import { loadMetricGoals, saveMetricGoal, type MetricGoal } from './features/met
 import { validateDashboardJson } from './utils/validator'
 import { themes, paletteTokens, type Palette } from './utils/themes'
 import { cloneScenarioDataset, SCENARIO_PRESETS } from './data/presets'
-import type { DashboardDataset, KpiMetric, ScaleMode, ScenarioId, ThemeMode } from './types/dashboard'
+import type { DashboardDataset, KpiMetric, ScaleMode, ScenarioId, ThemeMode, TrendSeriesConfig } from './types/dashboard'
 import { exportAnnotationsCsv, type MetricAnnotation } from './features/metric-alerts/annotations'
 import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from './features/metric-alerts/thresholds'
 import { buildSparklinePolyline } from './utils/geometry'
@@ -344,6 +346,7 @@ const metricDetailDialog = ref<HTMLDialogElement>()
 const businessEventDialog = ref<HTMLDialogElement>()
 const selectedBusinessEventId = ref('')
 const focusedBusinessEventId = ref('')
+const focusedTrendMetricId = ref('')
 const businessEventMessage = ref('')
 const selectedMetricId = ref('')
 const palette = ref<Palette>({})
@@ -373,6 +376,24 @@ const businessEventTrend = computed(() => {
   return {
     ...dataset.value.trend,
     points: businessEventTrendWindow(dataset.value.trend.points, event.startDate, event.endDate)
+  }
+})
+const focusedIndependentMetric = computed(() => dataset.value.kpis.find(metric =>
+  metric.id === focusedTrendMetricId.value && !businessEventMetrics.value.some(series => series.id === metric.id)
+))
+const displayedTrend = computed<TrendSeriesConfig>(() => {
+  const metric = focusedIndependentMetric.value
+  if (!metric) return businessEventTrend.value
+  const values = metric.sparkline.length ? metric.sparkline : metric.value === null ? [] : [metric.value]
+  return {
+    title: `${metric.label}趋势`,
+    subtitle: `最近 ${values.length} 期历史记录`,
+    primaryLabel: metric.label,
+    primaryUnit: metric.unit,
+    secondaryLabel: '',
+    secondaryUnit: '',
+    warningThreshold: 0,
+    points: values.map((value, index) => ({ timestamp: `第 ${index + 1} 期`, primary: value, secondary: 0 }))
   }
 })
 const selectedMetric = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
@@ -506,6 +527,7 @@ function locateBusinessEvent(event: BusinessEvent): void {
     return
   }
   focusedBusinessEventId.value = event.id
+  focusedTrendMetricId.value = ''
   selectedBusinessEventId.value = event.id
   businessEventMessage.value = ''
   businessEventDialog.value?.close()
@@ -590,7 +612,12 @@ const metricAlertViews = computed<Record<string, { metricId: string; label: stri
   return views
 })
 
-const activeAlerts = computed(() => Object.values(metricAlertViews.value).filter(view => view.status !== 'healthy'))
+const activeAlerts = computed(() => Object.values(metricAlertViews.value)
+  .filter(view => view.status !== 'healthy')
+  .map(view => {
+    const metric = dataset.value.kpis.find(item => item.id === view.metricId)
+    return { ...view, value: metric?.value ?? null, unit: metric?.unit ?? '' }
+  }))
 const overallAlertStatus = computed<MetricAlertStatus>(() => activeAlerts.value.some(view => view.status === 'critical') ? 'critical' : activeAlerts.value.length ? 'warning' : 'healthy')
 const activeAlertCount = computed(() => activeAlerts.value.length)
 const topAlertReason = computed(() => activeAlerts.value.find(view => view.status === overallAlertStatus.value)?.reason ?? '')
@@ -635,7 +662,7 @@ const liveClock = ref<string>('10:15:00 UTC')
 const advanced = computed(()=>dataset.value.advanced ?? cloneScenarioDataset('smart-campus').advanced!)
 
 function reportDateRange(): string {
-  const points = businessEventTrend.value.points
+  const points = displayedTrend.value.points
   const first = points[0]?.timestamp
   const last = points.at(-1)?.timestamp
   const snapshotDate = dataset.value.updatedAt.match(/^\d{4}-\d{2}-\d{2}/)?.[0]
@@ -663,14 +690,14 @@ async function openPdfExport(): Promise<void> {
 
     const copy = chart.cloneNode(true) as HTMLElement
     copy.querySelectorAll('[data-snapshot-exclude]').forEach(element => element.remove())
-    const name = kind === 'trend' ? businessEventTrend.value.primaryLabel : chartNames[kind]
+    const name = kind === 'trend' ? displayedTrend.value.primaryLabel : chartNames[kind]
     return [{ id, name, description: `当前仪表盘中的${name}图表。`, html: copy.innerHTML }]
   })
 
   pdfReport.value = {
     title: dataset.value.title,
     dateRange: reportDateRange(),
-    metricNames: [...new Set([...dataset.value.kpis.map(metric => metric.label), businessEventTrend.value.primaryLabel, businessEventTrend.value.secondaryLabel])],
+    metricNames: [...new Set([...dataset.value.kpis.map(metric => metric.label), displayedTrend.value.primaryLabel, displayedTrend.value.secondaryLabel].filter(Boolean))],
     charts,
     scenario: quickScenarios.find(preset => preset.id === activeScenario.value)?.label
   }
@@ -679,18 +706,22 @@ async function openPdfExport(): Promise<void> {
 
 function chartProps(kind:ChartKind):Record<string,unknown>{
   const a=advanced.value
+  const focusedAlert = metricAlertViews.value[focusedTrendMetricId.value]
   if(kind==='goal')return {goals:metricGoals.value,metrics:dataset.value.kpis}
   if(kind==='rose')return {title:dataset.value.roseTitle,subtitle:dataset.value.roseSubtitle,sectors:dataset.value.roseSectors}
   if(kind==='alerts')return {title:dataset.value.alertsTitle,alerts:dataset.value.alerts}
   if(kind==='spatial')return {title:dataset.value.spatialTitle,subtitle:dataset.value.spatialSubtitle,columns:dataset.value.spatialColumns,cells:dataset.value.spatialCells}
   if(kind==='trend')return {
-    config: businessEventTrend.value,
-    alertState: overallAlertStatus.value,
-    alertReason: activeAlertCount.value ? `${topAlertReason.value}，有 ${activeAlertCount.value} 项指标告警。` : '所有已配置的指标阈值均正常。',
+    config: displayedTrend.value,
+    singleSeries: Boolean(focusedIndependentMetric.value),
+    alertState: focusedAlert?.status ?? overallAlertStatus.value,
+    alertReason: focusedAlert?.reason ?? (activeAlertCount.value ? `${topAlertReason.value}，有 ${activeAlertCount.value} 项指标告警。` : '所有已配置的指标阈值均正常。'),
     annotations: annotationList.value,
     events: businessEvents.value.events,
     eventsHidden: businessEvents.value.hidden,
-    metricIds: businessEventMetrics.value.map(metric => metric.id)
+    metricIds: focusedIndependentMetric.value ? [focusedIndependentMetric.value.id] : businessEventMetrics.value.map(metric => metric.id),
+    thresholdRules: metricRules.value,
+    focusedMetricId: focusedTrendMetricId.value
   }
   if(kind==='sankey')return {links:a.flows}
   if(kind==='radar')return {dimensions:a.dimensions,series:a.series}
@@ -726,6 +757,7 @@ watch(themeMode, (next) => syncDocumentTheme(next), { immediate: true })
 function switchScenario(id: ScenarioId): void {
   activeScenario.value = id
   focusedBusinessEventId.value = ''
+  focusedTrendMetricId.value = ''
   selectedBusinessEventId.value = ''
   dataset.value = withDerivedMetrics(restoreBusinessEvents(cloneScenarioDataset(id)), derivedMetricDefinitions.value)
 }
@@ -742,6 +774,13 @@ async function openMetricDetail(metricId: string): Promise<void> {
   selectedMetricId.value = metricId
   await nextTick()
   if (metricDetailDialog.value && !metricDetailDialog.value.open) metricDetailDialog.value.showModal()
+}
+
+async function openAlertTrend(metricId: string): Promise<void> {
+  focusedBusinessEventId.value = ''
+  focusedTrendMetricId.value = metricId
+  await nextTick()
+  cockpitDomRef.value?.querySelector<HTMLElement>('.dashboard-slot[data-card="trend"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
 function closeMetricDetail(): void {
@@ -765,6 +804,7 @@ function cycleScaleMode(): void {
 
 function handleApplyCustomDataset(custom: DashboardDataset): void {
   focusedBusinessEventId.value = ''
+  focusedTrendMetricId.value = ''
   selectedBusinessEventId.value = ''
   dataset.value = withDerivedMetrics(restoreBusinessEvents(JSON.parse(JSON.stringify(custom)) as DashboardDataset), derivedMetricDefinitions.value)
   activeScenario.value = scenarioIdFor(dataset.value)
