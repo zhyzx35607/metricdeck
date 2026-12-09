@@ -334,7 +334,7 @@ import {
 import BusinessEventEditor from './features/business-event-annotations/BusinessEventEditor.vue'
 import BusinessEventDetails from './features/business-event-annotations/BusinessEventDetails.vue'
 import { isBusinessEventDate, normalizeBusinessEventState, type BusinessEvent, type BusinessEventState } from './features/business-event-annotations/events'
-import { businessEventTrendCoversRange, businessEventTrendWindow } from './features/business-event-annotations/locate'
+import { businessEventTrendCoversRange, businessEventTrendWindow } from './features/chart-annotations/locate'
 import { evaluateFormula, type FormulaEvaluation } from './features/formula-builder/formula'
 import { toFormulaMetrics, withDerivedMetrics, withoutDerivedMetrics, type DerivedMetricDefinition, type DerivedMetricFormat } from './features/derived-metrics/metrics'
 import type { SnapshotMetric } from './features/csv-scorecards/snapshot'

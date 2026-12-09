@@ -1,4 +1,4 @@
-import { isBusinessEventDate } from './events'
+import { isBusinessEventDate } from '../business-event-annotations/events'
 
 export function businessEventTrendCoversRange<T extends { timestamp: string }>(
   points: readonly T[],

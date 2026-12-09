@@ -131,7 +131,7 @@
 import { computed, ref } from 'vue'
 import type { BusinessEvent } from '../business-event-annotations/events'
 import { normalizeBusinessEventState } from '../business-event-annotations/events'
-import { businessEventTrendWindow } from '../business-event-annotations/locate'
+import { businessEventTrendWindow } from '../chart-annotations/locate'
 import { chartNames, type LayoutCard } from '../../utils/layout'
 import { captureStageSvg, exportStagePng } from '../../utils/snapshot'
 import type { DashboardDataset } from '../../types/dashboard'

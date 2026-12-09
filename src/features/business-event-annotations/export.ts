@@ -1,4 +1,4 @@
-import { businessEventMarkers } from './geometry'
+import { businessEventMarkers } from '../chart-annotations/geometry'
 import type { BusinessEventState } from './events'
 
 export const businessEventExportStyles = `

@@ -220,7 +220,7 @@ import type { TrendSeriesConfig } from '../../types/dashboard'
 import type { MetricAnnotation } from '../../features/metric-alerts/annotations'
 import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from '../../features/metric-alerts/thresholds'
 import type { BusinessEvent } from '../../features/business-event-annotations/events'
-import BusinessEventOverlay from '../../features/business-event-annotations/BusinessEventOverlay.vue'
+import BusinessEventOverlay from '../../features/chart-annotations/BusinessEventOverlay.vue'
 import { computeDualAxisTrend } from '../../utils/geometry'
 
 const props = withDefaults(defineProps<{

@@ -1,4 +1,4 @@
-import type { BusinessEvent } from './events'
+import type { BusinessEvent } from '../business-event-annotations/events'
 
 export interface BusinessEventPoint {
   date: string

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeBusinessEventState, validateBusinessEvent, type BusinessEvent } from '../src/features/business-event-annotations/events'
-import { businessEventMarkers } from '../src/features/business-event-annotations/geometry'
-import { businessEventTrendCoversRange, businessEventTrendWindow } from '../src/features/business-event-annotations/locate'
+import { businessEventMarkers } from '../src/features/chart-annotations/geometry'
+import { businessEventTrendCoversRange, businessEventTrendWindow } from '../src/features/chart-annotations/locate'
 import { renderBusinessEventMarkers, renderBusinessEventSection } from '../src/features/business-event-annotations/export'
 
 const events: BusinessEvent[] = [

@@ -7,6 +7,7 @@ const commands = [
   ['npm run build', '检查类型并构建生产版本'],
   ['npm run test:e2e', '运行浏览器端到端测试'],
   ['npm run test:e2e:business-events', '验证促销标记、事件操作、仪表盘保存与离线 HTML 导出'],
+  ['npm run test:e2e:dashboard-business-events', '验证主趋势图事件标注及仪表盘保存重开'],
   ['npm run test:e2e -- e2e/monthly-targets.spec.ts', '验证月度目标、筛选、保存与离线导出'],
   ['npm run smoke:metric-targets', '验证指标目标设置、进度与离线报告']
 ]

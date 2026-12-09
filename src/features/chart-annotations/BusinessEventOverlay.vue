@@ -64,7 +64,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { BusinessEvent } from './events'
+import type { BusinessEvent } from '../business-event-annotations/events'
 import { businessEventMarkers, type BusinessEventPoint } from './geometry'
 
 const props = withDefaults(defineProps<{
