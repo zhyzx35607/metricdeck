@@ -154,10 +154,9 @@ test('creates, previews, saves, places, and reloads a derived revenue metric', a
   ])
 
   await page.getByTestId('threshold-config-toggle').click()
-  const warningThreshold = page.getByTestId('threshold-warning-derived-revenue-per-order')
-  await page.getByTestId('threshold-critical-derived-revenue-per-order').fill('100')
-  await expect(warningThreshold).toBeVisible()
-  await warningThreshold.fill('89')
+  await page.getByTestId('threshold-add-derived-revenue-per-order').click()
+  const upperThreshold = page.getByTestId('threshold-upper-derived-revenue-per-order')
+  await upperThreshold.fill('89')
   await expect(page.getByTestId('metric-status-derived-revenue-per-order')).toHaveText('警告')
   const annotationMetric = page.locator('.annotation-details select')
   await page.locator('.annotation-details summary').click()
