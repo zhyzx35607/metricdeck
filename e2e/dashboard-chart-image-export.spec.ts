@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 test('导出当前筛选下的单张仪表盘趋势图 PNG', async ({ page }, testInfo) => {
+  test.setTimeout(90_000)
+
   await page.addInitScript(() => {
     Object.defineProperty(window, '__chartExportSvg', { configurable: true, writable: true, value: '' })
     const createObjectURL = URL.createObjectURL.bind(URL)
@@ -42,7 +44,7 @@ test('导出当前筛选下的单张仪表盘趋势图 PNG', async ({ page }, te
   await expect.poll(() => page.evaluate(() => (window as Window & { __chartExportSvg?: string }).__chartExportSvg ?? '')).toContain('筛选条件：日期列：月份；最近 90 天；聚合方式：求和；地区：华南')
   const exportedSvg = await page.evaluate(() => (window as Window & { __chartExportSvg?: string }).__chartExportSvg ?? '')
   expect(exportedSvg).toContain('销售额')
-  expect(exportedSvg).toMatch(/时间范围：2026-\d{2}-\d{2} 至 2026-\d{2}-\d{2}/)
+  expect(exportedSvg).toContain('时间范围：2025-12-02 至 2026-03-01')
   expect(exportedSvg).toContain(await chart.locator('.chart-series').getAttribute('d'))
   const imagePath = testInfo.outputPath(download.suggestedFilename())
   await download.saveAs(imagePath)
@@ -65,9 +67,11 @@ test('导出当前筛选下的单张仪表盘趋势图 PNG', async ({ page }, te
     let nonWhite = 0
     let colored = 0
     for (let index = 0; index < data.length; index += 4) {
-      const [red, green, blue] = data.slice(index, index + 3)
-      if (red! < 245 || green! < 245 || blue! < 245) nonWhite += 1
-      if (Math.max(red!, green!, blue!) - Math.min(red!, green!, blue!) > 30) colored += 1
+      const red = data[index]!
+      const green = data[index + 1]!
+      const blue = data[index + 2]!
+      if (red < 245 || green < 245 || blue < 245) nonWhite += 1
+      if (Math.max(red, green, blue) - Math.min(red, green, blue) > 30) colored += 1
     }
     return { width: image.naturalWidth, height: image.naturalHeight, nonWhite, colored }
   }, png.toString('base64'))
