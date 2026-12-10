@@ -1,0 +1,46 @@
+import { expect, test } from '@playwright/test'
+
+test('使用两个预置仪表盘比较真实指标趋势、切换日期范围并返回原仪表盘', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('scenario-finance').click()
+  const originalDashboardTitle = await page.locator('.deck-main-title').innerText()
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('metricdeck.business-event-dashboard.v1') ?? 'null')?.id === 'finance')
+  await page.getByTestId('dashboard-comparison-open').click()
+
+  const firstDashboard = page.getByTestId('comparison-dashboard-one')
+  const secondDashboard = page.getByTestId('comparison-dashboard-two')
+  await expect(firstDashboard).toHaveValue('finance')
+  await secondDashboard.selectOption('revenue-example')
+
+  const metric = page.locator('[data-testid^="comparison-metric-"]').filter({ has: page.getByRole('heading', { name: '平均订单金额' }) })
+  await expect(metric).toBeVisible()
+  await expect(metric.locator('.comparison-chart-card')).toHaveCount(2)
+  await expect(metric.locator('svg[role="img"]')).toHaveCount(2)
+  await expect(metric.locator('.comparison-metric-heading > span')).toHaveText('4 个共同日期')
+  const lines = metric.locator('.comparison-trend-line')
+  await expect(lines).toHaveCount(2)
+  expect(await lines.nth(0).getAttribute('points')).not.toBe(await lines.nth(1).getAttribute('points'))
+
+  const rangeSummary = page.getByTestId('comparison-range-summary')
+  const datePreset = page.getByTestId('comparison-date-preset')
+  await datePreset.selectOption('30')
+  await expect(rangeSummary).not.toContainText('不限 至 不限')
+  await expect(metric.locator('.comparison-metric-heading > span')).toHaveText('2 个共同日期')
+  await datePreset.selectOption('all')
+  await expect(rangeSummary).toContainText('不限 至 不限')
+  await expect(metric.locator('.comparison-metric-heading > span')).toHaveText('4 个共同日期')
+
+  await metric.locator('.comparison-chart-card').nth(1).getByRole('button', { name: '返回此仪表盘' }).click()
+  await expect(page.getByTestId('dashboard-comparison')).toHaveCount(0)
+  await expect(page.locator('.deck-main-title')).toHaveText('Northstar 收入与成本目标')
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('metricdeck.business-event-dashboard.v1') ?? 'null')?.id)).toBe('finance')
+
+  await page.getByTestId('dashboard-comparison-open').click()
+  await expect(firstDashboard).toHaveValue('revenue-example')
+  await secondDashboard.selectOption('finance')
+  const currentSideMetric = page.locator('[data-testid^="comparison-metric-"]').filter({ has: page.getByRole('heading', { name: '平均订单金额' }) })
+  await currentSideMetric.locator('.comparison-chart-card').first().getByRole('button', { name: '返回此仪表盘' }).click()
+  await expect(page.getByTestId('dashboard-comparison')).toHaveCount(0)
+  await expect(page.locator('.deck-main-title')).toHaveText('Northstar 收入与成本目标')
+  expect(originalDashboardTitle).toBe('Meridian 市场风控驾驶舱')
+})

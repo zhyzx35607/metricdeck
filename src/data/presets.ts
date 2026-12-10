@@ -887,6 +887,30 @@ function seededCostObservations(): Array<{ date: string; value: number }> {
   ]
 }
 
+function seededAverageOrderObservations(values: [number, number, number, number]): Array<{ date: string; value: number }> {
+  const today = new Date()
+  const todayUtc = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())
+  const day = 24 * 60 * 60 * 1000
+  return [0, 30, 60, 89].map((offset, index) => ({
+    date: new Date(todayUtc - (89 - offset) * day).toISOString().slice(0, 10),
+    value: values[index]!
+  }))
+}
+
+function withAverageOrderMetric(dashboard: DashboardDataset, values: [number, number, number, number]): DashboardDataset {
+  dashboard.kpis.push({
+    id: `${dashboard.id}-average-order-amount`,
+    label: '平均订单金额',
+    value: values[3],
+    unit: '$ / 单',
+    decimals: 2,
+    deltaPercent: 3.1,
+    sparkline: values,
+    observations: seededAverageOrderObservations(values)
+  })
+  return dashboard
+}
+
 const revenueObservations = seededRevenueObservations()
 const revenueOrdersByValue = new Map<number, number>([
   [0, 0],
@@ -897,7 +921,7 @@ const revenueOrdersByValue = new Map<number, number>([
 
 export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
   ...BASE,
-  finance:specialty('finance','Meridian 市场风控驾驶舱','订单流、撮合延迟与风险防护',['订单速率','撮合延迟','风险覆盖率','熔断余量'],['orders/s','ms','%','%']),
+  finance:withAverageOrderMetric(specialty('finance','Meridian 市场风控驾驶舱','订单流、撮合延迟与风险防护',['订单速率','撮合延迟','风险覆盖率','熔断余量'],['orders/s','ms','%','%']),[2480,2610,2535,2740]),
   'agent-eval':specialty('agent-eval','Atlas 多智能体评测','从六个基准维度比较模拟智能体',['已评测任务数','通过率','评审一致率','单次运行成本'],['tasks','%','%','credits']),
   'revenue-example': {
     ...specialty('finance','Northstar 收入与成本目标','收入增长与每单成本样例',['季度收入','平均订单金额','转化率','现金跑道'],['$','$','%','个月']),
@@ -916,6 +940,10 @@ export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
       id: 'metric-cost-per-order', label: '每单成本', value: 12.4, unit: '$ / 单', aggregation: 'average', decimals: 2,
       deltaPercent: -4.2, sparkline: [16.2, 15.8, 15.1, 14.7, 14.1, 13.5, 12.9, 12.4],
       accent: '#f59e0b', observations: seededCostObservations()
+    }, {
+      id: 'metric-average-order-amount', label: '平均订单金额', value: 96, unit: '$ / 单', aggregation: 'average', decimals: 2,
+      deltaPercent: 3.1, sparkline: [82, 86, 89, 92, 94, 95, 96],
+      accent: '#818cf8', observations: seededAverageOrderObservations([82, 86, 90, 96])
     }],
     trend: {
       title: '季度收入与订单趋势',

@@ -7,6 +7,13 @@
       <a href="#">返回 MetricDeck</a>
     </main>
     <CsvScorecards v-else-if="csvScorecardsOpen" :derived-metrics="derivedViewMetrics" @close="closeCsvScorecards" />
+    <DashboardComparison
+      v-else-if="dashboardComparisonOpen"
+      :dashboards="comparisonDashboards"
+      :initial-first-id="String(dataset.id)"
+      @close="dashboardComparisonOpen = false"
+      @navigate="navigateComparisonDashboard"
+    />
     <template v-else>
     <AutoScaleStage
       :mode="scaleMode"
@@ -81,6 +88,15 @@
                 @click="csvScorecardsOpen = true"
               >
                 CSV 指标分析
+              </button>
+
+              <button
+                type="button"
+                class="ctrl-btn"
+                data-testid="dashboard-comparison-open"
+                @click="dashboardComparisonOpen = true"
+              >
+                比较仪表盘
               </button>
 
               <button type="button" class="ctrl-btn" data-testid="dashboard-pdf-export-open" @click="openPdfExport">
@@ -318,6 +334,7 @@ import AutoScaleStage from './components/stage/AutoScaleStage.vue'
 import LiveStudioDrawer from './components/studio/LiveStudioDrawer.vue'
 import MetricAlertCenter from './features/metric-alerts/MetricAlertCenter.vue'
 import CsvScorecards from './features/csv-scorecards/CsvScorecards.vue'
+import DashboardComparison from './features/dashboard-comparison/DashboardComparison.vue'
 import MetricGoalPanel from './features/metric-goals/ui/MetricGoalPanel.vue'
 import MetricGoalCard from './features/metric-goals/ui/MetricGoalCard.vue'
 import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
@@ -359,6 +376,7 @@ const businessEventStorageKey = 'metricdeck.business-events.v1'
 const businessEventDashboardStorageKey = 'metricdeck.business-event-dashboard.v1'
 let dashboardSnapshotSaveTimer: ReturnType<typeof setTimeout> | undefined
 let dashboardSnapshotMaxWaitTimer: ReturnType<typeof setTimeout> | undefined
+let comparisonNavigationInProgress = false
 const derivedMetricDefinitions = ref<DerivedMetricDefinition[]>(loadDerivedMetricDefinitions())
 const savedBusinessEventStates = loadBusinessEventStates()
 const dataset = ref<DashboardDataset>(withDerivedMetrics(restoreBusinessEvents(loadBusinessEventDashboard()), derivedMetricDefinitions.value))
@@ -373,6 +391,7 @@ const dashboardShareDraft = ref<DashboardShareSnapshotDraft>({
 })
 const dashboardShareMessage = ref('')
 const csvScorecardsOpen = ref(typeof window !== 'undefined' && window.location.hash.startsWith('#dashboard-view='))
+const dashboardComparisonOpen = ref(false)
 const themeMode = ref<ThemeMode>('cyber-dark')
 const scaleMode = ref<ScaleMode>('fit')
 const liveStreamEnabled = ref<boolean>(false)
@@ -540,13 +559,15 @@ function scenarioIdFor(source: DashboardDataset): ScenarioId {
   return Object.hasOwn(SCENARIO_PRESETS, source.id) ? source.id as ScenarioId : 'smart-campus'
 }
 
-watch(dataset, scheduleBusinessEventDashboardSave, { deep: true })
+watch(dataset, () => {
+  if (!comparisonNavigationInProgress) scheduleBusinessEventDashboardSave()
+}, { deep: true })
 
 watch(() => dataset.value.businessEvents, state => {
   savedBusinessEventStates[dataset.value.id] = normalizeBusinessEventState(state)
   try {
     localStorage.setItem(businessEventStorageKey, JSON.stringify(savedBusinessEventStates))
-    persistBusinessEventDashboard()
+    if (!comparisonNavigationInProgress) persistBusinessEventDashboard()
   } catch {
     businessEventMessage.value = '浏览器未能保存业务事件，请导出 HTML 或数据集备份。'
   }
@@ -715,6 +736,15 @@ const quickScenarios: Array<{ id: ScenarioId; label: string }> = [
   { id: 'revenue-example', label: '收入与成本目标' }
 ]
 
+const comparisonDashboards = computed(() => {
+  const activeDashboard = JSON.parse(JSON.stringify(dataset.value)) as DashboardDataset
+  const dashboards = quickScenarios.map(({ id }) => id === activeDashboard.id
+    ? activeDashboard
+    : cloneScenarioDataset(id))
+  if (!Object.hasOwn(SCENARIO_PRESETS, activeDashboard.id)) dashboards.unshift(activeDashboard)
+  return dashboards
+})
+
 const liveClock = ref<string>('10:15:00 UTC')
 const advanced = computed(()=>dataset.value.advanced ?? cloneScenarioDataset('smart-campus').advanced!)
 
@@ -882,6 +912,20 @@ function switchScenario(id: ScenarioId): void {
   focusedTrendMetricId.value = ''
   selectedBusinessEventId.value = ''
   dataset.value = withDerivedMetrics(restoreBusinessEvents(cloneScenarioDataset(id)), derivedMetricDefinitions.value)
+}
+
+function navigateComparisonDashboard(id: string): void {
+  if (id === String(dataset.value.id)) {
+    dashboardComparisonOpen.value = false
+    return
+  }
+  if (Object.hasOwn(SCENARIO_PRESETS, id)) {
+    flushBusinessEventDashboardSave()
+    comparisonNavigationInProgress = true
+    switchScenario(id as ScenarioId)
+    void nextTick(() => { comparisonNavigationInProgress = false })
+  }
+  dashboardComparisonOpen.value = false
 }
 
 function hasGoal(metricId: string): boolean {
