@@ -45,10 +45,11 @@ test('主仪表盘逐卡演示保留筛选，全屏浏览并退出恢复编辑�
     await expect(scope).toContainText('2026-10-01')
     await expect(scope).toContainText('2026-12-10')
     await expect(page.locator('.topbar-controls, .topbar-center-pills, .layout-tools, .card-tools')).toHaveCount(0)
+    await expect(page.locator('.dashboard-grid')).not.toHaveClass(/editing/)
     await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true)
   }
 
-  await expect(dashboard).toHaveClass(/is-presentation/)
+  await expect(dashboard).toHaveClass(/\bis-presentation\b/)
   await expect(position).toHaveText(new RegExp(`^1 \/ ${cardIds.length}$`))
   await expectOneCard()
   const activeCard = page.locator('[data-present-card-active]')
@@ -88,7 +89,7 @@ test('主仪表盘逐卡演示保留筛选，全屏浏览并退出恢复编辑�
 
   await page.getByTestId('presentation-cards-exit').click()
 
-  await expect(dashboard).not.toHaveClass(/is-presentation/)
+  await expect(dashboard).not.toHaveClass(/\bis-presentation\b/)
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true)
   await expect(page.locator('.deck-main-title')).toHaveText(originalTitle)
   await expect(page.locator('.dashboard-grid')).toHaveClass(/editing/)

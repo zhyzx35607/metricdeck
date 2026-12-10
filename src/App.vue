@@ -24,7 +24,7 @@
       @fullscreen-change="handleFullscreenChange"
     >
       <template #default>
-        <main ref="cockpitDomRef" class="cockpit-canvas" :class="{ 'has-metric-goals': activeGoalsOnDataset.length > 0, 'is-presentation': presentationMode || cardPresentationMode, 'is-card-presentation': cardPresentationMode }" data-testid="dashboard-cockpit">
+        <main ref="cockpitDomRef" class="cockpit-canvas" :class="{ 'has-metric-goals': activeGoalsOnDataset.length > 0, 'is-presentation': isPresentationActive, 'is-card-presentation': cardPresentationMode }" data-testid="dashboard-cockpit">
           <!-- Top Executive Masthead -->
           <header class="cockpit-topbar">
             <div class="brand-cluster">
@@ -35,11 +35,11 @@
               </div>
             </div>
 
-          <p v-if="presentationMode || cardPresentationMode" class="presentation-scope" data-testid="presentation-scope">
+          <p v-if="isPresentationActive" class="presentation-scope" data-testid="presentation-scope">
               <span>当前筛选范围</span>{{ presentationScopeText }}
             </p>
 
-            <div v-if="!presentationMode && !cardPresentationMode" class="topbar-center-pills" data-snapshot-exclude>
+            <div v-if="!isPresentationActive" class="topbar-center-pills" data-snapshot-exclude>
               <button
                 v-for="preset in quickScenarios"
                 :key="preset.id"
@@ -53,7 +53,7 @@
               </button>
             </div>
 
-            <div v-if="!presentationMode && !cardPresentationMode" class="topbar-controls" data-snapshot-exclude>
+            <div v-if="!isPresentationActive" class="topbar-controls" data-snapshot-exclude>
               <div class="status-readout">
                 <span class="live-indicator" :class="{ 'is-live': liveStreamEnabled }" />
                 <span>{{ liveStreamEnabled ? telemetryStatusLabels[streamStatus] : '静态快照' }} · {{ liveClock }}</span>
@@ -276,7 +276,7 @@
           </section>
 
           <KeepAlive>
-            <LayoutEditor :key="String(dataset.id)" ref="layoutEditor" :editing="editMode" :scenario="String(dataset.id)">
+            <LayoutEditor :key="String(dataset.id)" ref="layoutEditor" :editing="layoutEditorEditing" :scenario="String(dataset.id)">
               <template #default="{ kind }">
                 <component :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" @clear-focus="focusedTrendMetricId = ''" />
               </template>
@@ -580,7 +580,6 @@ const presentationEndedSignal = ref(0)
 const presentationFullscreenActive = ref(false)
 const presentationSnapshot = ref<PresentationSnapshot | null>(null)
 const presentationIndex = ref(0)
-const cardPresentationEditMode = ref(false)
 const pdfReport = ref<{ title: string; dateRange: string; metricNames: string[]; charts: DashboardPdfChart[]; scenario?: string }>({
   title: '', dateRange: '', metricNames: [], charts: []
 })
@@ -1228,7 +1227,6 @@ async function enterPresentation(): Promise<void> {
   presentationIndex.value = Math.max(0, presentationDashboards.value.findIndex(({ id }) => id === String(dataset.value.id)))
   if (currentIndex < 0 && presentationIndex.value < 0) presentationIndex.value = 0
   presentationMode.value = true
-  editMode.value = false
   drawerOpen.value = false
   await nextTick()
   await requestPresentationFullscreen()
@@ -1296,8 +1294,6 @@ async function exitPresentation(): Promise<void> {
 
 async function enterCardPresentation(): Promise<void> {
   if (presentationMode.value || cardPresentationMode.value) return
-  cardPresentationEditMode.value = editMode.value
-  editMode.value = false
   drawerOpen.value = false
   cardPresentationMode.value = true
   presentationFullscreenToggle = () => autoScaleStage.value?.toggleFullscreen()
@@ -1313,7 +1309,6 @@ async function exitCardPresentation(): Promise<void> {
     await presentationFullscreenToggle?.()
   }
   cardPresentationMode.value = false
-  editMode.value = cardPresentationEditMode.value
   drawerOpen.value = false
   await nextTick()
   presentationEndedSignal.value += 1
