@@ -91,6 +91,7 @@
 <script setup lang="ts">
 import { computed, defineComponent, h, ref, watch } from 'vue'
 import type { DashboardDataset } from '../../types/dashboard'
+import { compareDashboardMetrics } from './calculations'
 
 const props = defineProps<{ dashboards: DashboardDataset[]; initialFirstId?: string; initialSecondId?: string }>()
 const emit = defineEmits<{ close: []; navigate: [dashboardId: string] }>()
@@ -123,27 +124,11 @@ watch(datePreset, preset => {
 })
 
 const sharedMetrics = computed(() => {
-  if (!firstDashboard.value || !secondDashboard.value) return []
-  const rightMetrics = new Map(secondDashboard.value.kpis.map(metric => [metricKey(metric.label, metric.unit), metric]))
-  return firstDashboard.value.kpis.flatMap(leftMetric => {
-    const key = metricKey(leftMetric.label, leftMetric.unit)
-    const rightMetric = rightMetrics.get(key)
-    if (!rightMetric) return []
-    const leftPoints = new Map((leftMetric.observations ?? []).map(point => [point.date, point.value]))
-    const rightPoints = new Map((rightMetric.observations ?? []).map(point => [point.date, point.value]))
-    const points = [...leftPoints.keys()]
-      .filter(date => rightPoints.has(date) && (!startDate.value || date >= startDate.value) && (!endDate.value || date <= endDate.value))
-      .sort()
-      .map(date => ({ date, left: leftPoints.get(date)!, right: rightPoints.get(date)! }))
-    if (!points.length) return []
-    const values = points.flatMap(point => [point.left, point.right])
-    return [{ key, label: leftMetric.label, unit: leftMetric.unit, points, min: Math.min(...values), max: Math.max(...values) }]
+  return compareDashboardMetrics(firstDashboard.value, secondDashboard.value, {
+    startDate: startDate.value,
+    endDate: endDate.value
   })
 })
-
-function metricKey(label: string, unit: string): string {
-  return `${label.trim().toLocaleLowerCase()}::${unit.trim().toLocaleLowerCase()}`
-}
 
 function formatValue(value: number | undefined, unit: string): string {
   if (value === undefined) return '暂无数据'
