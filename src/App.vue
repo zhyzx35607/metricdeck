@@ -837,7 +837,13 @@ function chartProps(kind:ChartKind):Record<string,unknown>{
     eventsHidden: businessEvents.value.hidden,
     metricIds: focusedIndependentMetric.value ? [focusedIndependentMetric.value.id] : businessEventMetrics.value.map(metric => metric.id),
     thresholdRules: metricRules.value,
-    focusedMetricId: focusedTrendMetricId.value
+    focusedMetricId: focusedTrendMetricId.value,
+    imageTimeRange: reportDateRange(),
+    imageFilters: [
+      `场景：${dataset.value.title}`,
+      ...(focusedBusinessEvent.value ? [`业务事件：${focusedBusinessEvent.value.title}（${focusedBusinessEvent.value.startDate} 至 ${focusedBusinessEvent.value.endDate}）`] : []),
+      ...(focusedTrendMetricId.value ? [`聚焦指标：${dataset.value.kpis.find(metric => metric.id === focusedTrendMetricId.value)?.label ?? focusedTrendMetricId.value}`] : [])
+    ]
   }
   if(kind==='sankey')return {links:a.flows}
   if(kind==='radar')return {dimensions:a.dimensions,series:a.series}

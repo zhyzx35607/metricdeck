@@ -19,8 +19,12 @@
         </span>
         <button type="button" class="event-manager-button" data-testid="trend-manage-events" @click="emit('manage-events')">业务事件</button>
         <button v-if="focusedMetricId" type="button" class="event-manager-button" data-testid="trend-reset-focus" @click="emit('clear-focus')">返回趋势总览</button>
+        <button type="button" class="event-manager-button" data-testid="trend-image-download" data-snapshot-exclude :disabled="!config.points.length || downloading" @click="downloadImage">
+          {{ downloading ? '正在生成图片' : '下载图片' }}
+        </button>
       </div>
     </header>
+    <p v-if="downloadError" class="image-download-error" role="alert" data-snapshot-exclude>{{ downloadError }}</p>
 
     <div class="metric-alert-band" :class="`state-${alertState}`" data-testid="metric-alert-chart-region" :data-state="alertState">
       <strong>{{ statusLabel(alertState) }}</strong><span>{{ alertReason }}</span>
@@ -33,6 +37,7 @@
 
     <div class="trend-canvas-wrap" @mouseleave="activeIndex = null">
       <svg
+        ref="chartSvg"
         :viewBox="`0 0 ${svgWidth} ${svgHeight}`"
         class="trend-svg"
         role="img"
@@ -226,6 +231,7 @@ import type { MetricAnnotation } from '../../features/metric-alerts/annotations'
 import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from '../../features/metric-alerts/thresholds'
 import type { BusinessEvent } from '../../features/business-event-annotations/events'
 import BusinessEventOverlay from '../../features/chart-annotations/BusinessEventOverlay.vue'
+import { downloadChartImage } from '../../features/chart-image-export/exportSvgChart'
 import { computeDualAxisTrend } from '../../utils/geometry'
 
 const props = withDefaults(defineProps<{
@@ -239,6 +245,8 @@ const props = withDefaults(defineProps<{
   thresholdRules?: MetricThresholdRule[]
   focusedMetricId?: string
   singleSeries?: boolean
+  imageTimeRange?: string
+  imageFilters?: string[]
 }>(), {
   alertState: 'healthy',
   alertReason: '当前没有超过阈值的指标。',
@@ -248,7 +256,9 @@ const props = withDefaults(defineProps<{
   metricIds: () => [],
   thresholdRules: () => [],
   focusedMetricId: '',
-  singleSeries: false
+  singleSeries: false,
+  imageTimeRange: '',
+  imageFilters: () => []
 })
 
 const emit = defineEmits<{
@@ -260,6 +270,35 @@ const emit = defineEmits<{
 const svgWidth = 680
 const svgHeight = 228
 const padding = { top: 18, right: 52, bottom: 28, left: 52 }
+
+const chartSvg = ref<SVGSVGElement | null>(null)
+const downloading = ref(false)
+const downloadError = ref('')
+async function downloadImage(): Promise<void> {
+  const chart = chartSvg.value
+  const first = props.config.points[0]?.timestamp
+  const last = props.config.points.at(-1)?.timestamp
+  if (!chart || !first || !last) return
+
+  const filters = [
+    ...props.imageFilters,
+    `主轴：${props.config.primaryLabel}（${props.config.primaryUnit}）`,
+    ...(!props.singleSeries ? [`次轴：${props.config.secondaryLabel}（${props.config.secondaryUnit}）`] : [])
+  ]
+  downloading.value = true
+  downloadError.value = ''
+  try {
+    await downloadChartImage(chart, {
+      title: props.config.title,
+      timeRange: props.imageTimeRange || (first === last ? first : `${first} 至 ${last}`),
+      filters
+    })
+  } catch (error) {
+    downloadError.value = error instanceof Error ? error.message : '图表图片下载失败'
+  } finally {
+    downloading.value = false
+  }
+}
 
 const activeIndex = ref<number | null>(null)
 watch(() => [props.config, props.focusedMetricId], () => { activeIndex.value = null })
@@ -434,6 +473,9 @@ const tooltipStyle = computed(() => {
   font-size: 11px;
   cursor: pointer;
 }
+
+.event-manager-button:disabled { opacity: .5; cursor: not-allowed; }
+.image-download-error { margin: 4px 14px; color: var(--accent-danger); font-size: 11px; }
 
 .legend-chip {
   display: inline-flex;

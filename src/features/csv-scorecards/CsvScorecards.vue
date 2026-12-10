@@ -322,11 +322,22 @@
           </div>
           <BusinessEventDetails :event="selectedBusinessEvent" @close="selectedEventId = null" />
 
+          <p v-if="chartImageError" class="error-message" role="alert">{{ chartImageError }}</p>
           <section class="trend-grid" aria-label="指标趋势">
             <article v-for="metric in displayedMetrics" :key="metric.column" class="trend-card" data-testid="scorecard-chart">
               <div class="section-heading trend-heading">
                 <div><p class="eyebrow">趋势 · {{ period }} 天</p><h2>{{ metric.column }}</h2></div>
-                <span>{{ metric.displayTrend.length }} 个数据点</span>
+                <div class="trend-actions">
+                  <span>{{ metric.displayTrend.length }} 个数据点</span>
+                  <button
+                    class="trend-download"
+                    type="button"
+                    data-testid="csv-chart-image-download"
+                    :aria-label="`下载${metric.column}趋势图图片`"
+                    :disabled="!metric.displayTrend.length"
+                    @click="exportChartImage($event, metric)"
+                  >下载图片</button>
+                </div>
               </div>
               <div v-if="movingAverageWindow && aggregation !== 'average'" class="trend-legend" aria-label="趋势图例">
                 <span><i class="raw-key" />原始每日{{ aggregationLabel }}</span>
@@ -398,6 +409,7 @@
         v-if="dashboardViewsOpen || readOnlyShare"
         :metrics="viewMetrics"
         :filters="viewFilters"
+        :date-window="readOnlyShare ? null : monthlyDateWindow"
         :views="viewList"
         :filter-presets="filterPresets"
         :active-filter-preset-id="activeFilterPresetId"
@@ -478,6 +490,7 @@ import PeriodComparison from '../period-comparison/PeriodComparison.vue'
 import BusinessEventEditor from '../business-event-annotations/BusinessEventEditor.vue'
 import BusinessEventOverlay from '../chart-annotations/BusinessEventOverlay.vue'
 import BusinessEventDetails from '../business-event-annotations/BusinessEventDetails.vue'
+import { downloadChartImage } from '../chart-image-export/exportSvgChart'
 import { normalizeBusinessEventState, type BusinessEvent, type BusinessEventState } from '../business-event-annotations/events'
 import type { BusinessEventPoint } from '../chart-annotations/geometry'
 import MetricGoalPanel from '../metric-goals/ui/MetricGoalPanel.vue'
@@ -529,6 +542,7 @@ const monthlyTargetRecords = ref<MonthlyTarget[]>(loadMonthlyTargets())
 const businessDimension = ref('')
 const businessValue = ref('')
 const errorMessage = ref('')
+const chartImageError = ref('')
 const saveStatus = ref('')
 const dashboardViewsOpen = ref(false)
 const savedViews = ref<DashboardView[]>([])
@@ -1252,6 +1266,41 @@ function exportSnapshot(): void {
   window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
 }
 
+async function exportChartImage(event: MouseEvent, metric: typeof displayedMetrics.value[number]): Promise<void> {
+  const chart = (event.currentTarget as HTMLElement).closest('.trend-card')?.querySelector('svg')
+  if (!chart) return
+
+  const window = monthlyDateWindow.value
+  const timeRange = window ? `${window.dateFrom} 至 ${window.dateTo}` : '当前范围'
+  const dimension = businessDimension.value ? `${businessDimension.value}：${businessValue.value || '全部'}` : '全部业务数据'
+  const monthly = period.value > 45 && !movingAverageEnabled.value
+  const filters = [
+    `日期列：${dateColumn.value}`,
+    `最近 ${period.value} 天`,
+    `聚合方式：${aggregationLabel.value}（按${monthly ? '月' : '日'}）`,
+    dimension
+  ]
+  if (movingAverageEnabled.value) {
+    filters.push(`实线：原始每日${aggregationLabel.value}；黄色虚线：${movingAverageWindow.value} 日移动平均`)
+    filters.push(`缺失日期：${missingDatePolicy.value === 'zero' ? '补零' : '留空'}`)
+  } else {
+    filters.push('移动平均：未启用')
+  }
+  if (locatedBusinessEvent.value) {
+    const first = metric.displayTrend[0]?.date ?? ''
+    const last = metric.displayTrend.at(-1)?.date ?? ''
+    const formatPoint = (date: string) => monthly ? date.slice(0, 7) : date
+    filters.push(`事件定位：${locatedBusinessEvent.value.title}；图中数据点：${formatPoint(first)} 至 ${formatPoint(last)}`)
+  }
+
+  chartImageError.value = ''
+  try {
+    await downloadChartImage(chart, { title: metric.column, timeRange, filters })
+  } catch {
+    chartImageError.value = '图片下载失败，请重试。'
+  }
+}
+
 function exportTrendCsv(): void {
   if (!metrics.value.length) return
   const policyLabel = missingDatePolicy.value === 'zero' ? '补零' : '留空'
@@ -1603,6 +1652,11 @@ td { color: var(--csv-soft); }
 .trend-card { min-width: 0; padding: 17px 18px 12px; }
 .trend-heading { margin-bottom: 4px; }
 .trend-heading h2 { font-size: 13px; }
+.trend-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.trend-actions span { color: var(--csv-muted); font-size: 11px; }
+.trend-download { border: 1px solid var(--csv-border); border-radius: 7px; padding: 6px 8px; color: var(--csv-text); background: var(--csv-panel-raised); font: inherit; font-size: 11px; cursor: pointer; }
+.trend-download:hover { border-color: var(--csv-accent); }
+.trend-download:disabled { cursor: not-allowed; opacity: .45; }
 .trend-card svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart-grid-line { stroke: var(--grid-line, rgba(148, 163, 184, 0.12)); stroke-width: 1; }
 .chart-series { fill: none; stroke: var(--csv-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }

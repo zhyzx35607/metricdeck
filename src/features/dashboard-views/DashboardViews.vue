@@ -235,9 +235,20 @@
         </template>
         <template v-else-if="card.kind === 'chart'">
           <div class="card-heading chart-card-heading">
-              <div><span class="chart-eyebrow">趋势 · {{ currentView?.filters.period ?? filters.period }} 天</span><h3>{{ metricFor(card.id)?.column }}</h3></div>
-            <span>{{ chartTrend(card.id).length }} 个数据点</span>
+            <div><span class="chart-eyebrow">趋势 · {{ filters.period }} 天</span><h3>{{ metricFor(card.id)?.column }}</h3></div>
+            <div class="chart-actions">
+              <span>{{ chartTrend(card.id).length }} 个数据点</span>
+              <button
+                v-if="chartTrend(card.id).some(point => point.value !== null)"
+                type="button"
+                class="secondary-button chart-download"
+                data-testid="dashboard-chart-image-download"
+                :aria-label="`下载 ${metricFor(card.id)?.column ?? card.id} 图表图片`"
+                @click="downloadChart(card.id, $event)"
+              >下载图片</button>
+            </div>
           </div>
+          <p v-if="chartDownloadError && chartDownloadError.id === card.id" class="chart-download-error" role="alert">{{ chartDownloadError.message }}</p>
           <svg v-if="chartTrend(card.id).length" viewBox="0 0 640 220" role="img" :aria-label="`${card.id}时间序列`">
             <line class="grid-line" x1="30" y1="32" x2="610" y2="32" />
             <line class="grid-line" x1="30" y1="104" x2="610" y2="104" />
@@ -317,10 +328,12 @@ import type { DashboardCard, DashboardFilters, DashboardView } from './views'
 import { defaultCards } from './views'
 import { useDashboardDisplayMode } from '../dashboard-display-mode/useDashboardDisplayMode'
 import type { DashboardFilterPreset } from '../dashboard-filter-presets/presets'
+import { downloadChartImage } from '../chart-image-export/exportSvgChart'
 
 const props = withDefaults(defineProps<{
   metrics: SnapshotMetric[]
   filters: DashboardFilters
+  dateWindow?: { dateFrom: string; dateTo: string } | null
   views: DashboardView[]
   annotations?: string[]
   businessEvents?: BusinessEventState
@@ -372,6 +385,7 @@ const annotationText = ref('')
 const draggedCard = ref<string | null>(null)
 const selectedEventId = ref<string | null>(null)
 const locatedEventId = ref<string | null>(null)
+const chartDownloadError = ref<{ id: string; message: string } | null>(null)
 const readonlyEventsHiddenOverride = ref<boolean | null>(null)
 const currentView = computed(() => props.views.find(view => view.id === props.activeViewId) ?? null)
 const activeFilterPresetName = computed(() => props.filterPresets.find(preset => preset.id === props.activeFilterPresetId)?.name ?? '')
@@ -525,14 +539,61 @@ function chartTrend(id: string): CanvasTrendPoint[] {
     ? metric.chartTrend.map(point => ({ date: point.date, label: point.date, value: point.value }))
     : (metric?.summary.trend ?? []).map(point => ({ ...point, date: '' }))
   if (!locatedEvent.value) return points
-  const start = new Date(`${locatedEvent.value.startDate}T00:00:00Z`)
-  const end = new Date(`${locatedEvent.value.endDate}T00:00:00Z`)
+  const focused = eventFocusedPoints(points, locatedEvent.value)
+  return focused.length ? focused : points
+}
+
+function eventFocusedPoints(points: CanvasTrendPoint[], event: BusinessEvent): CanvasTrendPoint[] {
+  const start = new Date(`${event.startDate}T00:00:00Z`)
+  const end = new Date(`${event.endDate}T00:00:00Z`)
   start.setUTCDate(start.getUTCDate() - 1)
   end.setUTCDate(end.getUTCDate() + 1)
   const from = start.toISOString().slice(0, 10)
   const to = end.toISOString().slice(0, 10)
-  const focused = points.filter(point => point.date >= from && point.date <= to)
-  return focused.length ? focused : points
+  return points.filter(point => point.date >= from && point.date <= to)
+}
+
+async function downloadChart(id: string, event: MouseEvent): Promise<void> {
+  const chart = (event.currentTarget as HTMLElement).closest('article')?.querySelector('svg')
+  if (!(chart instanceof SVGSVGElement)) return
+  const points = chartTrend(id)
+  const { dateColumn, period, aggregation, dimensionColumn, dimensionValue, smoothingWindow, missingDatePolicy } = props.filters
+  const monthly = period > 45 && !smoothingWindow
+  const visibleDates = points.flatMap(point => point.date ? [point.date] : [])
+  const visibleStart = visibleDates[0] ?? ''
+  const visibleEnd = visibleDates.at(-1) ?? ''
+  const formatDate = (date: string) => monthly ? date.slice(0, 7) : date
+  const visibleRange = visibleStart
+    ? visibleStart === visibleEnd ? formatDate(visibleStart) : `${formatDate(visibleStart)} 至 ${formatDate(visibleEnd)}`
+    : '当前趋势范围'
+  const timeRange = props.dateWindow && !locatedEvent.value
+    ? `${props.dateWindow.dateFrom} 至 ${props.dateWindow.dateTo}`
+    : visibleRange
+  const method = aggregation === 'sum' ? '求和' : aggregation === 'count' ? '计数' : '平均值'
+  const filters = [
+    `日期列：${dateColumn || '场景指标'}`,
+    `最近 ${period} 天`,
+    `聚合方式：${method}`,
+    dimensionColumn ? `${dimensionColumn}：${dimensionValue || '全部'}` : '业务筛选：全部',
+    ...(monthly && props.dateWindow ? [`日级筛选窗口：${props.dateWindow.dateFrom} 至 ${props.dateWindow.dateTo}`] : []),
+    ...(smoothingWindow && aggregation !== 'average' ? [`移动平均：${smoothingWindow} 日（画布显示原始趋势）`, `缺失日期${missingDatePolicy === 'zero' ? '补零' : '留空'}`] : [])
+  ]
+  if (locatedEvent.value) {
+    const metric = metricFor(id)
+    const fullPoints: CanvasTrendPoint[] = metric?.chartTrend
+      ? metric.chartTrend.map(point => ({ date: point.date, label: point.date, value: point.value }))
+      : (metric?.summary.trend ?? []).map(point => ({ ...point, date: '' }))
+    const focused = eventFocusedPoints(fullPoints, locatedEvent.value)
+    filters.push(focused.length
+      ? `业务事件定位：${locatedEvent.value.title}；图中数据点：${visibleRange}`
+      : `业务事件定位：${locatedEvent.value.title}；该时段无匹配数据点，当前显示完整趋势：${visibleRange}`)
+  }
+  chartDownloadError.value = null
+  try {
+    await downloadChartImage(chart, { title: metricFor(id)?.column ?? id, timeRange, filters })
+  } catch (error) {
+    chartDownloadError.value = { id, message: error instanceof Error ? error.message : '图表图片下载失败' }
+  }
 }
 
 function chartCoordinates(id: string): Array<{ x: number; y: number | null; point: CanvasTrendPoint }> {
@@ -772,6 +833,10 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .metric-comparison strong { flex: none; color: var(--view-soft); font-size: 11px; }
 .chart-card-heading { align-items: center; margin-bottom: 8px; }
 .chart-card-heading > div { display: grid; gap: 4px; min-width: 0; }
+.chart-card-heading .chart-actions { display: flex; align-items: center; justify-content: end; flex-wrap: wrap; gap: 6px; }
+.chart-actions span { color: var(--view-muted); font: 700 9px ui-monospace,monospace; }
+.chart-download { padding: 5px 7px; white-space: nowrap; }
+.chart-download-error { margin: 4px 0; color: var(--accent-danger, #fb7185); font-size: 11px; }
 .chart-eyebrow { font-size: 8px; }
 .chart-card svg { display: block; width: 100%; height: auto; overflow: visible; }
 .segment-change-card .card-heading > div { display: grid; gap: 4px; min-width: 0; }
