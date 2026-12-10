@@ -887,6 +887,14 @@ function seededCostObservations(): Array<{ date: string; value: number }> {
   ]
 }
 
+const revenueObservations = seededRevenueObservations()
+const revenueOrdersByValue = new Map<number, number>([
+  [0, 0],
+  [280000, 3050],
+  [640000, 7000],
+  [720000, 8000]
+])
+
 export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
   ...BASE,
   finance:specialty('finance','Meridian 市场风控驾驶舱','订单流、撮合延迟与风险防护',['订单速率','撮合延迟','风险覆盖率','熔断余量'],['orders/s','ms','%','%']),
@@ -899,7 +907,7 @@ export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
       id: 'metric-revenue', label: '季度收入', value: 720000, unit: '$', aggregation: 'sum', decimals: 0,
       deltaPercent: 18.4, sparkline: [0, 65000, 132000, 280000, 368000, 455000, 640000, 720000],
       accent: '#34d399', cumulative: true,
-      observations: seededRevenueObservations()
+      observations: revenueObservations
     }, {
       id: 'metric-orders', label: '季度订单', value: 8000, unit: '单', aggregation: 'count', decimals: 0,
       deltaPercent: 12.6, sparkline: [0, 720, 1500, 3050, 4100, 5200, 7000, 8000],
@@ -917,16 +925,11 @@ export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
       secondaryLabel: '季度订单',
       secondaryUnit: '单',
       warningThreshold: 700000,
-      points: [
-        { timestamp: '2026-10-01', primary: 0, secondary: 0 },
-        { timestamp: '2026-10-11', primary: 65000, secondary: 720 },
-        { timestamp: '2026-10-21', primary: 132000, secondary: 1500 },
-        { timestamp: '2026-11-01', primary: 280000, secondary: 3050 },
-        { timestamp: '2026-11-11', primary: 368000, secondary: 4100 },
-        { timestamp: '2026-11-21', primary: 455000, secondary: 5200 },
-        { timestamp: '2026-12-01', primary: 640000, secondary: 7000 },
-        { timestamp: '2026-12-09', primary: 720000, secondary: 8000 }
-      ]
+      points: revenueObservations.map(({ date, value }) => ({
+        timestamp: date,
+        primary: value,
+        secondary: revenueOrdersByValue.get(value) ?? 0
+      }))
     }
   }
 }

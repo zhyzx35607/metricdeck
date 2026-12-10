@@ -428,16 +428,19 @@ const focusedIndependentMetric = computed(() => dataset.value.kpis.find(metric =
 const displayedTrend = computed<TrendSeriesConfig>(() => {
   const metric = focusedIndependentMetric.value
   if (!metric) return businessEventTrend.value
+  const observations = metric.observations ?? []
   const values = metric.sparkline.length ? metric.sparkline : metric.value === null ? [] : [metric.value]
   return {
     title: `${metric.label}趋势`,
-    subtitle: `最近 ${values.length} 期历史记录`,
+    subtitle: observations.length ? `${observations.length} 个日期的观测记录` : `最近 ${values.length} 期历史记录`,
     primaryLabel: metric.label,
     primaryUnit: metric.unit,
     secondaryLabel: '',
     secondaryUnit: '',
     warningThreshold: 0,
-    points: values.map((value, index) => ({ timestamp: `第 ${index + 1} 期`, primary: value, secondary: 0 }))
+    points: observations.length
+      ? observations.map(({ date, value }) => ({ timestamp: date, primary: value, secondary: 0 }))
+      : values.map((value, index) => ({ timestamp: `第 ${index + 1} 期`, primary: value, secondary: 0 }))
   }
 })
 const selectedMetric = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))

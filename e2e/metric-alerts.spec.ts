@@ -53,8 +53,9 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   const upper = page.getByTestId('threshold-upper-metric-revenue')
   const alertItem = page.getByTestId('metric-alert-item-metric-revenue')
   const triggerPoints = page.getByTestId(/^threshold-trigger-metric-revenue-/)
-  const triggeredPoint = page.getByTestId('threshold-trigger-metric-revenue-7')
-  const upperTriggerDescription = /2026-12-09.*720,000.*710,000/
+  const triggeredPoint = triggerPoints.last()
+  const latestRevenueDate = new Date().toISOString().slice(0, 10)
+  const upperTriggerDescription = new RegExp(`${latestRevenueDate}.*720,000.*710,000`)
 
   await upper.fill('720000')
   await expect(alertItem).toHaveCount(0)
@@ -76,7 +77,7 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   await lower.fill('730000')
   await expect(alertItem).toContainText('低于下限')
   await expect(triggeredPoint).toBeVisible()
-  await expect(triggeredPoint).toHaveAttribute('aria-label', /2026-12-09.*720,000.*730,000/)
+  await expect(triggeredPoint).toHaveAttribute('aria-label', new RegExp(`${latestRevenueDate}.*720,000.*730,000`))
 
   await page.getByTestId('threshold-delete-metric-revenue').click()
   await expect(lower).toHaveValue('')
@@ -94,7 +95,7 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
     const rule = dashboard.metricThresholds?.find(item => item.metricId === 'metric-revenue')
     return rule?.lowerBound === 700000 && rule.upperBound === 710000
   })
-  await page.reload()
+  await page.reload({ waitUntil: 'domcontentloaded' })
 
   await expect(alertItem).toContainText('720,000')
   await page.getByTestId('threshold-config-toggle').click()
