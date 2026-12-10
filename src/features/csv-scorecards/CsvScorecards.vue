@@ -436,6 +436,7 @@
         @select-filter-preset="selectFilterPreset"
         @rename-filter-preset="renameFilterPreset"
         @delete-filter-preset="deleteFilterPreset"
+        @presentation-change="handlePresentationChange"
       />
     </main>
     <dialog ref="targetDialog" class="target-dialog" aria-label="指标目标设置" data-testid="csv-target-dialog">
@@ -561,6 +562,25 @@ const metricGoals = ref<MetricGoal[]>(loadMetricGoals())
 const targetDialog = ref<HTMLDialogElement>()
 const selectedTargetColumn = ref('')
 const viewStorageKey = 'metricdeck.dashboard-views.v1'
+interface DashboardPresentationSnapshot {
+  activeViewId: string | null
+  filters: DashboardFilters
+  monthlyTargetColumn: string
+  monthlyTargetMonth: string
+  monthlyTargetInput: string
+  activeFilterPresetId: string | null
+  draftCards: DashboardCard[]
+  draftAnnotations: string[]
+  businessEvents: BusinessEventState
+  selectedEventId: string | null
+  locatedEventId: string | null
+  shareUrl: string
+  segmentChangeMetric: string
+}
+
+const presentationSnapshot = ref<DashboardPresentationSnapshot | null>(null)
+const suppressPresentationPersistence = ref(false)
+let presentationChangeSequence = 0
 const derivedMetrics = computed(() => props.derivedMetrics)
 const aggregationLabel = computed(() => aggregation.value === 'sum' ? '求和' : aggregation.value === 'count' ? '计数' : '平均值')
 const movingAverageEnabled = computed(() => movingAverageWindow.value !== 0 && aggregation.value !== 'average')
@@ -1047,6 +1067,7 @@ function changeClass(value: number | null): string {
 }
 
 function persistViews(): void {
+  if (suppressPresentationPersistence.value) return
   try {
     localStorage.setItem(viewStorageKey, JSON.stringify(savedViews.value))
   } catch {
@@ -1338,7 +1359,7 @@ function safeFilename(value: string): string {
 }
 
 function persistDashboard(): void {
-  if (!csvText.value || !table.value) return
+  if (suppressPresentationPersistence.value || !csvText.value || !table.value) return
   try {
     localStorage.setItem(storageKey, JSON.stringify({
       version: 1,
@@ -1474,6 +1495,7 @@ watch([
   monthlyTargetMonth,
   monthlyTargetRecords
 ], () => {
+  if (suppressPresentationPersistence.value) return
   const view = activeView.value
   if (!view || readOnlyShare.value) return
   const cards = syncDashboardCards(view.cards, [...viewFilters.value.selectedMeasures, ...(viewFilters.value.derivedMeasures ?? [])])
@@ -1492,6 +1514,73 @@ watch(viewFilters, filters => {
 
 onMounted(restoreViews)
 onMounted(restoreDashboard)
+
+async function handlePresentationChange(active: boolean): Promise<void> {
+  const sequence = ++presentationChangeSequence
+  if (active) {
+    if (!presentationSnapshot.value) {
+      const filters = viewFilters.value
+      presentationSnapshot.value = {
+        activeViewId: activeViewId.value,
+        filters: {
+          ...filters,
+          selectedMeasures: [...filters.selectedMeasures],
+          derivedMeasures: [...(filters.derivedMeasures ?? [])],
+          ...(filters.monthlyTarget ? { monthlyTarget: { ...filters.monthlyTarget } } : {})
+        },
+        monthlyTargetColumn: monthlyTargetColumn.value,
+        monthlyTargetMonth: monthlyTargetMonth.value,
+        monthlyTargetInput: monthlyTargetInput.value,
+        activeFilterPresetId: activeFilterPresetId.value,
+        draftCards: draftCards.value.map(card => ({ ...card })),
+        draftAnnotations: [...draftAnnotations.value],
+        businessEvents: normalizeBusinessEventState(businessEvents.value),
+        selectedEventId: selectedEventId.value,
+        locatedEventId: locatedEventId.value,
+        shareUrl: shareUrl.value,
+        segmentChangeMetric: segmentChangeMetric.value
+      }
+    }
+    suppressPresentationPersistence.value = true
+    return
+  }
+
+  const snapshot = presentationSnapshot.value
+  if (!snapshot) {
+    suppressPresentationPersistence.value = false
+    return
+  }
+
+  activeViewId.value = snapshot.activeViewId
+  setFilters(snapshot.filters)
+  monthlyTargetColumn.value = snapshot.monthlyTargetColumn
+  monthlyTargetMonth.value = snapshot.monthlyTargetMonth
+  monthlyTargetInput.value = snapshot.monthlyTargetInput
+  activeFilterPresetId.value = snapshot.activeFilterPresetId
+  draftCards.value = snapshot.draftCards.map(card => ({ ...card }))
+  draftAnnotations.value = [...snapshot.draftAnnotations]
+  businessEvents.value = normalizeBusinessEventState(snapshot.businessEvents)
+  selectedEventId.value = snapshot.selectedEventId
+  locatedEventId.value = snapshot.locatedEventId
+  shareUrl.value = snapshot.shareUrl
+  segmentChangeMetric.value = snapshot.segmentChangeMetric
+
+  await nextTick()
+  if (sequence !== presentationChangeSequence) return
+
+  // Filter watchers can normalize dependent draft fields. Restore the captured values after they settle.
+  setFilters(snapshot.filters)
+  monthlyTargetColumn.value = snapshot.monthlyTargetColumn
+  monthlyTargetMonth.value = snapshot.monthlyTargetMonth
+  monthlyTargetInput.value = snapshot.monthlyTargetInput
+  activeFilterPresetId.value = snapshot.activeFilterPresetId
+  segmentChangeMetric.value = snapshot.segmentChangeMetric
+
+  await nextTick()
+  if (sequence !== presentationChangeSequence) return
+  presentationSnapshot.value = null
+  suppressPresentationPersistence.value = false
+}
 
 </script>
 

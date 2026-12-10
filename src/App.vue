@@ -16,12 +16,15 @@
     />
     <template v-else>
     <AutoScaleStage
+      ref="autoScaleStage"
       :mode="scaleMode"
       :design-width="1920"
       :design-height="1080"
+      :enable-shortcut="false"
+      @fullscreen-change="handleFullscreenChange"
     >
-      <template #default="{ toggleFullscreen }">
-        <main ref="cockpitDomRef" class="cockpit-canvas" :class="{ 'has-metric-goals': activeGoalsOnDataset.length > 0 }">
+      <template #default>
+        <main ref="cockpitDomRef" class="cockpit-canvas" :class="{ 'has-metric-goals': activeGoalsOnDataset.length > 0, 'is-presentation': presentationMode }" data-testid="dashboard-cockpit">
           <!-- Top Executive Masthead -->
           <header class="cockpit-topbar">
             <div class="brand-cluster">
@@ -32,7 +35,11 @@
               </div>
             </div>
 
-            <div class="topbar-center-pills" data-snapshot-exclude>
+            <p v-if="presentationMode" class="presentation-scope" data-testid="presentation-scope">
+              <span>当前筛选范围</span>{{ reportDateRange() }}
+            </p>
+
+            <div v-if="!presentationMode" class="topbar-center-pills" data-snapshot-exclude>
               <button
                 v-for="preset in quickScenarios"
                 :key="preset.id"
@@ -46,7 +53,7 @@
               </button>
             </div>
 
-            <div class="topbar-controls" data-snapshot-exclude>
+            <div v-if="!presentationMode" class="topbar-controls" data-snapshot-exclude>
               <div class="status-readout">
                 <span class="live-indicator" :class="{ 'is-live': liveStreamEnabled }" />
                 <span>{{ liveStreamEnabled ? telemetryStatusLabels[streamStatus] : '静态快照' }} · {{ liveClock }}</span>
@@ -76,7 +83,8 @@
                 type="button"
                 class="ctrl-btn"
                 title="进入全屏演示（快捷键：F）"
-                @click="toggleFullscreen"
+                data-testid="presentation-enter"
+                @click="enterPresentation"
               >
                 ⛶ 全屏演示
               </button>
@@ -126,6 +134,13 @@
                 ⚙ 实时工作台
               </button>
             </div>
+
+            <nav v-else class="presentation-controls" aria-label="演示仪表盘切换" data-snapshot-exclude>
+              <button type="button" class="ctrl-btn" aria-label="上一个仪表盘" data-testid="presentation-prev" @click="navigatePresentation(-1)">← 上一个</button>
+              <span class="presentation-position" aria-live="polite">{{ presentationPosition }}</span>
+              <button type="button" class="ctrl-btn" aria-label="下一个仪表盘" data-testid="presentation-next" @click="navigatePresentation(1)">下一个 →</button>
+              <button type="button" class="ctrl-btn presentation-exit" data-testid="presentation-exit" @click="exitPresentation">退出演示</button>
+            </nav>
           </header>
 
           <!-- Row 1: 4 Executive KPI Ticker Cards -->
@@ -198,11 +213,13 @@
             </article>
           </section>
 
-          <LayoutEditor ref="layoutEditor" :editing="editMode" :scenario="String(dataset.id)">
-            <template #default="{ kind }">
-              <component :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" @clear-focus="focusedTrendMetricId = ''" />
-            </template>
-          </LayoutEditor>
+          <KeepAlive>
+            <LayoutEditor :key="`${presentationMode ? 'presentation' : 'dashboard'}-${dataset.id}`" ref="layoutEditor" :editing="editMode" :scenario="String(dataset.id)">
+              <template #default="{ kind }">
+                <component :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" @clear-focus="focusedTrendMetricId = ''" />
+              </template>
+            </LayoutEditor>
+          </KeepAlive>
         </main>
       </template>
     </AutoScaleStage>
@@ -374,9 +391,25 @@ import {
 const derivedMetricStorageKey = 'metricdeck.derived-metrics.v1'
 const businessEventStorageKey = 'metricdeck.business-events.v1'
 const businessEventDashboardStorageKey = 'metricdeck.business-event-dashboard.v1'
+type PresentationSnapshot = {
+  dataset: DashboardDataset
+  activeScenario: ScenarioId
+  editMode: boolean
+  scaleMode: ScaleMode
+  focusedBusinessEventId: string
+  focusedTrendMetricId: string
+  selectedBusinessEventId: string
+  selectedMetricId: string
+}
+
+type FullscreenToggle = () => void | Promise<void>
+
 let dashboardSnapshotSaveTimer: ReturnType<typeof setTimeout> | undefined
 let dashboardSnapshotMaxWaitTimer: ReturnType<typeof setTimeout> | undefined
 let comparisonNavigationInProgress = false
+let presentationDataIsolation = false
+let presentationExitInProgress = false
+let presentationFullscreenToggle: FullscreenToggle | undefined
 const derivedMetricDefinitions = ref<DerivedMetricDefinition[]>(loadDerivedMetricDefinitions())
 const savedBusinessEventStates = loadBusinessEventStates()
 const dataset = ref<DashboardDataset>(withDerivedMetrics(restoreBusinessEvents(loadBusinessEventDashboard()), derivedMetricDefinitions.value))
@@ -398,6 +431,10 @@ const liveStreamEnabled = ref<boolean>(false)
 const drawerOpen = ref<boolean>(false)
 const formulaBuilderOpen = ref(false)
 const pdfExportOpen = ref(false)
+const presentationMode = ref(false)
+const presentationFullscreenActive = ref(false)
+const presentationSnapshot = ref<PresentationSnapshot | null>(null)
+const presentationIndex = ref(0)
 const pdfReport = ref<{ title: string; dateRange: string; metricNames: string[]; charts: DashboardPdfChart[]; scenario?: string }>({
   title: '', dateRange: '', metricNames: [], charts: []
 })
@@ -407,6 +444,7 @@ const metricDetailDialog = ref<HTMLDialogElement>()
 const businessEventDialog = ref<HTMLDialogElement>()
 const dashboardSnapshotDialog = ref<HTMLDialogElement>()
 const layoutEditor = ref<InstanceType<typeof LayoutEditor>>()
+const autoScaleStage = ref<InstanceType<typeof AutoScaleStage>>()
 const selectedBusinessEventId = ref('')
 const focusedBusinessEventId = ref('')
 const focusedTrendMetricId = ref('')
@@ -560,10 +598,11 @@ function scenarioIdFor(source: DashboardDataset): ScenarioId {
 }
 
 watch(dataset, () => {
-  if (!comparisonNavigationInProgress) scheduleBusinessEventDashboardSave()
+  if (!comparisonNavigationInProgress && !presentationDataIsolation) scheduleBusinessEventDashboardSave()
 }, { deep: true })
 
 watch(() => dataset.value.businessEvents, state => {
+  if (presentationDataIsolation) return
   savedBusinessEventStates[dataset.value.id] = normalizeBusinessEventState(state)
   try {
     localStorage.setItem(businessEventStorageKey, JSON.stringify(savedBusinessEventStates))
@@ -735,6 +774,20 @@ const quickScenarios: Array<{ id: ScenarioId; label: string }> = [
   { id: 'agent-eval', label: '智能体评测' },
   { id: 'revenue-example', label: '收入与成本目标' }
 ]
+
+const presentationDashboards = computed(() => {
+  const original = presentationSnapshot.value?.dataset
+  const dashboards = quickScenarios.map(({ id, label }) => ({
+    id: String(id),
+    label,
+    original: original?.id === id
+  }))
+  if (original && !Object.hasOwn(SCENARIO_PRESETS, original.id)) {
+    dashboards.unshift({ id: String(original.id), label: original.title, original: true })
+  }
+  return dashboards
+})
+const presentationPosition = computed(() => `${presentationIndex.value + 1} / ${presentationDashboards.value.length}`)
 
 const comparisonDashboards = computed(() => {
   const activeDashboard = JSON.parse(JSON.stringify(dataset.value)) as DashboardDataset
@@ -912,6 +965,84 @@ function switchScenario(id: ScenarioId): void {
   focusedTrendMetricId.value = ''
   selectedBusinessEventId.value = ''
   dataset.value = withDerivedMetrics(restoreBusinessEvents(cloneScenarioDataset(id)), derivedMetricDefinitions.value)
+}
+
+async function enterPresentation(): Promise<void> {
+  if (presentationMode.value) return
+  flushBusinessEventDashboardSave()
+  const currentIndex = quickScenarios.findIndex(({ id }) => id === dataset.value.id)
+  presentationSnapshot.value = {
+    dataset: JSON.parse(JSON.stringify(dataset.value)) as DashboardDataset,
+    activeScenario: activeScenario.value,
+    editMode: editMode.value,
+    scaleMode: scaleMode.value,
+    focusedBusinessEventId: focusedBusinessEventId.value,
+    focusedTrendMetricId: focusedTrendMetricId.value,
+    selectedBusinessEventId: selectedBusinessEventId.value,
+    selectedMetricId: selectedMetricId.value
+  }
+  presentationDataIsolation = true
+  presentationFullscreenToggle = () => autoScaleStage.value?.toggleFullscreen()
+  presentationIndex.value = Math.max(0, presentationDashboards.value.findIndex(({ id }) => id === String(dataset.value.id)))
+  if (currentIndex < 0 && presentationIndex.value < 0) presentationIndex.value = 0
+  presentationMode.value = true
+  editMode.value = false
+  drawerOpen.value = false
+  await nextTick()
+  await presentationFullscreenToggle()
+}
+
+function showPresentationDashboard(id: string): void {
+  const snapshot = presentationSnapshot.value
+  if (snapshot && id === String(snapshot.dataset.id)) {
+    dataset.value = JSON.parse(JSON.stringify(snapshot.dataset)) as DashboardDataset
+    activeScenario.value = snapshot.activeScenario
+    focusedBusinessEventId.value = snapshot.focusedBusinessEventId
+    focusedTrendMetricId.value = snapshot.focusedTrendMetricId
+    selectedBusinessEventId.value = snapshot.selectedBusinessEventId
+    selectedMetricId.value = snapshot.selectedMetricId
+    return
+  }
+  if (Object.hasOwn(SCENARIO_PRESETS, id)) switchScenario(id as ScenarioId)
+}
+
+function navigatePresentation(direction: -1 | 1): void {
+  const dashboards = presentationDashboards.value
+  if (!presentationMode.value || dashboards.length < 2) return
+  presentationIndex.value = (presentationIndex.value + direction + dashboards.length) % dashboards.length
+  const dashboard = dashboards[presentationIndex.value]
+  if (dashboard) showPresentationDashboard(dashboard.id)
+}
+
+async function exitPresentation(): Promise<void> {
+  if (!presentationMode.value || presentationExitInProgress) return
+  presentationExitInProgress = true
+  if (presentationFullscreenActive.value) await presentationFullscreenToggle?.()
+  const snapshot = presentationSnapshot.value
+  if (snapshot) {
+    dataset.value = snapshot.dataset
+    activeScenario.value = snapshot.activeScenario
+    editMode.value = snapshot.editMode
+    scaleMode.value = snapshot.scaleMode
+    focusedBusinessEventId.value = snapshot.focusedBusinessEventId
+    focusedTrendMetricId.value = snapshot.focusedTrendMetricId
+    selectedBusinessEventId.value = snapshot.selectedBusinessEventId
+    selectedMetricId.value = snapshot.selectedMetricId
+  }
+  presentationMode.value = false
+  presentationSnapshot.value = null
+  presentationIndex.value = 0
+  drawerOpen.value = false
+  await nextTick()
+  presentationDataIsolation = false
+  presentationFullscreenActive.value = false
+  presentationFullscreenToggle = undefined
+  presentationExitInProgress = false
+}
+
+function handleFullscreenChange(active: boolean): void {
+  presentationFullscreenActive.value = active
+  if (!active && presentationMode.value && !presentationExitInProgress) void exitPresentation()
 }
 
 function navigateComparisonDashboard(id: string): void {

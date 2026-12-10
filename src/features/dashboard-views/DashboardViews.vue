@@ -52,6 +52,22 @@
       >
         退出大屏展示（Esc）
       </button>
+      <nav v-if="isDisplayMode && views.length > 1" class="presentation-navigation" aria-label="演示导航">
+        <button
+          type="button"
+          class="secondary-button"
+          data-testid="dashboard-display-previous"
+          aria-label="上一个仪表盘"
+          @click="goPrevious"
+        >上一个</button>
+        <button
+          type="button"
+          class="secondary-button"
+          data-testid="dashboard-display-next"
+          aria-label="下一个仪表盘"
+          @click="goNext"
+        >下一个</button>
+      </nav>
     </header>
 
     <div v-if="!readOnly && !isDisplayMode" class="view-manager">
@@ -165,7 +181,7 @@
     <div v-if="currentView" class="view-summary">
       <div>
         <span class="summary-label">已保存的筛选条件</span>
-        <strong>{{ filterSummary }}</strong>
+        <strong data-testid="dashboard-filter-summary">{{ filterSummary }}</strong>
       </div>
       <div>
         <span class="summary-label">指标</span>
@@ -327,6 +343,7 @@ import type { BusinessEventPoint } from '../chart-annotations/geometry'
 import type { DashboardCard, DashboardFilters, DashboardView } from './views'
 import { defaultCards } from './views'
 import { useDashboardDisplayMode } from '../dashboard-display-mode/useDashboardDisplayMode'
+import { useDashboardPresentation } from '../dashboard-presentation/useDashboardPresentation'
 import type { DashboardFilterPreset } from '../dashboard-filter-presets/presets'
 import { downloadChartImage } from '../chart-image-export/exportSvgChart'
 
@@ -373,6 +390,7 @@ const emit = defineEmits<{
   'select-filter-preset': [id: string]
   'rename-filter-preset': [id: string, name: string]
   'delete-filter-preset': [id: string]
+  'presentation-change': [active: boolean]
 }>()
 
 const newViewName = ref('')
@@ -388,6 +406,13 @@ const locatedEventId = ref<string | null>(null)
 const chartDownloadError = ref<{ id: string; message: string } | null>(null)
 const readonlyEventsHiddenOverride = ref<boolean | null>(null)
 const currentView = computed(() => props.views.find(view => view.id === props.activeViewId) ?? null)
+const presentation = useDashboardPresentation(
+  computed(() => props.views),
+  computed(() => props.activeViewId),
+  isDisplayMode,
+  id => emit('select', id)
+)
+const { goPrevious, goNext } = presentation
 const activeFilterPresetName = computed(() => props.filterPresets.find(preset => preset.id === props.activeFilterPresetId)?.name ?? '')
 const displayedAnnotations = computed(() => currentView.value?.annotations ?? props.annotations)
 const displayedBusinessEvents = computed(() => normalizeBusinessEventState(props.businessEvents ?? currentView.value?.businessEvents))
@@ -406,6 +431,7 @@ watch(() => props.activeViewId, () => {
   locatedEventId.value = null
   readonlyEventsHiddenOverride.value = null
 })
+watch(isDisplayMode, active => emit('presentation-change', active))
 const aggregationLabel = computed(() => {
   const aggregation = currentView.value?.filters.aggregation ?? props.filters.aggregation
   return aggregation === 'sum' ? 'SUM' : aggregation === 'count' ? 'COUNT' : 'AVG'
@@ -413,7 +439,13 @@ const aggregationLabel = computed(() => {
 const filterSummary = computed(() => {
   const filters = currentView.value?.filters ?? props.filters
   const method = filters.aggregation === 'sum' ? '求和' : filters.aggregation === 'count' ? '计数' : '平均值'
-  return `${filters.dateColumn || '场景指标'} · 最近 ${filters.period} 天 · ${method}`
+  const dateRange = props.dateWindow
+    ? `（${props.dateWindow.dateFrom} 至 ${props.dateWindow.dateTo}）`
+    : ''
+  const businessFilter = filters.dimensionColumn
+    ? `${filters.dimensionColumn}：${filters.dimensionValue || '全部'}`
+    : '业务筛选：全部'
+  return `${filters.dateColumn || '场景指标'} · 最近 ${filters.period} 天${dateRange} · ${businessFilter} · ${method}`
 })
 
 const visibleCards = computed(() => {
