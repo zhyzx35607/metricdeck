@@ -129,6 +129,10 @@
                 业务事件{{ focusedBusinessEvent ? '（已定位）' : '' }}
               </button>
 
+              <button type="button" class="ctrl-btn" data-testid="dashboard-notes-jump" @click="openDashboardNotes">
+                会议备注
+              </button>
+
               <button type="button" class="ctrl-btn" data-testid="dashboard-snapshot-open" @click="openDashboardSnapshotPanel">
                 分享快照
               </button>
@@ -278,6 +282,20 @@
               </template>
             </LayoutEditor>
           </KeepAlive>
+
+          <section
+            v-if="!presentationMode && !cardPresentationMode"
+            ref="dashboardNotesSection"
+            class="dashboard-notes-section"
+            data-snapshot-exclude
+            aria-label="仪表盘会议备注"
+          >
+            <DashboardNotes
+              :dashboard-id="String(dataset.id)"
+              :dashboard-title="dataset.title"
+              :create-after-presentation="presentationEndedSignal"
+            />
+          </section>
         </main>
       </template>
     </AutoScaleStage>
@@ -407,6 +425,7 @@ import SparkTrendChart from './components/charts/SparkTrendChart.vue'
 import SpatialGridMap from './components/charts/SpatialGridMap.vue'
 import AutoScaleStage from './components/stage/AutoScaleStage.vue'
 import { useDashboardPresentMode } from './features/dashboard-present-mode/useDashboardPresentMode'
+import DashboardNotes from './features/dashboard-notes/DashboardNotes.vue'
 import LiveStudioDrawer from './components/studio/LiveStudioDrawer.vue'
 import MetricAlertCenter from './features/metric-alerts/MetricAlertCenter.vue'
 import CsvScorecards from './features/csv-scorecards/CsvScorecards.vue'
@@ -557,6 +576,7 @@ const formulaBuilderOpen = ref(false)
 const pdfExportOpen = ref(false)
 const presentationMode = ref(false)
 const cardPresentationMode = ref(false)
+const presentationEndedSignal = ref(0)
 const presentationFullscreenActive = ref(false)
 const presentationSnapshot = ref<PresentationSnapshot | null>(null)
 const presentationIndex = ref(0)
@@ -582,6 +602,7 @@ const exportMessage = ref('')
 const streamStatus = ref<ConnectionStatus>('stopped')
 const chartComponents = {rose:DonutRoseChart,alerts:AlertFeedTicker,spatial:SpatialGridMap,trend:SparkTrendChart,sankey:SankeyFlowChart,radar:RadarBenchmarkChart,flame:FlameTimelineChart,topology:TopologyGraphChart,box:BoxDistributionChart,gauge:GaugeClusterCard,goal:MetricGoalCard}
 const cockpitDomRef = ref<HTMLElement | null>(null)
+const dashboardNotesSection = ref<HTMLElement | null>(null)
 const {
   position: presentationCardPosition,
   isAutoPlaying: presentationCardsAutoPlaying,
@@ -1266,6 +1287,7 @@ async function exitPresentation(): Promise<void> {
   presentationIndex.value = 0
   drawerOpen.value = false
   await nextTick()
+  presentationEndedSignal.value += 1
   presentationDataIsolation = false
   presentationFullscreenActive.value = false
   presentationFullscreenToggle = undefined
@@ -1294,9 +1316,14 @@ async function exitCardPresentation(): Promise<void> {
   editMode.value = cardPresentationEditMode.value
   drawerOpen.value = false
   await nextTick()
+  presentationEndedSignal.value += 1
   presentationFullscreenActive.value = false
   presentationFullscreenToggle = undefined
   presentationExitInProgress = false
+}
+
+function openDashboardNotes(): void {
+  dashboardNotesSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 function handleFullscreenChange(active: boolean): void {

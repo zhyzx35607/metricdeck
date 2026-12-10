@@ -51,6 +51,9 @@ jobs:
       - name: 验证仪表盘逐卡演示与自动轮播
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-present-mode.spec.ts
 
+      - name: 验证演示后的会议备注保存与历史回看
+        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-notes.spec.ts
+
       - name: 验证两个仪表盘趋势比较与日期范围切换
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-comparison.spec.ts
 
