@@ -100,6 +100,68 @@
       </div>
     </div>
 
+    <section v-if="!readOnly && !isDisplayMode" class="filter-presets-panel" aria-label="仪表盘筛选预设">
+      <div class="filter-presets-heading">
+        <div>
+          <span class="summary-label">快速切换</span>
+          <h3>筛选预设</h3>
+        </div>
+        <p>当前视图：<strong data-testid="dashboard-filter-preset-active">{{ activeFilterPresetName || '未命名筛选' }}</strong></p>
+      </div>
+      <form class="filter-preset-save-form" @submit.prevent="saveFilterPreset">
+        <label for="dashboard-filter-preset-name">保存当前日期、业务线和指标筛选</label>
+        <div class="filter-preset-save-row">
+          <input
+            id="dashboard-filter-preset-name"
+            v-model="newFilterPresetName"
+            data-testid="dashboard-filter-preset-name"
+            type="text"
+            maxlength="80"
+            placeholder="例如：华东季度复盘"
+          />
+          <button
+            type="submit"
+            class="primary-button"
+            data-testid="dashboard-filter-preset-save"
+            :disabled="!newFilterPresetName.trim()"
+          >保存筛选预设</button>
+        </div>
+      </form>
+      <div v-if="filterPresets.length" class="filter-preset-list" data-testid="dashboard-filter-presets">
+        <article
+          v-for="preset in filterPresets"
+          :key="preset.id"
+          class="dashboard-filter-preset"
+          :class="{ active: preset.id === activeFilterPresetId }"
+        >
+          <button
+            type="button"
+            class="filter-preset-select"
+            :aria-label="`应用筛选预设：${preset.name}`"
+            :aria-pressed="preset.id === activeFilterPresetId"
+            @click="emit('select-filter-preset', preset.id)"
+          >
+            <span>{{ preset.name }}</span>
+            <small>{{ preset.filters.dimensionValue || '全部业务线' }} · 最近 {{ preset.filters.period }} 天 · {{ selectedMeasures(preset.filters).length }} 项指标</small>
+          </button>
+          <div class="filter-preset-tools">
+            <button type="button" :aria-label="`重命名筛选预设：${preset.name}`" @click="beginFilterPresetRename(preset.id, preset.name)">重命名</button>
+            <button type="button" :aria-label="`删除筛选预设：${preset.name}`" @click="emit('delete-filter-preset', preset.id)">删除</button>
+          </div>
+          <form
+            v-if="filterPresetRenameId === preset.id"
+            class="filter-preset-rename-form"
+            @submit.prevent="finishFilterPresetRename(preset.id)"
+          >
+            <input v-model="filterPresetRenameName" data-testid="dashboard-filter-preset-rename" type="text" maxlength="80" :aria-label="`${preset.name} 的新名称`" />
+            <button type="submit" data-testid="dashboard-filter-preset-rename-save" :disabled="!filterPresetRenameName.trim()">保存名称</button>
+            <button type="button" @click="filterPresetRenameId = null">取消</button>
+          </form>
+        </article>
+      </div>
+      <p v-else class="filter-preset-empty">保存常用组合后，可一键切换仪表盘关联图表的查看范围。</p>
+    </section>
+
     <div v-if="currentView" class="view-summary">
       <div>
         <span class="summary-label">已保存的筛选条件</span>
@@ -254,6 +316,7 @@ import type { BusinessEventPoint } from '../chart-annotations/geometry'
 import type { DashboardCard, DashboardFilters, DashboardView } from './views'
 import { defaultCards } from './views'
 import { useDashboardDisplayMode } from '../dashboard-display-mode/useDashboardDisplayMode'
+import type { DashboardFilterPreset } from '../dashboard-filter-presets/presets'
 
 const props = withDefaults(defineProps<{
   metrics: SnapshotMetric[]
@@ -262,6 +325,8 @@ const props = withDefaults(defineProps<{
   annotations?: string[]
   businessEvents?: BusinessEventState
   draftCards?: DashboardCard[]
+  filterPresets?: DashboardFilterPreset[]
+  activeFilterPresetId?: string | null
   activeViewId: string | null
   readOnly?: boolean
   sourceName?: string
@@ -270,7 +335,9 @@ const props = withDefaults(defineProps<{
   readOnly: false,
   annotations: () => [],
   sourceName: '',
-  shareUrl: ''
+  shareUrl: '',
+  filterPresets: () => [],
+  activeFilterPresetId: null
 })
 
 const dashboardRoot = ref<HTMLElement | null>(null)
@@ -289,17 +356,25 @@ const emit = defineEmits<{
   'business-events-change': [state: BusinessEventState]
   'event-locate': [event: BusinessEvent]
   'event-clear': []
+  'create-filter-preset': [name: string]
+  'select-filter-preset': [id: string]
+  'rename-filter-preset': [id: string, name: string]
+  'delete-filter-preset': [id: string]
 }>()
 
 const newViewName = ref('')
 const renameId = ref<string | null>(null)
 const renameName = ref('')
+const newFilterPresetName = ref('')
+const filterPresetRenameId = ref<string | null>(null)
+const filterPresetRenameName = ref('')
 const annotationText = ref('')
 const draggedCard = ref<string | null>(null)
 const selectedEventId = ref<string | null>(null)
 const locatedEventId = ref<string | null>(null)
 const readonlyEventsHiddenOverride = ref<boolean | null>(null)
 const currentView = computed(() => props.views.find(view => view.id === props.activeViewId) ?? null)
+const activeFilterPresetName = computed(() => props.filterPresets.find(preset => preset.id === props.activeFilterPresetId)?.name ?? '')
 const displayedAnnotations = computed(() => currentView.value?.annotations ?? props.annotations)
 const displayedBusinessEvents = computed(() => normalizeBusinessEventState(props.businessEvents ?? currentView.value?.businessEvents))
 const readonlyEventsHidden = computed({
@@ -376,6 +451,25 @@ function saveView(): void {
   if (!name) return
   emit('save', name)
   newViewName.value = ''
+}
+
+function saveFilterPreset(): void {
+  const name = newFilterPresetName.value.trim()
+  if (!name) return
+  emit('create-filter-preset', name)
+  newFilterPresetName.value = ''
+}
+
+function beginFilterPresetRename(id: string, name: string): void {
+  filterPresetRenameId.value = id
+  filterPresetRenameName.value = name
+}
+
+function finishFilterPresetRename(id: string): void {
+  const name = filterPresetRenameName.value.trim()
+  if (!name) return
+  emit('rename-filter-preset', id, name)
+  filterPresetRenameId.value = null
 }
 
 function beginRename(id: string, name: string): void {
@@ -637,6 +731,27 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .rename-form { display: flex; gap: 5px; margin-top: 7px; }
 .rename-form input { flex: 1; padding: 6px; }
 .rename-form button { padding: 5px 6px; font-size: 9px; }
+.filter-presets-panel { display: grid; gap: 12px; border: 1px solid var(--view-border); border-radius: 13px; padding: 14px 17px; background: var(--view-bg); box-shadow: var(--shadow-panel, 0 12px 32px -16px rgba(2, 6, 23, .7)); }
+.filter-presets-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.filter-presets-heading h3 { margin: 3px 0 0; font-size: 13px; }
+.filter-presets-heading p { margin: 0; color: var(--view-muted); font-size: 10px; }
+.filter-presets-heading strong { color: var(--view-accent); font-size: 11px; }
+.filter-preset-save-form { display: grid; gap: 7px; }
+.filter-preset-save-form > label { color: var(--view-muted); font-size: 10px; font-weight: 700; }
+.filter-preset-save-row { display: flex; gap: 8px; }
+.filter-preset-save-row input,.filter-preset-rename-form input { min-width: 0; border: 1px solid var(--view-border); border-radius: 8px; padding: 9px 10px; color: var(--view-text); background: var(--view-raised); font: inherit; font-size: 11px; }
+.filter-preset-save-row input { flex: 1; }
+.filter-preset-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 7px; }
+.dashboard-filter-preset { min-width: 0; border: 1px solid var(--view-border); border-radius: 9px; padding: 7px; background: var(--view-raised); }
+.dashboard-filter-preset.active { border-color: var(--view-accent); box-shadow: inset 0 0 0 1px var(--view-accent); }
+.filter-preset-select { width: 100%; display: grid; gap: 3px; text-align: left; border: 0; padding: 3px; color: var(--view-text); background: transparent; font: inherit; cursor: pointer; }
+.filter-preset-select span { overflow: hidden; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.filter-preset-select small { overflow: hidden; color: var(--view-muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.filter-preset-tools { display: flex; gap: 4px; margin-top: 5px; }
+.filter-preset-tools button,.filter-preset-rename-form button { border: 1px solid var(--view-border); border-radius: 7px; padding: 4px 6px; color: var(--view-text); background: var(--view-bg); font: inherit; font-size: 9px; cursor: pointer; }
+.filter-preset-rename-form { display: flex; gap: 5px; margin-top: 7px; }
+.filter-preset-rename-form input { flex: 1; padding: 6px; }
+.filter-preset-empty { margin: 0; color: var(--view-muted); font-size: 10px; }
 .view-summary { display: grid; grid-template-columns: minmax(180px, .8fr) minmax(0, 1.2fr); gap: 16px; padding: 12px 17px; }
 .view-summary > div { display: grid; gap: 4px; min-width: 0; }
 .summary-label { color: var(--view-muted); font-size: 9px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
@@ -690,8 +805,9 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 }
 @media (max-width: 520px) {
   .view-summary { grid-template-columns: 1fr; }
-  .save-row,.annotation-form { align-items: stretch; flex-direction: column; }
+  .save-row,.filter-preset-save-row,.annotation-form { align-items: stretch; flex-direction: column; }
   .share-url-row { align-items: stretch; flex-direction: column; }
   .share-url-row input { width: 100%; }
+  .filter-presets-heading { align-items: start; flex-direction: column; }
 }
 </style>

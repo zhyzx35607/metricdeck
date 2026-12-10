@@ -15,6 +15,8 @@ export interface DashboardFilters {
   derivedMeasures?: string[]
   aggregation: Aggregation
   period: ReportingPeriod
+  dimensionColumn?: string
+  dimensionValue?: string
   smoothingWindow?: 0 | MovingAverageWindow
   missingDatePolicy?: MissingDatePolicy
   monthlyTarget?: {
@@ -159,6 +161,8 @@ function copyFilters(filters: DashboardFilters): DashboardFilters {
     derivedMeasures: [...(filters.derivedMeasures ?? [])],
     aggregation: filters.aggregation,
     period: filters.period,
+    ...(filters.dimensionColumn !== undefined ? { dimensionColumn: filters.dimensionColumn } : {}),
+    ...(filters.dimensionValue !== undefined ? { dimensionValue: filters.dimensionValue } : {}),
     ...(filters.smoothingWindow !== undefined ? { smoothingWindow: filters.smoothingWindow } : {}),
     ...(filters.missingDatePolicy !== undefined ? { missingDatePolicy: filters.missingDatePolicy } : {}),
     ...(filters.monthlyTarget ? { monthlyTarget: { ...filters.monthlyTarget } } : {})
@@ -199,6 +203,8 @@ function isFilters(value: unknown): value is DashboardFilters {
     (value.derivedMeasures === undefined || (Array.isArray(value.derivedMeasures) && value.derivedMeasures.every(item => typeof item === 'string'))) &&
     (value.aggregation === 'sum' || value.aggregation === 'count' || value.aggregation === 'average') &&
     (value.period === 7 || value.period === 30 || value.period === 90) &&
+    (value.dimensionColumn === undefined || typeof value.dimensionColumn === 'string') &&
+    (value.dimensionValue === undefined || typeof value.dimensionValue === 'string') &&
     (value.smoothingWindow === undefined || value.smoothingWindow === 0 || value.smoothingWindow === 7 || value.smoothingWindow === 30) &&
     (value.missingDatePolicy === undefined || value.missingDatePolicy === 'leave' || value.missingDatePolicy === 'zero') &&
     (value.monthlyTarget === undefined || isMonthlyTargetFilter(value.monthlyTarget))

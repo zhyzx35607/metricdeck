@@ -399,6 +399,8 @@
         :metrics="viewMetrics"
         :filters="viewFilters"
         :views="viewList"
+        :filter-presets="filterPresets"
+        :active-filter-preset-id="activeFilterPresetId"
         :draft-cards="draftCards"
         :active-view-id="readOnlyShare?.view.id ?? activeViewId"
         :read-only="Boolean(readOnlyShare)"
@@ -418,6 +420,10 @@
         @business-events-change="updateBusinessEvents"
         @event-locate="locateBusinessEvent"
         @event-clear="locatedEventId = null"
+        @create-filter-preset="createFilterPreset"
+        @select-filter-preset="selectFilterPreset"
+        @rename-filter-preset="renameFilterPreset"
+        @delete-filter-preset="deleteFilterPreset"
       />
     </main>
     <dialog ref="targetDialog" class="target-dialog" aria-label="指标目标设置" data-testid="csv-target-dialog">
@@ -479,6 +485,13 @@ import { calculateGoalProgress, loadMetricGoals, saveMetricGoal, type MetricGoal
 import { calculateCsvTargetPeriodValues } from '../metric-targets/csv-period'
 import { calculateMonthlyTargetProgress, loadMonthlyTargets, saveMonthlyTarget, type MonthlyTarget } from '../monthly-targets/monthlyTarget'
 import {
+  createDashboardFilterPreset,
+  deleteDashboardFilterPreset,
+  listDashboardFilterPresets,
+  renameDashboardFilterPreset,
+  type DashboardFilterPreset
+} from '../dashboard-filter-presets/presets'
+import {
   createDashboardView,
   defaultCards,
   deserializeDashboardView,
@@ -520,6 +533,9 @@ const saveStatus = ref('')
 const dashboardViewsOpen = ref(false)
 const savedViews = ref<DashboardView[]>([])
 const activeViewId = ref<string | null>(null)
+const filterPresets = ref<DashboardFilterPreset[]>([])
+const activeFilterPresetId = ref<string | null>(null)
+const filterPresetSourceKey = ref('')
 const draftCards = ref<DashboardCard[]>([])
 const draftAnnotations = ref<string[]>([])
 const businessEvents = ref<BusinessEventState>({ events: [], hidden: false })
@@ -655,6 +671,10 @@ const viewFilters = computed<DashboardFilters>(() => readOnlyShare.value?.view.f
   derivedMeasures: [...selectedDerivedMeasures.value],
   aggregation: aggregation.value,
   period: period.value,
+  dimensionColumn: businessDimension.value,
+  dimensionValue: businessValue.value,
+  smoothingWindow: movingAverageWindow.value,
+  missingDatePolicy: missingDatePolicy.value,
   ...(monthlyTargetColumn.value && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthlyTargetMonth.value) ? { monthlyTarget: {
     metricColumn: monthlyTargetColumn.value,
     month: monthlyTargetMonth.value,
@@ -696,20 +716,26 @@ function setFilters(filters: DashboardFilters): void {
   selectedDerivedMeasures.value = [...(filters.derivedMeasures ?? [])]
   aggregation.value = filters.aggregation
   period.value = filters.period
-  restoreMonthlyTargetFilters(filters.monthlyTarget)
+  movingAverageWindow.value = filters.smoothingWindow ?? 0
+  missingDatePolicy.value = filters.missingDatePolicy ?? 'leave'
+  restoreMonthlyTargetFilters(filters.monthlyTarget, filters.dimensionColumn, filters.dimensionValue)
 }
 
-function restoreMonthlyTargetFilters(filters?: DashboardFilters['monthlyTarget']): void {
+function restoreMonthlyTargetFilters(
+  filters?: DashboardFilters['monthlyTarget'],
+  requestedDimension = filters?.dimensionColumn,
+  requestedDimensionValue = filters?.dimensionValue
+): void {
   const availableDimensions = dimensionColumns.value
-  const dimension = filters && availableDimensions.includes(filters.dimensionColumn)
-    ? filters.dimensionColumn
-    : availableDimensions[0] ?? ''
+  const dimension = requestedDimension === undefined
+    ? availableDimensions[0] ?? ''
+    : availableDimensions.includes(requestedDimension) ? requestedDimension : ''
   businessDimension.value = dimension
   const dimensionValuesForSelection = dimension
     ? [...new Set(table.value?.rows.map(row => row[dimension] ?? '').filter(Boolean))]
     : []
-  businessValue.value = filters?.dimensionValue && dimensionValuesForSelection.includes(filters.dimensionValue)
-    ? filters.dimensionValue
+  businessValue.value = requestedDimensionValue && dimensionValuesForSelection.includes(requestedDimensionValue)
+    ? requestedDimensionValue
     : ''
 
   const column = filters?.metricColumn && selectedMeasures.value.includes(filters.metricColumn)
@@ -767,6 +793,9 @@ function importCsv(text: string, name: string): void {
   pivotTableOpen.value = false
   csvText.value = text
   fileName.value = name
+  filterPresetSourceKey.value = makeFilterPresetSourceKey(name, text)
+  filterPresets.value = listDashboardFilterPresets(filterPresetSourceKey.value)
+  activeFilterPresetId.value = null
   dateColumn.value = dateColumns(parsed)[0] ?? parsed.headers[0] ?? ''
   selectedMeasures.value = []
   restoreMonthlyTargetFilters()
@@ -779,6 +808,72 @@ function importCsv(text: string, name: string): void {
   selectedEventId.value = null
   locatedEventId.value = null
   shareUrl.value = ''
+}
+
+function makeFilterPresetSourceKey(name: string, text: string): string {
+  let hash = 2166136261
+  for (let index = 0; index < text.length; index += 1) {
+    hash = Math.imul(hash ^ text.charCodeAt(index), 16777619)
+  }
+  return `${name.trim() || 'csv'}:${(hash >>> 0).toString(16)}`
+}
+
+function createFilterPreset(name: string): void {
+  if (!filterPresetSourceKey.value) return
+  try {
+    const preset = createDashboardFilterPreset(filterPresetSourceKey.value, name, viewFilters.value)
+    filterPresets.value = [preset, ...filterPresets.value.filter(item => item.id !== preset.id)]
+    activeFilterPresetId.value = preset.id
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '无法保存筛选预设。'
+  }
+}
+
+function selectFilterPreset(id: string): void {
+  const preset = filterPresets.value.find(item => item.id === id)
+  if (!preset) return
+  activeFilterPresetId.value = id
+  setFilters(preset.filters)
+}
+
+function renameFilterPreset(id: string, name: string): void {
+  if (!filterPresetSourceKey.value) return
+  try {
+    const renamed = renameDashboardFilterPreset(filterPresetSourceKey.value, id, name)
+    if (renamed) filterPresets.value = filterPresets.value.map(item => item.id === id ? renamed : item)
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '无法重命名筛选预设。'
+  }
+}
+
+function deleteFilterPreset(id: string): void {
+  if (!filterPresetSourceKey.value) return
+  if (!deleteDashboardFilterPreset(filterPresetSourceKey.value, id)) return
+  filterPresets.value = filterPresets.value.filter(item => item.id !== id)
+  if (activeFilterPresetId.value === id) activeFilterPresetId.value = null
+}
+
+function filtersMatch(left: DashboardFilters, right: DashboardFilters): boolean {
+  const normalize = (filters: DashboardFilters) => ({
+    dateColumn: filters.dateColumn,
+    selectedMeasures: [...filters.selectedMeasures].sort(),
+    derivedMeasures: [...(filters.derivedMeasures ?? [])].sort(),
+    aggregation: filters.aggregation,
+    period: filters.period,
+    dimensionColumn: filters.dimensionColumn ?? filters.monthlyTarget?.dimensionColumn ?? '',
+    dimensionValue: filters.dimensionValue ?? filters.monthlyTarget?.dimensionValue ?? '',
+    smoothingWindow: filters.smoothingWindow ?? 0,
+    missingDatePolicy: filters.missingDatePolicy ?? 'leave',
+    monthlyTarget: filters.monthlyTarget
+      ? {
+          metricColumn: filters.monthlyTarget.metricColumn,
+          month: filters.monthlyTarget.month,
+          dimensionColumn: filters.monthlyTarget.dimensionColumn,
+          dimensionValue: filters.monthlyTarget.dimensionValue
+        }
+      : null
+  })
+  return JSON.stringify(normalize(left)) === JSON.stringify(normalize(right))
 }
 
 function openMetricAnalysis(column: string): void {
@@ -1207,6 +1302,7 @@ function persistDashboard(): void {
       period: period.value,
       movingAverageWindow: movingAverageWindow.value,
       missingDatePolicy: missingDatePolicy.value,
+      activeFilterPresetId: activeFilterPresetId.value,
       businessEvents: businessEvents.value,
       monthlyTarget: {
         metricColumn: monthlyTargetColumn.value,
@@ -1237,6 +1333,7 @@ async function restoreDashboard(): Promise<void> {
       period?: ReportingPeriod
       movingAverageWindow?: 0 | 7 | 30
       missingDatePolicy?: MissingDatePolicy
+      activeFilterPresetId?: string | null
       businessEvents?: BusinessEventState
       monthlyTarget?: DashboardFilters['monthlyTarget']
       monthlyTargetInput?: string
@@ -1256,6 +1353,9 @@ async function restoreDashboard(): Promise<void> {
     restoreMonthlyTargetFilters(settings.monthlyTarget)
     await nextTick()
     if (typeof settings.monthlyTargetInput === 'string') monthlyTargetInput.value = settings.monthlyTargetInput
+    activeFilterPresetId.value = filterPresets.value.some(preset => preset.id === settings.activeFilterPresetId)
+      ? settings.activeFilterPresetId ?? null
+      : null
     saveStatus.value = '已从此设备恢复。'
   } catch {
     saveStatus.value = '无法读取已保存的仪表盘。'
@@ -1282,6 +1382,7 @@ watch([
   period,
   movingAverageWindow,
   missingDatePolicy,
+  activeFilterPresetId,
   businessEvents,
   monthlyTargetColumn,
   monthlyTargetMonth,
@@ -1316,6 +1417,8 @@ watch([
   selectedDerivedMeasures,
   aggregation,
   period,
+  movingAverageWindow,
+  missingDatePolicy,
   businessDimension,
   businessValue,
   monthlyTargetColumn,
@@ -1331,6 +1434,11 @@ watch([
   draftCards.value = cards
   shareUrl.value = ''
   persistViews()
+}, { deep: true })
+watch(viewFilters, filters => {
+  if (!activeFilterPresetId.value) return
+  const preset = filterPresets.value.find(item => item.id === activeFilterPresetId.value)
+  if (!preset || !filtersMatch(preset.filters, filters)) activeFilterPresetId.value = null
 }, { deep: true })
 
 onMounted(restoreViews)
