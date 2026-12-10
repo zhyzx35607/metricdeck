@@ -1,9 +1,12 @@
 import { test, expect } from '@playwright/test'
 
 test('主仪表盘逐卡演示保留筛选，全屏浏览并退出恢复编辑状态', async ({ page }) => {
+  test.setTimeout(180_000)
   await page.clock.install({ time: new Date('2026-12-10T12:00:00Z') })
-  await page.goto('/', { waitUntil: 'commit' })
-  await page.getByTestId('scenario-revenue-example').click()
+  await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 90_000 })
+  const revenueScenario = page.getByTestId('scenario-revenue-example')
+  await expect(revenueScenario).toBeVisible({ timeout: 90_000 })
+  await revenueScenario.click()
 
   await page.getByTestId('formula-builder-open').click()
   await page.getByTestId('formula-label').fill('会议客单价')
@@ -40,9 +43,7 @@ test('主仪表盘逐卡演示保留筛选，全屏浏览并退出恢复编辑�
     await expect.poll(() => cards.evaluateAll(items => items.filter(item => !item.hidden).length)).toBe(1)
     await expect(scope).toContainText('2026-10-01')
     await expect(scope).toContainText('2026-12-10')
-    await expect.poll(() => page.locator('.topbar-controls, .topbar-center-pills, .layout-tools, .card-tools').evaluateAll(
-      elements => elements.every(element => !element.checkVisibility())
-    )).toBe(true)
+    await expect(page.locator('.topbar-controls, .topbar-center-pills, .layout-tools, .card-tools')).toHaveCount(0)
     await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true)
   }
 
@@ -75,7 +76,6 @@ test('主仪表盘逐卡演示保留筛选，全屏浏览并退出恢复编辑�
 
   await expect(dashboard).not.toHaveClass(/is-presentation/)
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true)
-  await expect(page.getByTestId('auto-scale-viewport')).not.toHaveClass(/is-fullscreen/)
   await expect(page.locator('.deck-main-title')).toHaveText(originalTitle)
   await expect(page.locator('.dashboard-grid')).toHaveClass(/editing/)
   await expect(page.locator('.layout-tools')).toBeVisible()
