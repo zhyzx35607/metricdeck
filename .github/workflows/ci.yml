@@ -48,6 +48,9 @@ jobs:
       - name: Verify dashboard display mode in Chromium
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-display-mode.spec.ts
 
+      - name: 验证两个仪表盘趋势比较与日期范围切换
+        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-comparison.spec.ts
+
       - name: Verify business event annotations in Chromium
         run: npm run test:e2e:business-events
 

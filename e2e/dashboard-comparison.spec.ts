@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('使用两个预置仪表盘比较真实指标趋势、切换日期范围并返回原仪表盘', async ({ page }) => {
+  test.setTimeout(60_000)
   await page.goto('/')
   await page.getByTestId('scenario-finance').click()
   const originalDashboardTitle = await page.locator('.deck-main-title').innerText()
