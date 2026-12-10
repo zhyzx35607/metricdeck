@@ -5,7 +5,7 @@
       <div class="threshold-heading">
         <strong>{{ metric.label }}</strong>
         <button
-          v-if="rules.some(rule => rule.metricId === metric.id)"
+          v-if="hasRule(metric.id)"
           type="button"
           class="threshold-delete"
           :aria-label="`删除${metric.label}阈值`"
@@ -13,9 +13,17 @@
           @click="deleteRule(metric.id)"
         >删除</button>
       </div>
+      <button
+        v-if="!hasRule(metric.id)"
+        type="button"
+        class="threshold-add"
+        :data-testid="`threshold-add-${metric.id}`"
+        @click="addRule(metric.id)"
+      >设置阈值</button>
+      <template v-else>
       <label>
         规则
-        <select :value="ruleFor(metric.id).type" :aria-label="`${metric.label} 阈值规则`" @change="update(metric.id, { type: ($event.target as HTMLSelectElement).value as MetricThresholdType })">
+        <select :value="ruleFor(metric.id).type" :aria-label="`${metric.label} 阈值规则`" @change="setType(metric.id, ($event.target as HTMLSelectElement).value as MetricThresholdType)">
           <option value="numeric">数值</option>
           <option value="percentage-change">变化百分比</option>
           <option value="missing-data">数据缺失</option>
@@ -87,6 +95,7 @@
           <input type="number" step="any" :value="thresholdValue(ruleFor(metric.id), 'critical')" :aria-label="`${metric.label} 严重阈值`" :data-testid="`threshold-critical-${metric.id}`" @input="setThreshold(metric.id, 'critical', $event)" />
         </label>
       </div>
+      </template>
     </div>
     <p v-if="boundError" class="threshold-bound-error" role="status">{{ boundError }}</p>
   </section>
@@ -115,6 +124,30 @@ function ruleFor(metricId: string): MetricThresholdRule {
   }
 }
 
+function hasRule(metricId: string): boolean {
+  return props.rules.some(rule => rule.metricId === metricId)
+}
+
+function addRule(metricId: string): void {
+  emit('update-rule', { metricId, type: 'numeric', direction: 'above' })
+}
+
+function setType(metricId: string, type: MetricThresholdType): void {
+  const current = ruleFor(metricId)
+  if (current.type === type) return
+
+  const next: MetricThresholdRule = { metricId, type }
+  if (type === 'numeric') {
+    next.direction = current.direction ?? 'above'
+  } else if (type === 'percentage-change') {
+    next.direction = current.direction ?? 'above'
+  } else {
+    next.warningAfterMissing = 1
+    next.criticalAfterMissing = 3
+  }
+  emit('update-rule', next)
+}
+
 function isLegacyNumericRule(metricId: string): boolean {
   const rule = props.rules.find(item => item.metricId === metricId)
   return Boolean(rule && rule.type === 'numeric' && rule.lowerBound === undefined && rule.upperBound === undefined && (rule.warning !== undefined || rule.critical !== undefined))
@@ -124,11 +157,11 @@ function update(metricId: string, patch: Partial<MetricThresholdRule>): void {
   emit('update-rule', { ...ruleFor(metricId), ...patch })
 }
 
-function thresholdValue(rule: MetricThresholdRule, level: 'warning' | 'critical'): number {
+function thresholdValue(rule: MetricThresholdRule, level: 'warning' | 'critical'): number | '' {
   if (rule.type === 'missing-data') {
     return (level === 'warning' ? rule.warningAfterMissing : rule.criticalAfterMissing) ?? (level === 'warning' ? 1 : 3)
   }
-  return (level === 'warning' ? rule.warning : rule.critical) ?? 0
+  return (level === 'warning' ? rule.warning : rule.critical) ?? ''
 }
 
 function boundValue(rule: MetricThresholdRule, bound: 'lowerBound' | 'upperBound'): number | '' {
@@ -159,9 +192,11 @@ function setBound(metricId: string, bound: 'lowerBound' | 'upperBound', event: E
 
 function setThreshold(metricId: string, level: 'warning' | 'critical', event: Event): void {
   const rule = ruleFor(metricId)
-  const value = Number((event.target as HTMLInputElement).value)
-  if (!Number.isFinite(value)) return
+  const rawValue = (event.target as HTMLInputElement).value
+  const value = rawValue === '' ? undefined : Number(rawValue)
+  if (value !== undefined && !Number.isFinite(value)) return
   if (rule.type === 'missing-data') {
+    if (value === undefined) return
     update(metricId, level === 'warning' ? { warningAfterMissing: Math.max(1, Math.round(value)) } : { criticalAfterMissing: Math.max(1, Math.round(value)) })
   } else {
     update(metricId, level === 'warning' ? { warning: value } : { critical: value })
@@ -181,6 +216,7 @@ function deleteRule(metricId: string): void {
 .threshold-heading strong { font-size: 11px; }
 .threshold-delete { padding: 4px 6px; border: 1px solid var(--border-panel); border-radius: 5px; background: var(--bg-subtle); color: var(--text-secondary); font-size: 10px; cursor: pointer; }
 .threshold-delete:hover { border-color: var(--accent-danger); color: var(--accent-danger); }
+.threshold-add { justify-self: start; align-self: center; padding: 6px 9px; border: 1px solid var(--border-panel); border-radius: 5px; background: var(--bg-subtle); color: var(--accent-primary); font-size: 10px; cursor: pointer; }
 .legacy-thresholds { grid-column: 1 / -1; display: grid; grid-template-columns: 2.5fr 1fr 1fr; gap: 8px; align-items: end; color: var(--text-muted); font-size: 10px; }
 .threshold-settings label { display: grid; gap: 4px; color: var(--text-muted); font-size: 10px; }
 .threshold-bound-error { margin: 8px 0 0; color: var(--accent-danger); font-size: 11px; }

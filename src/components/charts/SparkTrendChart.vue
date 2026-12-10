@@ -297,7 +297,7 @@ function displayThresholdValue(value: number, unit: string): string {
 
 const thresholdMarkers = computed(() => {
   const rules = props.metricIds.map(metricId => props.thresholdRules.find(rule =>
-    rule.metricId === metricId && rule.type === 'numeric' && (rule.lowerBound !== undefined || rule.upperBound !== undefined)
+    rule.metricId === metricId && rule.type === 'numeric'
   ))
 
   return geometry.value.coordinates.map(coord => [

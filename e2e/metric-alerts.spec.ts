@@ -1,5 +1,12 @@
 import { test, expect } from '@playwright/test'
 
+async function openThresholdSettings(page: import('@playwright/test').Page) {
+  const toggle = page.locator('details.threshold-details > summary')
+  await expect(toggle).toBeVisible()
+  await toggle.click()
+  await expect(page.getByRole('region', { name: '指标阈值设置' })).toBeVisible()
+}
+
 test('计分卡与仪表盘摘要会随指标上下限告警变化', async ({ page }) => {
   await page.goto('/')
 
@@ -11,7 +18,7 @@ test('计分卡与仪表盘摘要会随指标上下限告警变化', async ({ pa
   const summary = page.getByTestId('metric-alert-summary')
 
   await expect(status).toHaveText('正常')
-  await page.getByTestId('threshold-config-toggle').click()
+  await openThresholdSettings(page)
   await upper.fill(String(Number((value - 1).toFixed(1))))
   await expect(status).toHaveText('警告')
   await expect(summary).toContainText('1 项指标')
@@ -33,7 +40,7 @@ test('旧版数值预警与严重阈值仍可独立配置', async ({ page }) => 
   const status = page.getByTestId('metric-status-kpi-occupancy')
   const summary = page.getByTestId('metric-alert-summary')
 
-  await page.getByTestId('threshold-config-toggle').click()
+  await openThresholdSettings(page)
   await warning.fill(String(Number((value - 1).toFixed(1))))
   await expect(status).toHaveText('警告')
   await expect(summary).toContainText('预警')
@@ -47,7 +54,7 @@ test('旧版数值预警与严重阈值仍可独立配置', async ({ page }) => 
 test('收入阈值支持边界判断、按日期查看上下限触发、删除及保存后重开', async ({ page }) => {
   await page.goto('/')
   await page.getByTestId('scenario-revenue-example').click()
-  await page.getByTestId('threshold-config-toggle').click()
+  await openThresholdSettings(page)
 
   const lower = page.getByTestId('threshold-lower-metric-revenue')
   const upper = page.getByTestId('threshold-upper-metric-revenue')
@@ -55,12 +62,48 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   const triggerPoints = page.getByTestId(/^threshold-trigger-metric-revenue-/)
   const triggeredPoint = triggerPoints.last()
   const latestRevenueDate = new Date().toISOString().slice(0, 10)
+  const latestTriggerPoints = page.locator(`[data-testid^="threshold-trigger-metric-revenue-"][aria-label^="${latestRevenueDate}"]`)
+  const revenueRuleType = page.getByLabel('季度收入 阈值规则')
+  const legacyWarning = page.getByTestId('threshold-warning-metric-revenue')
   const upperTriggerDescription = new RegExp(`${latestRevenueDate}.*720,000.*710,000`)
 
-  await upper.fill('720000')
-  await expect(alertItem).toHaveCount(0)
-  await expect(triggerPoints).toHaveCount(0)
+  // Legacy warning/critical numeric rules still produce dated trend markers.
+  await legacyWarning.fill('710000')
+  await expect(alertItem).toContainText('720,000')
+  await expect(page.getByTestId('metric-alert-date-metric-revenue')).toHaveText(latestRevenueDate)
+  await expect(page.getByTestId('metric-alert-observation-value-metric-revenue')).toContainText('720,000')
+  await expect(alertItem).toContainText(latestRevenueDate)
+  await alertItem.click()
+  await expect(triggeredPoint).toBeVisible()
+  await expect(triggeredPoint).toHaveAttribute('aria-label', upperTriggerDescription)
 
+  // Switching rule types drops fields that do not belong to the new type.
+  await revenueRuleType.selectOption('missing-data')
+  await expect(page.getByTestId('threshold-warning-metric-revenue')).toHaveValue('1')
+  await page.waitForFunction(() => {
+    const saved = localStorage.getItem('metricdeck.business-event-dashboard.v1')
+    if (!saved) return false
+    const rule = (JSON.parse(saved) as { metricThresholds?: Array<Record<string, unknown>> }).metricThresholds?.find(item => item.metricId === 'metric-revenue')
+    return rule?.type === 'missing-data' && rule.lowerBound === undefined && rule.upperBound === undefined && rule.warning === undefined && rule.critical === undefined
+  })
+  await revenueRuleType.selectOption('numeric')
+  await expect(page.getByTestId('threshold-lower-metric-revenue')).toHaveValue('')
+  await expect(page.getByTestId('threshold-upper-metric-revenue')).toHaveValue('')
+  await expect(legacyWarning).toHaveCount(0)
+  await expect(page.getByTestId('threshold-critical-metric-revenue')).toHaveCount(0)
+  await page.waitForFunction(() => {
+    const saved = localStorage.getItem('metricdeck.business-event-dashboard.v1')
+    if (!saved) return false
+    const rule = (JSON.parse(saved) as { metricThresholds?: Array<Record<string, unknown>> }).metricThresholds?.find(item => item.metricId === 'metric-revenue')
+    return rule?.type === 'numeric' && rule.lowerBound === undefined && rule.upperBound === undefined && rule.warning === undefined && rule.critical === undefined
+  })
+
+  await lower.fill('720000')
+  await expect(alertItem).toHaveCount(0)
+  await expect(latestTriggerPoints).toHaveCount(0)
+  await expect(triggerPoints).not.toHaveCount(0)
+
+  await lower.fill('700000')
   await upper.fill('710000')
   await expect(alertItem).toContainText('720,000')
   await expect(alertItem).toContainText('710,000')
@@ -70,7 +113,11 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   await expect(triggeredPoint).toBeVisible()
   await expect(triggeredPoint).toHaveAttribute('aria-label', upperTriggerDescription)
 
+  await lower.fill('')
   await upper.fill('')
+  await expect(lower).toHaveCount(0)
+  await page.getByTestId('threshold-add-metric-revenue').click()
+  await expect(lower).toHaveValue('')
   await lower.fill('720000')
   await expect(alertItem).toHaveCount(0)
   await expect(triggeredPoint).toHaveCount(0)
@@ -80,11 +127,14 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   await expect(triggeredPoint).toHaveAttribute('aria-label', new RegExp(`${latestRevenueDate}.*720,000.*730,000`))
 
   await page.getByTestId('threshold-delete-metric-revenue').click()
-  await expect(lower).toHaveValue('')
-  await expect(upper).toHaveValue('')
+  await expect(lower).toHaveCount(0)
+  await expect(upper).toHaveCount(0)
   await expect(alertItem).toHaveCount(0)
   await expect(triggerPoints).toHaveCount(0)
 
+  await page.getByTestId('threshold-add-metric-revenue').click()
+  await expect(lower).toHaveValue('')
+  await expect(upper).toHaveValue('')
   await lower.fill('700000')
   await upper.fill('710000')
 
@@ -98,7 +148,7 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   await page.reload({ waitUntil: 'domcontentloaded' })
 
   await expect(alertItem).toContainText('720,000')
-  await page.getByTestId('threshold-config-toggle').click()
+  await openThresholdSettings(page)
   await expect(lower).toHaveValue('700000')
   await expect(upper).toHaveValue('710000')
 

@@ -663,7 +663,17 @@ const activeAlerts = computed(() => Object.values(metricAlertViews.value)
   .filter(view => view.status !== 'healthy')
   .map(view => {
     const metric = dataset.value.kpis.find(item => item.id === view.metricId)
-    return { ...view, value: metric?.value ?? null, unit: metric?.unit ?? '' }
+    const latestObservation = metric?.observations
+      ?.filter(observation => /^\d{4}-\d{2}-\d{2}/.test(observation.date))
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .at(-1)
+    return {
+      ...view,
+      value: metric?.value ?? null,
+      unit: metric?.unit ?? '',
+      observationDate: latestObservation?.date,
+      observationValue: latestObservation?.value
+    }
   }))
 const overallAlertStatus = computed<MetricAlertStatus>(() => activeAlerts.value.some(view => view.status === 'critical') ? 'critical' : activeAlerts.value.length ? 'warning' : 'healthy')
 const activeAlertCount = computed(() => activeAlerts.value.length)

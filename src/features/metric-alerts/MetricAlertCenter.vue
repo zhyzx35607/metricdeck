@@ -18,11 +18,13 @@
           type="button"
           class="active-alert-item"
           :data-testid="`metric-alert-item-${alert.metricId}`"
-          :aria-label="`${alert.label}当前值 ${displayValue(alert.value, alert.unit)}，${alert.reason}，查看趋势`"
+          :aria-label="`${alert.label}${alert.observationDate ? `，最近记录日期 ${alert.observationDate}` : ''}，当前值 ${displayValue(alert.value, alert.unit)}，${alert.reason}，查看趋势`"
           :title="alert.reason"
           @click="$emit('focus-alert', alert.metricId)"
         >
           <strong>{{ alert.label }}</strong>
+          <time v-if="alert.observationDate" class="active-alert-date" :data-testid="`metric-alert-date-${alert.metricId}`" :datetime="alert.observationDate">{{ alert.observationDate }}</time>
+          <span v-if="alert.observationValue !== undefined" class="active-alert-value" :data-testid="`metric-alert-observation-value-${alert.metricId}`">记录值 {{ displayValue(alert.observationValue, alert.unit) }}</span>
           <span class="active-alert-value">当前 {{ displayValue(alert.value, alert.unit) }}</span>
           <span class="active-alert-reason">{{ alert.reason }}</span>
           <span class="active-alert-link">查看趋势 →</span>
@@ -72,7 +74,7 @@ import ThresholdSettings from '../metric-threshold-alerts/ThresholdSettings.vue'
 defineProps<{
   metrics: KpiMetric[]
   rules: MetricThresholdRule[]
-  alerts: Array<{ metricId: string; label: string; status: MetricAlertStatus; reason: string; value: number | null; unit: string }>
+  alerts: Array<{ metricId: string; label: string; status: MetricAlertStatus; reason: string; value: number | null; unit: string; observationDate?: string; observationValue?: number }>
   overallStatus: MetricAlertStatus
   activeCount: number
   topReason: string
@@ -135,6 +137,7 @@ function submitAnnotation(): void {
 .active-alert-list { display: flex; align-items: stretch; gap: 6px; min-width: 0; max-width: 58%; max-height: 58px; overflow: auto; }
 .active-alert-item { display: grid; grid-template-columns: auto auto; align-content: center; align-items: center; gap: 2px 8px; min-width: 190px; max-width: 280px; padding: 5px 8px; border: 1px solid color-mix(in srgb, var(--accent-warning) 45%, var(--border-panel)); border-radius: 7px; background: var(--bg-subtle); color: var(--text-primary); text-align: left; cursor: pointer; }
 .active-alert-item strong { overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.active-alert-date { color: var(--text-muted); font-size: 9px; text-align: right; white-space: nowrap; }
 .active-alert-value,.active-alert-reason { color: var(--text-secondary); font-size: 9px; }
 .active-alert-reason { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .active-alert-link { color: var(--accent-primary); font-size: 9px; text-align: right; white-space: nowrap; }
