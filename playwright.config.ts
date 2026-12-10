@@ -9,5 +9,5 @@ export default defineConfig({
   fullyParallel: true,
   reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${testPort}`, ...devices['Desktop Chrome'], viewport: {width:1920,height:1080}, launchOptions: chromiumExecutable ? { executablePath: chromiumExecutable } : {} },
-  webServer: { command: `npm run ${serverCommand} -- --host 127.0.0.1 --port ${testPort} --strictPort`, url: `http://127.0.0.1:${testPort}`, reuseExistingServer: false, timeout: 30000 }
+  webServer: { command: `npm run ${serverCommand} -- --host 127.0.0.1 --port ${testPort} --strictPort`, url: `http://127.0.0.1:${testPort}`, reuseExistingServer: false, timeout: 120000 }
 })

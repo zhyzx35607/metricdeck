@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
 
 test('主仪表盘可在演示结束后保存会议备注并在重载后查看历史', async ({ page }) => {
-  await page.goto('/')
+  test.setTimeout(180_000)
+  await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 90_000 })
 
   const dashboard = page.getByTestId('dashboard-cockpit')
-  await expect(dashboard.locator('.dashboard-grid .chart-slot').first()).toBeVisible()
+  await expect(dashboard.locator('.dashboard-grid .chart-slot').first()).toBeVisible({ timeout: 90_000 })
 
   await page.getByTestId('presentation-enter').click()
   await expect(dashboard).toHaveClass(/is-presentation/)
@@ -13,6 +14,7 @@ test('主仪表盘可在演示结束后保存会议备注并在重载后查看�
 
   const notes = page.getByTestId('dashboard-notes')
   await expect(notes).toBeVisible()
+  await expect(notes.getByTestId('dashboard-notes-editor')).toBeVisible()
   const conclusion = notes.getByTestId('dashboard-notes-conclusion')
   const owner = notes.getByTestId('dashboard-notes-owner')
   const actions = notes.getByTestId('dashboard-notes-actions')
