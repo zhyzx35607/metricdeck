@@ -1,0 +1,124 @@
+import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+
+interface CardState {
+  element: HTMLElement
+  hidden: boolean
+  gridColumn: string
+  gridRow: string
+}
+
+export function useDashboardPresentMode(
+  root: Ref<HTMLElement | null>,
+  isActive: Ref<boolean>
+) {
+  const activeCardIndex = ref(0)
+  const cards = ref<CardState[]>([])
+  let observer: MutationObserver | null = null
+
+  const cardCount = computed(() => cards.value.filter(card => !card.hidden).length)
+  const position = computed(() => {
+    const count = cardCount.value
+    if (!count) return '0 / 0'
+    const index = Math.min(activeCardIndex.value, count - 1)
+    return `${index + 1} / ${count}`
+  })
+
+  function captureCards(): void {
+    const currentElements = Array.from(root.value?.querySelectorAll<HTMLElement>('[data-present-card]') ?? [])
+    const previousStates = new Map(cards.value.map(card => [card.element, card]))
+    cards.value = currentElements.map(element => previousStates.get(element) ?? ({
+      element,
+      hidden: element.hidden,
+      gridColumn: element.style.gridColumn,
+      gridRow: element.style.gridRow
+    }))
+    activeCardIndex.value = Math.min(activeCardIndex.value, Math.max(0, cardCount.value - 1))
+    applyActiveCard()
+  }
+
+  function applyActiveCard(): void {
+    const visibleCards = cards.value.filter(card => !card.hidden)
+    const activeIndex = visibleCards.length
+      ? (activeCardIndex.value + visibleCards.length) % visibleCards.length
+      : -1
+    let visibleIndex = 0
+
+    for (const card of cards.value) {
+      if (card.hidden) continue
+      const isCurrent = visibleIndex === activeIndex
+      visibleIndex += 1
+      card.element.hidden = !isCurrent
+      card.element.toggleAttribute('data-present-card-active', isCurrent)
+      if (isCurrent) {
+        card.element.style.gridColumn = '1 / -1'
+        card.element.style.gridRow = '1 / -1'
+      }
+    }
+  }
+
+  function setCardIndex(index: number): void {
+    if (!isActive.value || !cardCount.value) return
+    activeCardIndex.value = (index + cardCount.value) % cardCount.value
+    applyActiveCard()
+  }
+
+  function previous(): void {
+    setCardIndex(activeCardIndex.value - 1)
+  }
+
+  function next(): void {
+    setCardIndex(activeCardIndex.value + 1)
+  }
+
+  function restoreCards(): void {
+    observer?.disconnect()
+    observer = null
+    for (const card of cards.value) {
+      card.element.hidden = card.hidden
+      card.element.style.gridColumn = card.gridColumn
+      card.element.style.gridRow = card.gridRow
+      card.element.removeAttribute('data-present-card-active')
+    }
+    cards.value = []
+    activeCardIndex.value = 0
+  }
+
+  function handleKeydown(event: KeyboardEvent): void {
+    if (!isActive.value || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isEditableTarget(event.target)) return
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      previous()
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      next()
+    }
+  }
+
+  watch(isActive, active => {
+    if (!active) {
+      restoreCards()
+      if (typeof window !== 'undefined') window.removeEventListener('keydown', handleKeydown)
+      return
+    }
+
+    activeCardIndex.value = 0
+    captureCards()
+    if (root.value && typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(captureCards)
+      observer.observe(root.value, { childList: true, subtree: true })
+    }
+    if (typeof window !== 'undefined') window.addEventListener('keydown', handleKeydown)
+  }, { flush: 'post' })
+
+  onBeforeUnmount(() => {
+    restoreCards()
+    if (typeof window !== 'undefined') window.removeEventListener('keydown', handleKeydown)
+  })
+
+  return { activeCardIndex, cardCount, position, setCardIndex, previous, next }
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false
+  return target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]') !== null
+}

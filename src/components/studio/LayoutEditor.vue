@@ -81,7 +81,7 @@ defineExpose({ getLayout: () => history.value.current })
       <output aria-live="polite">{{ status }}</output>
     </div>
     <div ref="grid" class="dashboard-grid" :class="{editing}">
-      <div v-for="card in cards" :key="card.id" class="dashboard-slot" :style="style(card)" :data-card="card.kind" :data-card-id="card.id">
+      <div v-for="card in cards" :key="card.id" class="dashboard-slot" :style="style(card)" :data-card="card.kind" :data-card-id="card.id" data-present-card>
         <div v-if="editing" class="card-tools" data-snapshot-exclude>
           <button aria-label="拖动以移动卡片" @pointerdown="begin($event,card,false)" @pointermove="move" @pointerup="finish" @pointercancel="drag=undefined">↔</button>
           <select :value="card.kind" aria-label="替换图表" @change="change(card,{kind:($event.target as HTMLSelectElement).value as ChartKind})"><option v-for="k in kinds" :key="k" :value="k">{{ chartNames[k] }}</option></select>
@@ -99,6 +99,7 @@ defineExpose({ getLayout: () => history.value.current })
 .dashboard-grid { flex:1; min-height:0; display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); grid-template-rows:repeat(6,minmax(0,1fr)); gap:12px; }
 .dashboard-grid.editing { background:var(--bg-subtle); }
 .dashboard-slot { overflow:hidden; display:flex; flex-direction:column; min-height:0; min-width:0; }
+.dashboard-slot[hidden] { display:none; }
 .chart-slot { flex:1; min-height:0; overflow:hidden; }
 .layout-tools,.card-tools { display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:5px; color:var(--text-primary); background:var(--bg-panel); }
 .card-tools button { touch-action:none; }
