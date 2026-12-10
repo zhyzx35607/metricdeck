@@ -10,7 +10,7 @@ const limits: Record<string,number> = {
   flows:120, edges:120, dimensions:12, series:5, values:12, spans:150, nodes:80,
   distributions:12, samples:512, gauges:6, sparkline:100
 }
-const optional = ['decimals','inverseTrend','accent','cumulative','observations','aggregation','description','status','acknowledged','metricId','chartId','metricThresholds','annotations']
+const optional = ['decimals','inverseTrend','accent','cumulative','observations','aggregation','description','status','acknowledged','metricId','chartId','metricThresholds','annotations','goalLine']
 const percent = new Set(['utilization','health','threshold','value'])
 const defaults: Record<string, unknown> = {
   decimals:0, inverseTrend:false, accent:palette[0], cumulative:false, description:'',
@@ -53,11 +53,23 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
         if (Object.hasOwn(seed,key) || supplied[key] === undefined) continue
         const fieldPath = path ? `${path}.${key}` : key
         const allowed = (parts[0] === 'kpis' && parts.length === 1 && ['decimals','inverseTrend','accent','cumulative','observations','aggregation'].includes(key)) ||
+          (field === 'trend' && key === 'goalLine') ||
           (field === 'roseSectors' && key === 'description') ||
           (field === 'subMetrics' && key === 'status') ||
           (field === 'alerts' && key === 'acknowledged') ||
           (thresholdRule && supplied.type === 'numeric' && ['lowerBound','upperBound'].includes(key))
-        if (allowed && key === 'observations') {
+        if (allowed && key === 'goalLine') {
+          const goal = supplied[key]
+          if (isRecord(goal) && typeof goal.value === 'number' && Number.isFinite(goal.value) &&
+              (goal.series === 'primary' || goal.series === 'secondary') &&
+              (goal.direction === 'higher' || goal.direction === 'lower')) {
+            const value = Math.min(1e12, Math.max(-1e12, goal.value))
+            if (value !== goal.value) recordChange(fieldPath, `Limited goal value to ${value}`)
+            result[key] = { value, series: goal.series, direction: goal.direction }
+          } else {
+            recordChange(fieldPath, 'Removed an invalid trend goal line')
+          }
+        } else if (allowed && key === 'observations') {
           if (!Array.isArray(supplied[key])) {
             recordChange(fieldPath, 'Restored an invalid observation list')
             continue

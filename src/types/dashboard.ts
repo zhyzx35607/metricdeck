@@ -1,6 +1,7 @@
 import type { MetricAnnotation } from '../features/metric-alerts/annotations'
 import type { MetricThresholdRule } from '../features/metric-alerts/thresholds'
 import type { BusinessEventState } from '../features/business-event-annotations/events'
+import type { TrendGoalConfig } from '../features/chart-goal-lines/goalLines'
 
 export type ScaleMode = 'fit' | 'fill' | 'scroll'
 export type ThemeMode = 'cyber-dark' | 'clean-light' | 'emerald-ops' | 'amber-industrial'
@@ -47,6 +48,7 @@ export interface TrendSeriesConfig {
   secondaryUnit: string
   warningThreshold: number
   points: TrendPoint[]
+  goalLine?: TrendGoalConfig
 }
 
 export interface SpatialCellMetric {

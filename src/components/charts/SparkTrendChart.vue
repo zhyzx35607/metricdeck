@@ -26,6 +26,44 @@
     </header>
     <p v-if="downloadError" class="image-download-error" role="alert" data-snapshot-exclude>{{ downloadError }}</p>
 
+    <form class="trend-goal-settings" data-testid="trend-goal-settings" @submit.prevent="saveGoal">
+      <label class="goal-field">
+        <span>目标值</span>
+        <input
+          v-model="goalValueInput"
+          type="number"
+          step="any"
+          data-testid="trend-goal-value"
+          aria-label="趋势图目标值"
+          placeholder="输入目标值"
+        />
+      </label>
+      <label class="goal-field">
+        <span>指标</span>
+        <select v-model="goalSeriesInput" data-testid="trend-goal-series" aria-label="目标指标">
+          <option value="primary">{{ config.primaryLabel }}</option>
+          <option value="secondary" :disabled="singleSeries">{{ config.secondaryLabel || '次轴指标' }}</option>
+        </select>
+      </label>
+      <label class="goal-field">
+        <span>达标方向</span>
+        <select v-model="goalDirectionInput" data-testid="trend-goal-direction" aria-label="达标方向">
+          <option value="higher">越高越好</option>
+          <option value="lower">越低越好</option>
+        </select>
+      </label>
+      <button type="submit" class="goal-save-button" data-testid="trend-goal-save" :disabled="!goalInputValid">保存目标</button>
+      <button v-if="config.goalLine" type="button" class="goal-clear-button" data-testid="trend-goal-clear" @click="emit('save-goal', null)">清除</button>
+      <p v-if="goalSummary" class="trend-goal-status" data-testid="trend-goal-status" :data-status="goalSummary.status">
+        <strong>{{ goalSummary.label }}</strong>
+        <span>当前值 {{ goalSummary.current }} {{ goalSummary.unit }} · {{ goalSummary.gap }}</span>
+      </p>
+      <p v-else-if="config.goalLine" class="trend-goal-status is-unavailable" data-testid="trend-goal-status" data-status="unavailable">
+        <strong>暂无可用数据</strong>
+        <span>目标 {{ formattedGoalValue }} {{ goalUnit }}</span>
+      </p>
+    </form>
+
     <div class="metric-alert-band" :class="`state-${alertState}`" data-testid="metric-alert-chart-region" :data-state="alertState">
       <strong>{{ statusLabel(alertState) }}</strong><span>{{ alertReason }}</span>
     </div>
@@ -107,6 +145,24 @@
           stroke-linecap="round"
           data-testid="trend-secondary-path"
         />
+
+        <g v-if="config.goalLine && geometry.goalY !== null" data-testid="trend-goal-line" :data-target-value="config.goalLine.value">
+          <line
+            :x1="padding.left"
+            :x2="svgWidth - padding.right"
+            :y1="geometry.goalY"
+            :y2="geometry.goalY"
+            class="goal-line"
+          />
+          <text
+            :x="svgWidth - padding.right - 6"
+            :y="geometry.goalY - 5"
+            text-anchor="end"
+            class="goal-tag"
+          >
+            目标 {{ formattedGoalValue }} {{ activeGoalUnit }}
+          </text>
+        </g>
 
         <!-- X-axis timestamps & interactive points -->
         <g v-for="coord in geometry.coordinates" :key="coord.timestamp">
@@ -227,6 +283,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { TrendSeriesConfig } from '../../types/dashboard'
+import { calculateGoalLineProgress, formatGoalLineValue, type TrendGoalConfig, type TrendGoalDirection, type TrendGoalSeries } from '../../features/chart-goal-lines/goalLines'
 import type { MetricAnnotation } from '../../features/metric-alerts/annotations'
 import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from '../../features/metric-alerts/thresholds'
 import type { BusinessEvent } from '../../features/business-event-annotations/events'
@@ -265,6 +322,7 @@ const emit = defineEmits<{
   'event-select': [event: BusinessEvent]
   'manage-events': []
   'clear-focus': []
+  'save-goal': [goal: TrendGoalConfig | null]
 }>()
 
 const svgWidth = 680
@@ -301,6 +359,57 @@ async function downloadImage(): Promise<void> {
 }
 
 const activeIndex = ref<number | null>(null)
+const goalValueInput = ref('')
+const goalSeriesInput = ref<TrendGoalSeries>('primary')
+const goalDirectionInput = ref<TrendGoalDirection>('higher')
+watch(() => props.config.goalLine, goal => {
+  goalValueInput.value = goal ? String(goal.value) : ''
+  goalSeriesInput.value = goal?.series ?? 'primary'
+  goalDirectionInput.value = goal?.direction ?? 'higher'
+}, { immediate: true })
+
+const goalInputValid = computed(() => {
+  const input = String(goalValueInput.value).trim()
+  return input !== '' && Number.isFinite(Number(input))
+})
+const selectedGoalValue = computed(() => {
+  const input = String(goalValueInput.value).trim()
+  if (input === '') return null
+  const parsed = Number(input)
+  return Number.isFinite(parsed) ? parsed : null
+})
+const goalUnit = computed(() => goalSeriesInput.value === 'secondary' ? props.config.secondaryUnit : props.config.primaryUnit)
+const activeGoalUnit = computed(() => props.config.goalLine?.series === 'secondary' ? props.config.secondaryUnit : props.config.primaryUnit)
+const formattedGoalValue = computed(() => props.config.goalLine ? formatGoalLineValue(props.config.goalLine.value) : '')
+const goalSummary = computed(() => {
+  const goal = props.config.goalLine
+  if (!goal) return null
+  const unit = goal.series === 'secondary' ? props.config.secondaryUnit : props.config.primaryUnit
+  const values = props.config.points.map(point => point[goal.series])
+  const progress = calculateGoalLineProgress(goal.value, values, goal.direction)
+  if (progress.current === null || progress.gap === null || progress.status === null) return null
+
+  const amount = formatGoalLineValue(Math.abs(progress.gap))
+  let gap: string
+  if (progress.status === 'at') gap = '与目标持平'
+  else if (goal.direction === 'higher') gap = progress.status === 'met' ? `超过目标 ${amount} ${unit}` : `距离目标还差 ${amount} ${unit}`
+  else gap = progress.status === 'met' ? `低于目标 ${amount} ${unit}` : `比目标高 ${amount} ${unit}`
+
+  return {
+    status: progress.status,
+    label: progress.status === 'missed' ? '未达标' : progress.status === 'at' ? '正好达到目标' : '达标',
+    current: formatGoalLineValue(progress.current),
+    unit,
+    gap
+  }
+})
+
+function saveGoal(): void {
+  const value = selectedGoalValue.value
+  if (value === null) return
+  emit('save-goal', { value, series: goalSeriesInput.value, direction: goalDirectionInput.value })
+}
+
 watch(() => [props.config, props.focusedMetricId], () => { activeIndex.value = null })
 function statusLabel(status: MetricAlertStatus): string {
   return ({ healthy: '正常', warning: '警告', critical: '严重' })[status]
@@ -325,7 +434,9 @@ const geometry = computed(() =>
     width: svgWidth,
     height: svgHeight,
     padding,
-    warningThreshold: props.singleSeries ? undefined : props.config.warningThreshold
+    warningThreshold: props.singleSeries ? undefined : props.config.warningThreshold,
+    goalValue: props.config.goalLine?.value,
+    goalSeries: props.config.goalLine?.series
   })
 )
 
@@ -477,6 +588,55 @@ const tooltipStyle = computed(() => {
 .event-manager-button:disabled { opacity: .5; cursor: not-allowed; }
 .image-download-error { margin: 4px 14px; color: var(--accent-danger); font-size: 11px; }
 
+.trend-goal-settings {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--grid-line);
+  background: color-mix(in srgb, var(--bg-panel-elevated) 52%, transparent);
+}
+
+.goal-field { display: grid; gap: 3px; color: var(--text-muted); font-size: 9px; }
+.goal-field input, .goal-field select {
+  min-width: 98px;
+  max-width: 160px;
+  border: 1px solid var(--border-panel);
+  border-radius: 5px;
+  padding: 4px 6px;
+  color: var(--text-primary);
+  background: var(--bg-panel-elevated);
+  font: inherit;
+  font-size: 10px;
+}
+.goal-field input { width: 108px; }
+.goal-save-button, .goal-clear-button {
+  border: 1px solid var(--border-panel);
+  border-radius: 5px;
+  padding: 5px 8px;
+  color: var(--text-secondary);
+  background: var(--bg-panel-elevated);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.goal-save-button { color: var(--accent-primary); }
+.goal-save-button:disabled { opacity: .45; cursor: not-allowed; }
+.trend-goal-status {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 0 0 0 auto;
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+.trend-goal-status strong { color: var(--accent-success); }
+.trend-goal-status[data-status="missed"] strong { color: var(--accent-danger); }
+.trend-goal-status[data-status="at"] strong { color: var(--accent-primary); }
+.trend-goal-status.is-unavailable strong { color: var(--text-muted); }
+
 .legend-chip {
   display: inline-flex;
   align-items: center;
@@ -552,6 +712,9 @@ const tooltipStyle = computed(() => {
   font-weight: 700;
   letter-spacing: 0.04em;
 }
+
+.goal-line { stroke: var(--accent-success); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.goal-tag { fill: var(--accent-success); font-size: 10px; font-weight: 700; letter-spacing: 0.02em; }
 
 .point-primary {
   fill: var(--bg-stage);

@@ -150,6 +150,7 @@ export interface NormalizedTrendGeometry {
   primaryAreaPath: string
   secondaryLinePath: string
   warningY: number | null
+  goalY: number | null
   primaryBounds: { min: number; max: number }
   secondaryBounds: { min: number; max: number }
 }
@@ -227,6 +228,8 @@ export function computeDualAxisTrend(
     height?: number
     padding?: ChartPadding
     warningThreshold?: number
+    goalValue?: number
+    goalSeries?: 'primary' | 'secondary'
   } = {}
 ): NormalizedTrendGeometry {
   const width = options.width ?? 680
@@ -244,16 +247,23 @@ export function computeDualAxisTrend(
       primaryAreaPath: '',
       secondaryLinePath: '',
       warningY: null,
+      goalY: null,
       primaryBounds: { min: 0, max: 100 },
       secondaryBounds: { min: 0, max: 100 }
     }
   }
 
   const primaryBounds = computeAxisBounds(
-    points.map((p) => p.primary),
+    [
+      ...points.map((p) => p.primary),
+      ...(options.goalSeries !== 'secondary' && Number.isFinite(options.goalValue) ? [options.goalValue!] : [])
+    ],
     options.warningThreshold
   )
-  const secondaryBounds = computeAxisBounds(points.map((p) => p.secondary))
+  const secondaryBounds = computeAxisBounds([
+    ...points.map((p) => p.secondary),
+    ...(options.goalSeries === 'secondary' && Number.isFinite(options.goalValue) ? [options.goalValue!] : [])
+  ])
 
   const mapY = (val: number, bounds: { min: number; max: number }): number => {
     const ratio = (val - bounds.min) / Math.max(0.0001, bounds.max - bounds.min)
@@ -290,12 +300,16 @@ export function computeDualAxisTrend(
       ? mapY(options.warningThreshold, primaryBounds)
       : null
 
+  const goalBounds = options.goalSeries === 'secondary' ? secondaryBounds : primaryBounds
+  const goalY = Number.isFinite(options.goalValue) ? mapY(options.goalValue!, goalBounds) : null
+
   return {
     coordinates,
     primaryLinePath,
     primaryAreaPath,
     secondaryLinePath,
     warningY,
+    goalY,
     primaryBounds,
     secondaryBounds
   }

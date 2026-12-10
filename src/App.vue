@@ -278,7 +278,7 @@
           <KeepAlive>
             <LayoutEditor :key="String(dataset.id)" ref="layoutEditor" :editing="layoutEditorEditing" :scenario="String(dataset.id)">
               <template #default="{ kind }">
-                <component :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" @clear-focus="focusedTrendMetricId = ''" />
+                <component :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" @clear-focus="focusedTrendMetricId = ''" @save-goal="saveTrendGoal" />
               </template>
             </LayoutEditor>
           </KeepAlive>
@@ -458,6 +458,7 @@ import { cloneScenarioDataset, SCENARIO_PRESETS } from './data/presets'
 import type { DashboardDataset, KpiMetric, ScaleMode, ScenarioId, ThemeMode, TrendSeriesConfig } from './types/dashboard'
 import { exportAnnotationsCsv, type MetricAnnotation } from './features/metric-alerts/annotations'
 import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from './features/metric-alerts/thresholds'
+import type { TrendGoalConfig } from './features/chart-goal-lines/goalLines'
 import {
   captureStageSvg,
   exportStagePng,
@@ -649,6 +650,9 @@ const displayedTrend = computed<TrendSeriesConfig>(() => {
     secondaryLabel: '',
     secondaryUnit: '',
     warningThreshold: 0,
+    goalLine: dataset.value.trend.goalLine
+      ? { ...dataset.value.trend.goalLine, ...(focusedIndependentMetric.value ? { series: 'primary' as const } : {}) }
+      : undefined,
     points: observations.length
       ? observations.map(({ date, value }) => ({ timestamp: date, primary: value, secondary: 0 }))
       : values.map((value, index) => ({ timestamp: `第 ${index + 1} 期`, primary: value, secondary: 0 }))
@@ -1177,6 +1181,14 @@ function chartProps(kind:ChartKind):Record<string,unknown>{
   if(kind==='box')return {distributions:a.distributions}
   return {gauges:a.gauges}
 }
+
+function saveTrendGoal(goal: TrendGoalConfig | null): void {
+  const trend = { ...dataset.value.trend }
+  if (goal) trend.goalLine = { ...goal }
+  else delete trend.goalLine
+  dataset.value = { ...dataset.value, trend }
+}
+
 const themeOrder = Object.keys(themes) as ThemeMode[]
 const scaleModeLabels: Record<ScaleMode, string> = { fit: '适配', fill: '铺满', scroll: '滚动' }
 const telemetryStatusLabels: Record<ConnectionStatus, string> = {

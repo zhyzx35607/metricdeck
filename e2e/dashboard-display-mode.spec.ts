@@ -19,7 +19,6 @@ test('enters dashboard display mode and returns with Escape', async ({ page }) =
   await page.getByTestId('dashboard-view-name').fill('季度增长 · 90天')
   await page.getByTestId('dashboard-view-save').click()
 
-  const dashboard = page.getByTestId('dashboard-views')
   const renameActiveView = async (name: string) => {
     const activeView = dashboard.locator('.saved-view.active')
     await activeView.getByRole('button', { name: /^重命名 / }).click()
