@@ -149,6 +149,14 @@
               <button type="button" class="ctrl-btn" aria-label="上一张图表" data-testid="presentation-cards-prev" @click="previousPresentationCard">← 上一张</button>
               <span class="presentation-position" aria-live="polite" data-testid="presentation-card-position">{{ presentationCardPosition }}</span>
               <button type="button" class="ctrl-btn" aria-label="下一张图表" data-testid="presentation-cards-next" @click="nextPresentationCard">下一张 →</button>
+              <button
+                type="button"
+                class="ctrl-btn"
+                :aria-pressed="presentationCardsAutoPlaying"
+                :aria-label="presentationCardsAutoPlaying ? '暂停自动轮播' : '开始自动轮播'"
+                data-testid="presentation-cards-autoplay"
+                @click="togglePresentationCardsAutoplay"
+              >{{ presentationCardsAutoPlaying ? '暂停轮播' : '自动轮播' }}</button>
               <button type="button" class="ctrl-btn presentation-exit" data-testid="presentation-cards-exit" @click="exitCardPresentation">退出演示</button>
             </nav>
 
@@ -576,8 +584,10 @@ const chartComponents = {rose:DonutRoseChart,alerts:AlertFeedTicker,spatial:Spat
 const cockpitDomRef = ref<HTMLElement | null>(null)
 const {
   position: presentationCardPosition,
+  isAutoPlaying: presentationCardsAutoPlaying,
   previous: previousPresentationCard,
-  next: nextPresentationCard
+  next: nextPresentationCard,
+  toggleAutoplay: togglePresentationCardsAutoplay
 } = useDashboardPresentMode(cockpitDomRef, cardPresentationMode)
 const metricGoals = ref<MetricGoal[]>(loadMetricGoals())
 const businessEvents = computed<BusinessEventState>({

@@ -9,9 +9,12 @@ export function useDashboardPresentMode(
   root: Ref<HTMLElement | null>,
   isActive: Ref<boolean>
 ) {
+  const autoplayIntervalMs = 6000
   const activeCardIndex = ref(0)
+  const isAutoPlaying = ref(false)
   const cards = ref<CardState[]>([])
   let observer: MutationObserver | null = null
+  let autoplayTimer: ReturnType<typeof setInterval> | null = null
 
   const cardCount = computed(() => cards.value.filter(card => !card.hidden).length)
   const position = computed(() => {
@@ -70,6 +73,25 @@ export function useDashboardPresentMode(
     setCardIndex(activeCardIndex.value + 1)
   }
 
+  function stopAutoplay(): void {
+    if (autoplayTimer !== null) {
+      clearInterval(autoplayTimer)
+      autoplayTimer = null
+    }
+    isAutoPlaying.value = false
+  }
+
+  function toggleAutoplay(): void {
+    if (isAutoPlaying.value) {
+      stopAutoplay()
+      return
+    }
+
+    if (!isActive.value || cardCount.value < 2) return
+    isAutoPlaying.value = true
+    autoplayTimer = setInterval(next, autoplayIntervalMs)
+  }
+
   function restoreCards(): void {
     observer?.disconnect()
     observer = null
@@ -94,6 +116,7 @@ export function useDashboardPresentMode(
 
   watch(isActive, active => {
     if (!active) {
+      stopAutoplay()
       restoreCards()
       if (typeof window !== 'undefined') window.removeEventListener('keydown', handleKeydown)
       return
@@ -109,11 +132,12 @@ export function useDashboardPresentMode(
   }, { flush: 'post' })
 
   onBeforeUnmount(() => {
+    stopAutoplay()
     restoreCards()
     if (typeof window !== 'undefined') window.removeEventListener('keydown', handleKeydown)
   })
 
-  return { activeCardIndex, cardCount, position, setCardIndex, previous, next }
+  return { activeCardIndex, cardCount, position, isAutoPlaying, setCardIndex, previous, next, toggleAutoplay }
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {

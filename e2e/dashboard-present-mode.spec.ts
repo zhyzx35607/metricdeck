@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { cloneScenarioDataset } from '../src/data/presets'
 
 test('主仪表盘逐卡演示保留筛选，全屏浏览并退出恢复编辑状态', async ({ page }) => {
   test.setTimeout(180_000)
@@ -63,6 +64,19 @@ test('主仪表盘逐卡演示保留筛选，全屏浏览并退出恢复编辑�
   await expect(position).toHaveText(new RegExp(`^1 \/ ${cardIds.length}$`))
   await expectOneCard()
 
+  const autoplay = page.getByTestId('presentation-cards-autoplay')
+  await expect(autoplay).toHaveAttribute('aria-pressed', 'false')
+  await autoplay.click()
+  await expect(autoplay).toHaveAttribute('aria-pressed', 'true')
+  await page.clock.runFor(6000)
+  await expect(position).toHaveText(new RegExp(`^2 \/ ${cardIds.length}$`))
+  await autoplay.click()
+  await expect(autoplay).toHaveAttribute('aria-pressed', 'false')
+  await page.clock.runFor(12000)
+  await expect(position).toHaveText(new RegExp(`^2 \/ ${cardIds.length}$`))
+  await page.keyboard.press('ArrowLeft')
+  await expect(position).toHaveText(new RegExp(`^1 \/ ${cardIds.length}$`))
+
   for (let index = 0; index < firstDerivedCardIndex; index += 1) {
     await page.keyboard.press('ArrowRight')
   }
@@ -84,4 +98,44 @@ test('主仪表盘逐卡演示保留筛选，全屏浏览并退出恢复编辑�
   expect(await cards.evaluateAll(items => items.map(card =>
     card.getAttribute('data-card-id') ?? card.getAttribute('data-testid')
   ))).toEqual(cardIds)
+})
+
+test('逐卡演示保留趋势图注释、业务事件和阈值异常', async ({ page }) => {
+  const dataset = cloneScenarioDataset('smart-campus')
+  dataset.kpis[0]!.value = 90
+  dataset.trend.points = dataset.trend.points.map((point, index) => ({
+    ...point,
+    timestamp: `2026-12-${String(index + 1).padStart(2, '0')}`
+  }))
+  dataset.businessEvents = {
+    hidden: false,
+    events: [{
+      id: 'presentation-release',
+      title: '周会版本发布',
+      startDate: '2026-12-03',
+      endDate: '2026-12-05',
+      color: '#34d399',
+      description: '演示期间保留的业务事件。',
+      metricIds: []
+    }]
+  }
+  await page.addInitScript(({ storageKey, initialDataset }) => {
+    localStorage.setItem(storageKey, JSON.stringify(initialDataset))
+  }, { storageKey: 'metricdeck.business-event-dashboard.v1', initialDataset: dataset })
+  await page.goto('/')
+
+  const cards = page.locator('[data-testid="dashboard-cockpit"] [data-present-card]')
+  const trendIndex = await cards.evaluateAll(items => items.findIndex(card => card.getAttribute('data-card') === 'trend'))
+  expect(trendIndex).toBeGreaterThanOrEqual(0)
+  await page.getByTestId('presentation-cards-enter').click()
+  for (let index = 0; index < trendIndex; index += 1) {
+    await page.keyboard.press('ArrowRight')
+  }
+
+  const trend = page.getByTestId('spark-trend-chart')
+  await expect(trend).toBeVisible()
+  await expect(trend.locator('.chart-annotations .annotation-tag')).toContainText('电网运维')
+  await expect(trend.locator('.business-event-marker[data-start-date="2026-12-03"]')).toHaveCount(1)
+  await expect(trend.getByTestId('trend-threshold-line')).toBeVisible()
+  await expect(trend.getByTestId('metric-alert-chart-region')).toHaveAttribute('data-state', 'warning')
 })
