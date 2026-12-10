@@ -19,7 +19,7 @@ export interface KpiMetric {
   sparkline: number[]
   accent?: string
   cumulative?: boolean
-  observations?: Array<{ date: string; value: number }>
+  observations?: Array<{ date: string; value: number | null }>
   derivedDefinitionId?: string
 }
 

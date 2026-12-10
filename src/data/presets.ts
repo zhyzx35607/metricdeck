@@ -918,6 +918,14 @@ const revenueOrdersByValue = new Map<number, number>([
   [640000, 7000],
   [720000, 8000]
 ])
+const revenueOrderObservations = revenueObservations.map(({ date, value }) => ({
+  date,
+  value: revenueOrdersByValue.get(value) ?? null
+}))
+const revenueVisitorObservations = revenueObservations.map(({ date }, index) => ({
+  date,
+  value: revenueObservations.length > 1 ? Math.round(index * 100000 / (revenueObservations.length - 1)) : 100000
+}))
 
 export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
   ...BASE,
@@ -935,7 +943,11 @@ export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
     }, {
       id: 'metric-orders', label: '季度订单', value: 8000, unit: '单', aggregation: 'count', decimals: 0,
       deltaPercent: 12.6, sparkline: [0, 720, 1500, 3050, 4100, 5200, 7000, 8000],
-      accent: '#22d3ee', cumulative: true
+      accent: '#22d3ee', cumulative: true, observations: revenueOrderObservations
+    }, {
+      id: 'metric-visitors', label: '季度访客', value: 100000, unit: '人', aggregation: 'count', decimals: 0,
+      deltaPercent: 9.8, sparkline: revenueVisitorObservations.map(({ value }) => value),
+      accent: '#38bdf8', cumulative: true, observations: revenueVisitorObservations
     }, {
       id: 'metric-cost-per-order', label: '每单成本', value: 12.4, unit: '$ / 单', aggregation: 'average', decimals: 2,
       deltaPercent: -4.2, sparkline: [16.2, 15.8, 15.1, 14.7, 14.1, 13.5, 12.9, 12.4],

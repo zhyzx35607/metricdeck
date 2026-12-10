@@ -3,6 +3,7 @@ export interface FormulaMetric {
   label: string
   value: number | null
   sparkline: Array<number | null>
+  timeline?: Array<{ date: string; value: number | null }>
   unit: string
 }
 
@@ -14,6 +15,7 @@ export interface FormulaValueDetail {
 export interface FormulaEvaluation {
   value: number | null
   sparkline: Array<number | null>
+  dates: string[]
   previousValue: number | null
   deltaPercent: number | null
   numerator: FormulaValueDetail | null
@@ -51,12 +53,13 @@ export function evaluateFormula(expression: string, metrics: FormulaMetric[]): F
       if (!metric) throw new FormulaSyntaxError(`未知指标 {${id}}。`)
       return metric.value
     })
-    const timelineLength = Math.max(0, ...[...dependencies].map(id => metricById.get(id)?.sparkline.length ?? 0))
-    const sparkline = Array.from({ length: timelineLength }, (_, index) => evaluate(tree, id => {
-      const metric = metricById.get(id)
-      if (!metric) throw new FormulaSyntaxError(`未知指标 {${id}}。`)
-      return metric.sparkline[index] ?? null
-    }))
+    const hasDatedTimeline = [...dependencies].some(id => (metricById.get(id)?.timeline?.length ?? 0) > 0)
+    const dates = hasDatedTimeline
+      ? [...new Set([...dependencies].flatMap(id => metricById.get(id)?.timeline?.map(point => point.date) ?? []))].sort()
+      : []
+    const sparkline = hasDatedTimeline
+      ? evaluateDatedTimeline(tree, dates, metricById)
+      : evaluateIndexedTimeline(tree, dependencies, metricById)
     const previousValue = sparkline.length > 1 ? sparkline[sparkline.length - 2] ?? null : null
     const deltaPercent = value !== null && previousValue !== null && previousValue !== 0
       ? ((value - previousValue) / Math.abs(previousValue)) * 100
@@ -66,6 +69,7 @@ export function evaluateFormula(expression: string, metrics: FormulaMetric[]): F
     return {
       value,
       sparkline,
+      dates,
       previousValue,
       deltaPercent: Number.isFinite(deltaPercent) ? deltaPercent : null,
       numerator: ratio ? valueDetail(ratio.numerator, metricById) : null,
@@ -77,6 +81,7 @@ export function evaluateFormula(expression: string, metrics: FormulaMetric[]): F
     return {
       value: null,
       sparkline: [],
+      dates: [],
       previousValue: null,
       deltaPercent: null,
       numerator: null,
@@ -85,6 +90,32 @@ export function evaluateFormula(expression: string, metrics: FormulaMetric[]): F
       error: error instanceof Error ? error.message : '公式无效。'
     }
   }
+}
+
+function evaluateDatedTimeline(
+  expression: Expression,
+  dates: string[],
+  metrics: Map<string, FormulaMetric>
+): Array<number | null> {
+  const valuesByMetric = new Map<string, Map<string, number | null>>()
+  for (const metric of metrics.values()) {
+    if (metric.timeline) valuesByMetric.set(metric.id, new Map(metric.timeline.map(point => [point.date, point.value])))
+  }
+
+  return dates.map(date => evaluate(expression, id => valuesByMetric.get(id)?.get(date) ?? null))
+}
+
+function evaluateIndexedTimeline(
+  expression: Expression,
+  dependencies: Set<string>,
+  metrics: Map<string, FormulaMetric>
+): Array<number | null> {
+  const timelineLength = Math.max(0, ...[...dependencies].map(id => metrics.get(id)?.sparkline.length ?? 0))
+  return Array.from({ length: timelineLength }, (_, index) => evaluate(expression, id => {
+    const metric = metrics.get(id)
+    if (!metric) throw new FormulaSyntaxError(`未知指标 {${id}}。`)
+    return metric.sparkline[index] ?? null
+  }))
 }
 
 class FormulaParser {

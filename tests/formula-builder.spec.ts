@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { evaluateFormula, type FormulaMetric } from '../src/features/formula-builder/formula'
+import { withDerivedMetrics } from '../src/features/derived-metrics/metrics'
+import { SCENARIO_PRESETS } from '../src/data/presets'
 
 const metrics: FormulaMetric[] = [
   { id: 'gross-revenue', label: 'Gross revenue', value: 1200, sparkline: [800, 1000, 1200], unit: '$' },
@@ -51,5 +53,59 @@ describe('formula builder evaluation', () => {
     expect(missing.sparkline).toEqual([null, null, null])
     expect(unknown.error).toContain('未知指标')
     expect(unknown.dependencies).toEqual(['missing'])
+  })
+
+  it('aligns dated observations and preserves missing and zero-denominator periods', () => {
+    const datedMetrics: FormulaMetric[] = [
+      {
+        id: 'visitors', label: 'Visitors', value: 100, sparkline: [0, 100], unit: 'people',
+        timeline: [
+          { date: '2025-03-02', value: 100 },
+          { date: '2025-03-01', value: 0 },
+          { date: '2025-03-03', value: 100 }
+        ]
+      },
+      {
+        id: 'orders', label: 'Orders', value: 8, sparkline: [20, 8], unit: 'orders',
+        timeline: [
+          { date: '2025-03-03', value: 8 },
+          { date: '2025-03-01', value: 20 }
+        ]
+      }
+    ]
+    const result = evaluateFormula('percent({orders}, {visitors})', datedMetrics)
+
+    expect(result.dates).toEqual(['2025-03-01', '2025-03-02', '2025-03-03'])
+    expect(result.sparkline).toEqual([null, null, 0.08])
+  })
+
+  it('keeps undated operands missing when mixed with dated inputs', () => {
+    const mixed = [
+      { ...metrics[1]!, id: 'completed-orders' },
+      { id: 'visitors', label: 'Visitors', value: 100, sparkline: [50, 100], unit: 'people', timeline: [
+        { date: '2025-03-01', value: 50 },
+        { date: '2025-03-02', value: 100 }
+      ] }
+    ]
+    const result = evaluateFormula('{completed-orders} / {visitors}', mixed)
+
+    expect(result.dates).toEqual(['2025-03-01', '2025-03-02'])
+    expect(result.sparkline).toEqual([null, null])
+  })
+
+  it('calculates conversion rate and average order value from the revenue example data', () => {
+    const dashboard = SCENARIO_PRESETS['revenue-example']
+    const calculated = withDerivedMetrics(dashboard, [
+      { id: 'conversion', label: '转化率', formula: 'percent({metric-orders}, {metric-visitors})', format: 'percent', scenarioId: dashboard.id },
+      { id: 'average-order-value', label: '客单价', formula: '{metric-revenue} / {metric-orders}', format: 'currency', scenarioId: dashboard.id }
+    ])
+    const conversion = calculated.kpis.find(metric => metric.derivedDefinitionId === 'conversion')!
+    const averageOrderValue = calculated.kpis.find(metric => metric.derivedDefinitionId === 'average-order-value')!
+
+    expect(conversion.value).toBe(8)
+    expect(averageOrderValue.value).toBe(90)
+    expect(conversion.observations?.map(item => item.date)).toEqual(averageOrderValue.observations?.map(item => item.date))
+    expect(conversion.observations?.at(-1)?.value).toBe(8)
+    expect(averageOrderValue.observations?.at(-1)?.value).toBe(90)
   })
 })

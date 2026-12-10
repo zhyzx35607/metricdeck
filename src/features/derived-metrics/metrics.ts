@@ -43,6 +43,12 @@ export function withDerivedMetrics(
       decimals: definition.format === 'currency' ? 2 : definition.format === 'percent' ? 1 : 2,
       deltaPercent: result.deltaPercent ?? 0,
       sparkline: result.sparkline.map(value => value === null ? Number.NaN : value * multiplier),
+      ...(result.dates.length ? {
+        observations: result.dates.map((date, index) => ({
+          date,
+          value: result.sparkline[index] === null ? null : result.sparkline[index]! * multiplier
+        }))
+      } : {}),
       accent: '#a78bfa'
     })
   }
@@ -51,11 +57,12 @@ export function withDerivedMetrics(
 }
 
 export function toFormulaMetrics(metrics: KpiMetric[]): FormulaMetric[] {
-  return metrics.map(({ id, derivedDefinitionId, label, value, sparkline, unit }) => ({
+  return metrics.map(({ id, derivedDefinitionId, label, value, sparkline, observations, unit }) => ({
     id: derivedDefinitionId ?? id,
     label,
     value,
     sparkline,
+    timeline: observations,
     unit
   }))
 }
