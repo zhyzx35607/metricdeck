@@ -173,6 +173,28 @@
           />
 
           <section v-if="scenarioDerivedMetrics.length" class="derived-metrics-grid" aria-label="派生指标">
+            <div class="derived-metrics-toolbar" data-testid="derived-date-filter">
+              <span>趋势日期范围</span>
+              <label>开始日期<input
+                type="date"
+                data-testid="derived-date-start"
+                :value="activeDerivedDateRange.startDate"
+                @input="updateDerivedDateRange('startDate', $event)"
+              /></label>
+              <label>结束日期<input
+                type="date"
+                data-testid="derived-date-end"
+                :value="activeDerivedDateRange.endDate"
+                @input="updateDerivedDateRange('endDate', $event)"
+              /></label>
+              <button
+                type="button"
+                data-testid="derived-date-clear"
+                :disabled="!activeDerivedDateRange.startDate && !activeDerivedDateRange.endDate"
+                @click="clearDerivedDateRange"
+              >清除筛选</button>
+              <small>按日期范围内的观测快照重新计算卡片和趋势；累计指标展示范围内最新快照。</small>
+            </div>
             <article
               v-for="metric in scenarioDerivedMetrics"
               :key="metric.id"
@@ -185,8 +207,8 @@
                     <p class="derived-metric-eyebrow">派生指标</p>
                     <h2>{{ metric.label }}</h2>
                   </div>
-                  <span class="derived-metric-change" :class="{ 'is-negative': metric.deltaPercent < 0 }">
-                    {{ metric.deltaPercent >= 0 ? '+' : '' }}{{ metric.deltaPercent.toFixed(1) }}%
+                  <span class="derived-metric-change" :class="derivedMetricDeltaClass(metric)">
+                    {{ formatDerivedMetricDelta(metric) }}
                   </span>
                 </div>
                 <p class="derived-metric-value">
@@ -205,7 +227,16 @@
                   <line x1="8" y1="12" x2="312" y2="12" />
                   <line x1="8" y1="46" x2="312" y2="46" />
                   <line x1="8" y1="80" x2="312" y2="80" />
-                  <polyline v-if="derivedChartPoints(metric)" :points="derivedChartPoints(metric)" />
+                  <polyline v-for="(line, lineIndex) in derivedChartLines(metric)" :key="`line-${lineIndex}`" :points="line" />
+                  <circle
+                    v-for="point in derivedChartObservations(metric)"
+                    :key="point.date"
+                    :cx="point.x"
+                    :cy="point.y"
+                    :data-date="point.date"
+                    :data-value="point.value"
+                    r="3"
+                  ><title>{{ point.date }} · {{ point.value }}{{ metric.unit }}</title></circle>
                   <text v-if="metric.value !== null" x="310" y="10" text-anchor="end">{{ formatDerivedValue(metric) }} {{ metric.unit }}</text>
                   <text v-else x="160" y="50" text-anchor="middle">暂无当前值</text>
                 </svg>
@@ -380,7 +411,6 @@ import { cloneScenarioDataset, SCENARIO_PRESETS } from './data/presets'
 import type { DashboardDataset, KpiMetric, ScaleMode, ScenarioId, ThemeMode, TrendSeriesConfig } from './types/dashboard'
 import { exportAnnotationsCsv, type MetricAnnotation } from './features/metric-alerts/annotations'
 import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from './features/metric-alerts/thresholds'
-import { buildSparklinePolyline } from './utils/geometry'
 import {
   captureStageSvg,
   exportStagePng,
@@ -389,8 +419,47 @@ import {
 } from './utils/snapshot'
 
 const derivedMetricStorageKey = 'metricdeck.derived-metrics.v1'
+const derivedDateRangeStorageKey = 'metricdeck.derived-date-ranges.v1'
 const businessEventStorageKey = 'metricdeck.business-events.v1'
 const businessEventDashboardStorageKey = 'metricdeck.business-event-dashboard.v1'
+interface DerivedDateRange {
+  startDate: string
+  endDate: string
+}
+
+interface DerivedChartPoint {
+  date: string
+  value: number
+  x: number
+  y: number
+}
+
+const emptyDerivedDateRange: DerivedDateRange = { startDate: '', endDate: '' }
+
+function isValidDateInput(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
+function loadDerivedDateRanges(): Record<string, DerivedDateRange> {
+  if (typeof localStorage === 'undefined') return {}
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(derivedDateRangeStorageKey) ?? '{}')
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
+    return Object.fromEntries(Object.entries(saved).flatMap(([scenarioId, range]) => {
+      if (!range || typeof range !== 'object' || Array.isArray(range)) return []
+      const candidate = range as Partial<DerivedDateRange>
+      return [[scenarioId, {
+        startDate: isValidDateInput(candidate.startDate) ? candidate.startDate : '',
+        endDate: isValidDateInput(candidate.endDate) ? candidate.endDate : ''
+      }]]
+    }))
+  } catch {
+    return {}
+  }
+}
+
 type PresentationSnapshot = {
   dataset: DashboardDataset
   activeScenario: ScenarioId
@@ -411,9 +480,35 @@ let presentationDataIsolation = false
 let presentationExitInProgress = false
 let presentationFullscreenToggle: FullscreenToggle | undefined
 const derivedMetricDefinitions = ref<DerivedMetricDefinition[]>(loadDerivedMetricDefinitions())
+const derivedDateRanges = ref<Record<string, DerivedDateRange>>(loadDerivedDateRanges())
 const savedBusinessEventStates = loadBusinessEventStates()
 const dataset = ref<DashboardDataset>(withDerivedMetrics(restoreBusinessEvents(loadBusinessEventDashboard()), derivedMetricDefinitions.value))
 const activeScenario = ref<ScenarioId>(scenarioIdFor(dataset.value))
+const activeDerivedDateRange = computed(() => derivedDateRanges.value[String(dataset.value.id)] ?? emptyDerivedDateRange)
+const hasDerivedDateRange = computed(() => Boolean(activeDerivedDateRange.value.startDate || activeDerivedDateRange.value.endDate))
+const filteredSourceDataset = computed(() => {
+  const source = withoutDerivedMetrics(dataset.value)
+  if (!hasDerivedDateRange.value) return source
+  const { startDate, endDate } = activeDerivedDateRange.value
+  return {
+    ...source,
+    kpis: source.kpis.map(metric => {
+      if (!metric.observations) return metric
+      const observations = metric.observations
+        .filter(({ date }) => isValidDateInput(date) && (!startDate || date >= startDate) && (!endDate || date <= endDate))
+        .slice()
+        .sort((left, right) => left.date.localeCompare(right.date))
+      const latestObservation = observations[observations.length - 1]
+      return {
+        ...metric,
+        value: latestObservation?.value ?? null,
+        sparkline: observations.map(({ value }) => value ?? Number.NaN),
+        observations
+      }
+    })
+  }
+})
+const derivedDatasetForRange = computed(() => withDerivedMetrics(filteredSourceDataset.value, derivedMetricDefinitions.value))
 const dashboardShareRoute = ref(typeof window !== 'undefined' && window.location.hash.startsWith('#dashboard-share='))
 const dashboardShareSnapshot = ref<DashboardShareSnapshot | null>(dashboardShareRoute.value && typeof window !== 'undefined'
   ? deserializeDashboardShareSnapshot(window.location.hash)
@@ -502,15 +597,19 @@ const displayedTrend = computed<TrendSeriesConfig>(() => {
 })
 const selectedMetric = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
 const activeGoalsOnDataset = computed(() => metricGoals.value.filter(goal => dataset.value.kpis.some(metric => metric.id === goal.metricId)))
-const scenarioDerivedMetrics = computed(() => {
+const unfilteredScenarioDerivedMetrics = computed(() => {
   const ids = new Set(derivedMetricDefinitions.value.filter(item => item.scenarioId === dataset.value.id).map(item => item.id))
   return dataset.value.kpis.filter(metric => metric.derivedDefinitionId && ids.has(metric.derivedDefinitionId))
+})
+const scenarioDerivedMetrics = computed(() => {
+  const ids = new Set(derivedMetricDefinitions.value.filter(item => item.scenarioId === dataset.value.id).map(item => item.id))
+  return derivedDatasetForRange.value.kpis.filter(metric => metric.derivedDefinitionId && ids.has(metric.derivedDefinitionId))
 })
 const topKpiMetrics = computed(() => {
   const derivedIds = new Set(scenarioDerivedMetrics.value.map(metric => metric.id))
   return [...scenarioDerivedMetrics.value, ...dataset.value.kpis.filter(metric => !derivedIds.has(metric.id))].slice(0, 4)
 })
-const derivedViewMetrics = computed<SnapshotMetric[]>(() => scenarioDerivedMetrics.value.flatMap(metric => {
+const derivedViewMetrics = computed<SnapshotMetric[]>(() => unfilteredScenarioDerivedMetrics.value.flatMap(metric => {
   const definition = derivedMetricDefinitions.value.find(item => item.id === metric.derivedDefinitionId)
   if (!definition) return []
   const result = currentMetricFormula(definition)
@@ -640,13 +739,27 @@ function locateBusinessEvent(event: BusinessEvent): void {
   businessEventDialog.value?.close()
 }
 
-function currentMetricFormula(definition: DerivedMetricDefinition): FormulaEvaluation {
-  return evaluateFormula(definition.formula, toFormulaMetrics(dataset.value.kpis))
+function currentMetricFormula(definition: DerivedMetricDefinition, metrics: KpiMetric[] = dataset.value.kpis): FormulaEvaluation {
+  return evaluateFormula(definition.formula, toFormulaMetrics(metrics))
 }
 
 function formulaEvaluation(metricId: string): FormulaEvaluation | undefined {
   const definition = derivedMetricDefinitions.value.find(item => item.id === metricId)
-  return definition ? currentMetricFormula(definition) : undefined
+  return definition ? currentMetricFormula(definition, derivedDatasetForRange.value.kpis) : undefined
+}
+
+function derivedMetricDelta(metric: KpiMetric): number | null {
+  return formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.deltaPercent ?? null
+}
+
+function derivedMetricDeltaClass(metric: KpiMetric): string {
+  const delta = derivedMetricDelta(metric)
+  return delta === null ? 'is-neutral' : delta < 0 ? 'is-negative' : ''
+}
+
+function formatDerivedMetricDelta(metric: KpiMetric): string {
+  const delta = derivedMetricDelta(metric)
+  return delta === null ? '—' : `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}%`
 }
 
 function formulaLabel(metricId: string): string {
@@ -665,8 +778,73 @@ function formatOperand(value: number | null | undefined): string {
   return value === null || value === undefined ? '暂无数据' : value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
 }
 
-function derivedChartPoints(metric: KpiMetric): string {
-  return buildSparklinePolyline(metric.sparkline, 304, 76, 4)
+function updateDerivedDateRange(field: keyof DerivedDateRange, event: Event): void {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement)) return
+  const value = isValidDateInput(input.value) ? input.value : ''
+  const next = { ...activeDerivedDateRange.value, [field]: value }
+  derivedDateRanges.value = { ...derivedDateRanges.value, [String(dataset.value.id)]: next }
+  try {
+    localStorage.setItem(derivedDateRangeStorageKey, JSON.stringify(derivedDateRanges.value))
+  } catch {
+    // The in-memory filter remains usable if browser storage is unavailable.
+  }
+}
+
+function clearDerivedDateRange(): void {
+  updateDerivedDateRangeValue(emptyDerivedDateRange)
+}
+
+function updateDerivedDateRangeValue(range: DerivedDateRange): void {
+  derivedDateRanges.value = { ...derivedDateRanges.value, [String(dataset.value.id)]: { ...range } }
+  try {
+    localStorage.setItem(derivedDateRangeStorageKey, JSON.stringify(derivedDateRanges.value))
+  } catch {
+    // The in-memory filter remains usable if browser storage is unavailable.
+  }
+}
+
+function derivedChartSeries(metric: KpiMetric): Array<{ date: string; value: number | null }> {
+  if (metric.observations) return metric.observations
+  return metric.sparkline.map((value, index) => ({ date: `period-${index + 1}`, value: Number.isFinite(value) ? value : null }))
+}
+
+function derivedChartObservations(metric: KpiMetric): DerivedChartPoint[] {
+  const series = derivedChartSeries(metric)
+  const finiteValues = series.flatMap(point => typeof point.value === 'number' && Number.isFinite(point.value) ? [point.value] : [])
+  if (!finiteValues.length) return []
+  const min = Math.min(...finiteValues)
+  const max = Math.max(...finiteValues)
+  const xForIndex = (index: number) => series.length < 2 ? 160 : 8 + index / (series.length - 1) * 304
+  const yForValue = (value: number) => max === min ? 46 : 80 - (value - min) / (max - min) * 68
+  return series.flatMap((point, index) => typeof point.value === 'number' && Number.isFinite(point.value)
+    ? [{ date: point.date, value: point.value, x: xForIndex(index), y: yForValue(point.value) }]
+    : [])
+}
+
+function derivedChartLines(metric: KpiMetric): string[] {
+  const series = derivedChartSeries(metric)
+  const finiteValues = series.flatMap(point => typeof point.value === 'number' && Number.isFinite(point.value) ? [point.value] : [])
+  if (finiteValues.length < 2) return []
+  const min = Math.min(...finiteValues)
+  const max = Math.max(...finiteValues)
+  const xForIndex = (index: number) => series.length < 2 ? 160 : 8 + index / (series.length - 1) * 304
+  const yForValue = (value: number) => max === min ? 46 : 80 - (value - min) / (max - min) * 68
+  const lines: string[] = []
+  let segment: string[] = []
+  const flush = () => {
+    if (segment.length > 1) lines.push(segment.join(' '))
+    segment = []
+  }
+  series.forEach((point, index) => {
+    if (typeof point.value !== 'number' || !Number.isFinite(point.value)) {
+      flush()
+      return
+    }
+    segment.push(`${xForIndex(index)},${yForValue(point.value)}`)
+  })
+  flush()
+  return lines
 }
 
 function saveDerivedMetric(draft: { label: string; formula: string; format: DerivedMetricFormat }): void {
@@ -1431,7 +1609,14 @@ onBeforeUnmount(() => {
 .business-event-location button { flex:none; padding:6px 9px; border:1px solid var(--border-panel); border-radius:6px; background:var(--bg-panel); color:var(--text-primary); font:inherit; cursor:pointer; }
 .business-event-location button:hover { border-color:var(--accent-primary); }
 
-.derived-metrics-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:12px; min-height:142px; max-height:190px; }
+.derived-metrics-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:12px; min-height:142px; }
+.derived-metrics-toolbar { grid-column:1/-1; display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; padding:8px 12px; border:1px solid var(--border-panel); border-radius:10px; background:var(--bg-panel); color:var(--text-secondary); font-size:11px; }
+.derived-metrics-toolbar > span { color:var(--text-primary); font-weight:700; }
+.derived-metrics-toolbar label { display:flex; align-items:center; gap:6px; }
+.derived-metrics-toolbar input { width:128px; padding:5px 6px; border:1px solid var(--border-panel); border-radius:6px; background:var(--bg-subtle); color:var(--text-primary); font:inherit; }
+.derived-metrics-toolbar button { padding:5px 8px; border:1px solid var(--border-panel); border-radius:6px; background:var(--bg-subtle); color:var(--text-primary); font:inherit; cursor:pointer; }
+.derived-metrics-toolbar button:disabled { opacity:.5; cursor:default; }
+.derived-metrics-toolbar small { flex:1 1 260px; color:var(--text-muted); font-size:10px; }
 .derived-metric-card { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); align-items:center; gap:20px; min-width:0; padding:12px 16px; overflow:hidden; }
 .derived-metric-summary { min-width:0; }
 .derived-metric-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
@@ -1439,6 +1624,7 @@ onBeforeUnmount(() => {
 .derived-metric-heading h2 { margin:3px 0 0; overflow:hidden; font-size:13px; text-overflow:ellipsis; white-space:nowrap; }
 .derived-metric-change { flex:none; color:var(--accent-success); font:700 11px ui-monospace,monospace; }
 .derived-metric-change.is-negative { color:var(--accent-warning); }
+.derived-metric-change.is-neutral { color:var(--text-muted); }
 .derived-metric-value { margin:8px 0 2px; font-size:24px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
 .derived-metric-value span { color:var(--text-secondary); font-size:12px; letter-spacing:0; }
 .derived-metric-formula,.derived-metric-ratio { margin:3px 0 0; overflow:hidden; color:var(--text-muted); font:10px ui-monospace,monospace; text-overflow:ellipsis; white-space:nowrap; }
@@ -1447,6 +1633,7 @@ onBeforeUnmount(() => {
 .derived-metric-chart svg { width:100%; height:82px; overflow:visible; }
 .derived-metric-chart line { stroke:var(--grid-line); stroke-width:1; }
 .derived-metric-chart polyline { fill:none; stroke:var(--accent-primary); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+.derived-metric-chart circle { fill:var(--accent-primary); stroke:var(--bg-panel); stroke-width:1.5; }
 .derived-metric-chart text { fill:var(--text-secondary); font:9px ui-monospace,monospace; }
 
 dialog {
