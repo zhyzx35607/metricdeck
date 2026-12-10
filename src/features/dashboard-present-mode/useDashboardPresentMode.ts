@@ -3,8 +3,6 @@ import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 interface CardState {
   element: HTMLElement
   hidden: boolean
-  gridColumn: string
-  gridRow: string
 }
 
 export function useDashboardPresentMode(
@@ -24,15 +22,21 @@ export function useDashboardPresentMode(
   })
 
   function captureCards(): void {
+    const visibleCards = cards.value.filter(card => !card.hidden)
+    const previouslyActiveElement = visibleCards[activeCardIndex.value]?.element
     const currentElements = Array.from(root.value?.querySelectorAll<HTMLElement>('[data-present-card]') ?? [])
     const previousStates = new Map(cards.value.map(card => [card.element, card]))
     cards.value = currentElements.map(element => previousStates.get(element) ?? ({
       element,
-      hidden: element.hidden,
-      gridColumn: element.style.gridColumn,
-      gridRow: element.style.gridRow
+      hidden: element.hidden
     }))
-    activeCardIndex.value = Math.min(activeCardIndex.value, Math.max(0, cardCount.value - 1))
+    const currentVisibleCards = cards.value.filter(card => !card.hidden)
+    const activeIndex = previouslyActiveElement
+      ? currentVisibleCards.findIndex(card => card.element === previouslyActiveElement)
+      : -1
+    activeCardIndex.value = activeIndex >= 0
+      ? activeIndex
+      : Math.min(activeCardIndex.value, Math.max(0, currentVisibleCards.length - 1))
     applyActiveCard()
   }
 
@@ -49,10 +53,6 @@ export function useDashboardPresentMode(
       visibleIndex += 1
       card.element.hidden = !isCurrent
       card.element.toggleAttribute('data-present-card-active', isCurrent)
-      if (isCurrent) {
-        card.element.style.gridColumn = '1 / -1'
-        card.element.style.gridRow = '1 / -1'
-      }
     }
   }
 
@@ -75,8 +75,6 @@ export function useDashboardPresentMode(
     observer = null
     for (const card of cards.value) {
       card.element.hidden = card.hidden
-      card.element.style.gridColumn = card.gridColumn
-      card.element.style.gridRow = card.gridRow
       card.element.removeAttribute('data-present-card-active')
     }
     cards.value = []

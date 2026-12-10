@@ -24,7 +24,7 @@
       @fullscreen-change="handleFullscreenChange"
     >
       <template #default>
-        <main ref="cockpitDomRef" class="cockpit-canvas" :class="{ 'has-metric-goals': activeGoalsOnDataset.length > 0, 'is-presentation': presentationMode }" data-testid="dashboard-cockpit">
+        <main ref="cockpitDomRef" class="cockpit-canvas" :class="{ 'has-metric-goals': activeGoalsOnDataset.length > 0, 'is-presentation': presentationMode || cardPresentationMode, 'is-card-presentation': cardPresentationMode }" data-testid="dashboard-cockpit">
           <!-- Top Executive Masthead -->
           <header class="cockpit-topbar">
             <div class="brand-cluster">
@@ -35,11 +35,11 @@
               </div>
             </div>
 
-            <p v-if="presentationMode" class="presentation-scope" data-testid="presentation-scope">
-              <span>当前筛选范围</span>{{ reportDateRange() }}
+          <p v-if="presentationMode || cardPresentationMode" class="presentation-scope" data-testid="presentation-scope">
+              <span>当前筛选范围</span>{{ presentationScopeText }}
             </p>
 
-            <div v-if="!presentationMode" class="topbar-center-pills" data-snapshot-exclude>
+            <div v-if="!presentationMode && !cardPresentationMode" class="topbar-center-pills" data-snapshot-exclude>
               <button
                 v-for="preset in quickScenarios"
                 :key="preset.id"
@@ -53,7 +53,7 @@
               </button>
             </div>
 
-            <div v-if="!presentationMode" class="topbar-controls" data-snapshot-exclude>
+            <div v-if="!presentationMode && !cardPresentationMode" class="topbar-controls" data-snapshot-exclude>
               <div class="status-readout">
                 <span class="live-indicator" :class="{ 'is-live': liveStreamEnabled }" />
                 <span>{{ liveStreamEnabled ? telemetryStatusLabels[streamStatus] : '静态快照' }} · {{ liveClock }}</span>
@@ -87,6 +87,16 @@
                 @click="enterPresentation"
               >
                 ⛶ 全屏演示
+              </button>
+
+              <button
+                type="button"
+                class="ctrl-btn"
+                title="全屏逐张浏览当前仪表盘图表"
+                data-testid="presentation-cards-enter"
+                @click="enterCardPresentation"
+              >
+                逐卡演示
               </button>
 
               <button
@@ -135,7 +145,14 @@
               </button>
             </div>
 
-            <nav v-else class="presentation-controls" aria-label="演示仪表盘切换" data-snapshot-exclude>
+            <nav v-if="cardPresentationMode" class="presentation-controls" aria-label="逐卡演示控制" data-snapshot-exclude>
+              <button type="button" class="ctrl-btn" aria-label="上一张图表" data-testid="presentation-cards-prev" @click="previousPresentationCard">← 上一张</button>
+              <span class="presentation-position" aria-live="polite" data-testid="presentation-card-position">{{ presentationCardPosition }}</span>
+              <button type="button" class="ctrl-btn" aria-label="下一张图表" data-testid="presentation-cards-next" @click="nextPresentationCard">下一张 →</button>
+              <button type="button" class="ctrl-btn presentation-exit" data-testid="presentation-cards-exit" @click="exitCardPresentation">退出演示</button>
+            </nav>
+
+            <nav v-else-if="presentationMode" class="presentation-controls" aria-label="演示仪表盘切换" data-snapshot-exclude>
               <button type="button" class="ctrl-btn" aria-label="上一个仪表盘" data-testid="presentation-prev" @click="navigatePresentation(-1)">← 上一个</button>
               <span class="presentation-position" aria-live="polite">{{ presentationPosition }}</span>
               <button type="button" class="ctrl-btn" aria-label="下一个仪表盘" data-testid="presentation-next" @click="navigatePresentation(1)">下一个 →</button>
@@ -158,6 +175,7 @@
           </section>
 
           <MetricAlertCenter
+            v-if="!cardPresentationMode"
             :metrics="dataset.kpis"
             :rules="metricRules"
             :alerts="activeAlerts"
@@ -173,7 +191,7 @@
           />
 
           <section v-if="scenarioDerivedMetrics.length" class="derived-metrics-grid" aria-label="派生指标">
-            <div class="derived-metrics-toolbar" data-testid="derived-date-filter">
+            <div v-if="!cardPresentationMode" class="derived-metrics-toolbar" data-testid="derived-date-filter">
               <span>趋势日期范围</span>
               <label>开始日期<input
                 type="date"
@@ -199,6 +217,7 @@
               v-for="metric in scenarioDerivedMetrics"
               :key="metric.id"
               class="deck-panel derived-metric-card"
+              data-present-card
               :data-testid="`derived-scorecard-${metric.id}`"
             >
               <div class="derived-metric-summary">
@@ -245,7 +264,7 @@
           </section>
 
           <KeepAlive>
-            <LayoutEditor :key="`${presentationMode ? 'presentation' : 'dashboard'}-${dataset.id}`" ref="layoutEditor" :editing="editMode" :scenario="String(dataset.id)">
+            <LayoutEditor :key="String(dataset.id)" ref="layoutEditor" :editing="editMode" :scenario="String(dataset.id)">
               <template #default="{ kind }">
                 <component :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" @clear-focus="focusedTrendMetricId = ''" />
               </template>
@@ -379,6 +398,7 @@ import KpiTickerCard from './components/charts/KpiTickerCard.vue'
 import SparkTrendChart from './components/charts/SparkTrendChart.vue'
 import SpatialGridMap from './components/charts/SpatialGridMap.vue'
 import AutoScaleStage from './components/stage/AutoScaleStage.vue'
+import { useDashboardPresentMode } from './features/dashboard-present-mode/useDashboardPresentMode'
 import LiveStudioDrawer from './components/studio/LiveStudioDrawer.vue'
 import MetricAlertCenter from './features/metric-alerts/MetricAlertCenter.vue'
 import CsvScorecards from './features/csv-scorecards/CsvScorecards.vue'
@@ -479,6 +499,7 @@ let comparisonNavigationInProgress = false
 let presentationDataIsolation = false
 let presentationExitInProgress = false
 let presentationFullscreenToggle: FullscreenToggle | undefined
+let presentationFullscreenRequest: Promise<void> | undefined
 const derivedMetricDefinitions = ref<DerivedMetricDefinition[]>(loadDerivedMetricDefinitions())
 const derivedDateRanges = ref<Record<string, DerivedDateRange>>(loadDerivedDateRanges())
 const savedBusinessEventStates = loadBusinessEventStates()
@@ -527,9 +548,11 @@ const drawerOpen = ref<boolean>(false)
 const formulaBuilderOpen = ref(false)
 const pdfExportOpen = ref(false)
 const presentationMode = ref(false)
+const cardPresentationMode = ref(false)
 const presentationFullscreenActive = ref(false)
 const presentationSnapshot = ref<PresentationSnapshot | null>(null)
 const presentationIndex = ref(0)
+const cardPresentationEditMode = ref(false)
 const pdfReport = ref<{ title: string; dateRange: string; metricNames: string[]; charts: DashboardPdfChart[]; scenario?: string }>({
   title: '', dateRange: '', metricNames: [], charts: []
 })
@@ -551,6 +574,11 @@ const exportMessage = ref('')
 const streamStatus = ref<ConnectionStatus>('stopped')
 const chartComponents = {rose:DonutRoseChart,alerts:AlertFeedTicker,spatial:SpatialGridMap,trend:SparkTrendChart,sankey:SankeyFlowChart,radar:RadarBenchmarkChart,flame:FlameTimelineChart,topology:TopologyGraphChart,box:BoxDistributionChart,gauge:GaugeClusterCard,goal:MetricGoalCard}
 const cockpitDomRef = ref<HTMLElement | null>(null)
+const {
+  position: presentationCardPosition,
+  previous: previousPresentationCard,
+  next: nextPresentationCard
+} = useDashboardPresentMode(cockpitDomRef, cardPresentationMode)
 const metricGoals = ref<MetricGoal[]>(loadMetricGoals())
 const businessEvents = computed<BusinessEventState>({
   get: () => normalizeBusinessEventState(dataset.value.businessEvents),
@@ -966,6 +994,11 @@ const presentationDashboards = computed(() => {
   return dashboards
 })
 const presentationPosition = computed(() => `${presentationIndex.value + 1} / ${presentationDashboards.value.length}`)
+const presentationScopeText = computed(() => {
+  const { startDate, endDate } = activeDerivedDateRange.value
+  if (!startDate && !endDate) return reportDateRange()
+  return `${startDate || '不限'} 至 ${endDate || '不限'}`
+})
 
 const comparisonDashboards = computed(() => {
   const activeDashboard = JSON.parse(JSON.stringify(dataset.value)) as DashboardDataset
@@ -1146,7 +1179,7 @@ function switchScenario(id: ScenarioId): void {
 }
 
 async function enterPresentation(): Promise<void> {
-  if (presentationMode.value) return
+  if (presentationMode.value || cardPresentationMode.value) return
   flushBusinessEventDashboardSave()
   const currentIndex = quickScenarios.findIndex(({ id }) => id === dataset.value.id)
   presentationSnapshot.value = {
@@ -1167,7 +1200,15 @@ async function enterPresentation(): Promise<void> {
   editMode.value = false
   drawerOpen.value = false
   await nextTick()
-  await presentationFullscreenToggle()
+  await requestPresentationFullscreen()
+}
+
+function requestPresentationFullscreen(): Promise<void> {
+  const request = Promise.resolve(presentationFullscreenToggle?.())
+  presentationFullscreenRequest = request
+  return request.finally(() => {
+    if (presentationFullscreenRequest === request) presentationFullscreenRequest = undefined
+  })
 }
 
 function showPresentationDashboard(id: string): void {
@@ -1195,7 +1236,10 @@ function navigatePresentation(direction: -1 | 1): void {
 async function exitPresentation(): Promise<void> {
   if (!presentationMode.value || presentationExitInProgress) return
   presentationExitInProgress = true
-  if (presentationFullscreenActive.value) await presentationFullscreenToggle?.()
+  if (presentationFullscreenRequest) await presentationFullscreenRequest
+  if (presentationFullscreenActive.value || (typeof document !== 'undefined' && document.fullscreenElement)) {
+    await presentationFullscreenToggle?.()
+  }
   const snapshot = presentationSnapshot.value
   if (snapshot) {
     dataset.value = snapshot.dataset
@@ -1218,9 +1262,38 @@ async function exitPresentation(): Promise<void> {
   presentationExitInProgress = false
 }
 
+async function enterCardPresentation(): Promise<void> {
+  if (presentationMode.value || cardPresentationMode.value) return
+  cardPresentationEditMode.value = editMode.value
+  editMode.value = false
+  drawerOpen.value = false
+  cardPresentationMode.value = true
+  presentationFullscreenToggle = () => autoScaleStage.value?.toggleFullscreen()
+  await nextTick()
+  await requestPresentationFullscreen()
+}
+
+async function exitCardPresentation(): Promise<void> {
+  if (!cardPresentationMode.value || presentationExitInProgress) return
+  presentationExitInProgress = true
+  if (presentationFullscreenRequest) await presentationFullscreenRequest
+  if (presentationFullscreenActive.value || (typeof document !== 'undefined' && document.fullscreenElement)) {
+    await presentationFullscreenToggle?.()
+  }
+  cardPresentationMode.value = false
+  editMode.value = cardPresentationEditMode.value
+  drawerOpen.value = false
+  await nextTick()
+  presentationFullscreenActive.value = false
+  presentationFullscreenToggle = undefined
+  presentationExitInProgress = false
+}
+
 function handleFullscreenChange(active: boolean): void {
   presentationFullscreenActive.value = active
-  if (!active && presentationMode.value && !presentationExitInProgress) void exitPresentation()
+  if (active || presentationExitInProgress) return
+  if (cardPresentationMode.value) void exitCardPresentation()
+  else if (presentationMode.value) void exitPresentation()
 }
 
 function navigateComparisonDashboard(id: string): void {
@@ -1415,6 +1488,14 @@ async function handleExportPng() {
 }
 function keyboard(event: KeyboardEvent) {
   if (event.ctrlKey || event.altKey || event.metaKey || (event.target as HTMLElement | null)?.closest?.('input,textarea,select,[contenteditable]')) return
+  if (cardPresentationMode.value || presentationMode.value) {
+    if (event.key === 'Escape' && !help.value?.open) {
+      event.preventDefault()
+      if (cardPresentationMode.value) void exitCardPresentation()
+      else void exitPresentation()
+    }
+    return
+  }
   if (event.key === '?' && !businessEventDialog.value?.open && !metricDetailDialog.value?.open) { event.preventDefault(); if (!help.value?.open) help.value?.showModal() }
   if (event.key.toLowerCase() === 'e' && !help.value?.open && !drawerOpen.value && !businessEventDialog.value?.open && !metricDetailDialog.value?.open) editMode.value = !editMode.value
   if (event.key === 'Escape' && !help.value?.open) drawerOpen.value = false
@@ -1450,6 +1531,29 @@ onBeforeUnmount(() => {
   grid-template-rows: 68px 184px 88px auto minmax(0, 1fr);
 }
 
+.cockpit-canvas.is-card-presentation {
+  grid-template-rows: 68px 132px minmax(0, 1fr);
+}
+
+.cockpit-canvas.is-card-presentation.has-metric-goals {
+  grid-template-rows: 68px 184px minmax(0, 1fr);
+}
+
+.cockpit-canvas.is-card-presentation .derived-metrics-grid,
+.cockpit-canvas.is-card-presentation :deep(.layout-editor),
+.cockpit-canvas.is-card-presentation :deep(.dashboard-grid) {
+  display: contents;
+}
+
+.cockpit-canvas.is-card-presentation .derived-metrics-toolbar {
+  display: none;
+}
+
+.cockpit-canvas.is-card-presentation [data-present-card-active] {
+  grid-column: 1 / -1 !important;
+  grid-row: 3 / -1 !important;
+}
+
 .cockpit-topbar {
   display: flex;
   align-items: center;
@@ -1459,6 +1563,31 @@ onBeforeUnmount(() => {
   background: var(--bg-panel);
   border: 1px solid var(--border-panel);
   box-shadow: var(--shadow-panel);
+}
+
+.presentation-scope {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.presentation-scope span {
+  margin-right: 8px;
+  color: var(--text-muted);
+}
+
+.presentation-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.presentation-position {
+  min-width: 48px;
+  color: var(--text-secondary);
+  font: 700 12px ui-monospace, monospace;
+  text-align: center;
 }
 
 .brand-cluster {

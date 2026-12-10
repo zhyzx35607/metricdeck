@@ -100,6 +100,7 @@ defineExpose({ getLayout: () => history.value.current })
 .dashboard-grid.editing { background:var(--bg-subtle); }
 .dashboard-slot { overflow:hidden; display:flex; flex-direction:column; min-height:0; min-width:0; }
 .dashboard-slot[hidden] { display:none; }
+.dashboard-slot[data-present-card-active] { grid-column:1 / -1 !important; grid-row:3 / -1 !important; }
 .chart-slot { flex:1; min-height:0; overflow:hidden; }
 .layout-tools,.card-tools { display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:5px; color:var(--text-primary); background:var(--bg-panel); }
 .card-tools button { touch-action:none; }

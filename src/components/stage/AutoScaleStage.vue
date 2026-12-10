@@ -88,9 +88,20 @@ const stageStyle = computed(() => {
 
 async function toggleFullscreen(): Promise<void> {
   if (typeof document === 'undefined') return
+  if (!document.fullscreenElement && isFullscreen.value) {
+    isFullscreen.value = false
+    emit('fullscreen-change', false)
+    return
+  }
   try {
     if (!document.fullscreenElement) {
-      await document.documentElement.requestFullscreen?.()
+      const requestFullscreen = document.documentElement.requestFullscreen
+      if (!requestFullscreen) {
+        isFullscreen.value = true
+        emit('fullscreen-change', true)
+        return
+      }
+      await requestFullscreen.call(document.documentElement)
     } else {
       await document.exitFullscreen?.()
     }
