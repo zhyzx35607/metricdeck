@@ -120,7 +120,7 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   await expect(lower).toHaveValue('')
   await lower.fill('720000')
   await expect(alertItem).toHaveCount(0)
-  await expect(triggeredPoint).toHaveCount(0)
+  await expect(latestTriggerPoints).toHaveCount(0)
   await lower.fill('730000')
   await expect(alertItem).toContainText('低于下限')
   await expect(triggeredPoint).toBeVisible()
