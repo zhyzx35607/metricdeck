@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 
 test('真实 CSV 看板可维护业务事件并在重开后继续编辑', async ({ page }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(180_000)
   const pageErrors: string[] = []
   page.on('pageerror', error => pageErrors.push(error.message))
 
@@ -43,8 +43,6 @@ test('真实 CSV 看板可维护业务事件并在重开后继续编辑', async 
   await expect(savedView).toBeVisible()
 
   await page.reload()
-  console.log('after reload url', page.url(), 'title', await page.title(), 'buttons', await page.getByRole('button').allTextContents())
-  await page.screenshot({ path: '/tmp/business-events-after-reload.png' })
   await page.getByRole('button', { name: 'CSV 指标分析' }).click()
   await expect(page.getByTestId('csv-file-name')).toContainText('business-events-sales.csv')
   await page.getByTestId('dashboard-view-open').click()

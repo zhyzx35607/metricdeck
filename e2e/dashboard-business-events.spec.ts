@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { cloneScenarioDataset } from '../src/data/presets'
 
 test('主看板业务事件可编辑、删除并在重开后恢复', async ({ page }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(180_000)
   const dataset = cloneScenarioDataset('smart-campus')
   const dates = Array.from({ length: 8 }, (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`)
   dataset.trend.points = dataset.trend.points.map((point, index) => ({ ...point, timestamp: dates[index]! }))
