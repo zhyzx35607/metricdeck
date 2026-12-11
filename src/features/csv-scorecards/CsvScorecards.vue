@@ -323,7 +323,15 @@
           <BusinessEventDetails :event="selectedBusinessEvent" @close="selectedEventId = null" />
 
           <p v-if="chartImageError" class="error-message" role="alert">{{ chartImageError }}</p>
-          <section class="trend-grid" aria-label="指标趋势">
+          <section class="trend-card csv-indexed-trend-card" aria-label="跨指标基准对比">
+            <IndexedTrendChart
+              v-model:enabled="indexedTrendEnabled"
+              :series="indexedTrendSeries"
+              title="CSV 指标基准对比"
+              test-id="csv-indexed-trend"
+            />
+          </section>
+          <section v-if="!indexedTrendEnabled" class="trend-grid" aria-label="指标趋势">
             <article v-for="metric in displayedMetrics" :key="metric.column" class="trend-card" data-testid="scorecard-chart">
               <div class="section-heading trend-heading">
                 <div><p class="eyebrow">趋势 · {{ period }} 天</p><h2>{{ metric.column }}</h2></div>
@@ -494,6 +502,8 @@ import BusinessEventDetails from '../business-event-annotations/BusinessEventDet
 import { downloadChartImage } from '../chart-image-export/exportSvgChart'
 import { normalizeBusinessEventState, type BusinessEvent, type BusinessEventState } from '../business-event-annotations/events'
 import type { BusinessEventPoint } from '../chart-annotations/geometry'
+import IndexedTrendChart from '../indexed-trends/IndexedTrendChart.vue'
+import type { IndexedTrendSeries } from '../indexed-trends/calculations'
 import MetricGoalPanel from '../metric-goals/ui/MetricGoalPanel.vue'
 import { calculateGoalProgress, loadMetricGoals, saveMetricGoal, type MetricGoal, type MetricAggregation } from '../metric-goals/data/goal'
 import { calculateCsvTargetPeriodValues } from '../metric-targets/csv-period'
@@ -524,6 +534,7 @@ const storageKey = 'metricdeck.csv-scorecards.v1'
 const table = ref<CsvTable | null>(null)
 const segmentChangeMetric = ref('')
 const periodComparisonOpen = ref(false)
+const indexedTrendEnabled = ref(false)
 const pivotTableOpen = ref(false)
 const segmentChangeType = ref<'sum' | 'count' | 'average'>('sum')
 const csvText = ref('')
@@ -639,6 +650,33 @@ const displayedMetrics = computed(() => metrics.value.map(metric => {
   const focused = metric.chartTrend.filter(point => point.date >= from && point.date <= to)
   return { ...metric, displayTrend: focused.length ? focused : metric.chartTrend }
 }))
+const indexedTrendSeries = computed<IndexedTrendSeries[]>(() => {
+  const source = scorecardData.value
+  const window = monthlyDateWindow.value
+  if (!source || !window || !dateColumn.value) return []
+
+  const series = selectedMeasures.value.map((column) => {
+    const daily = aggregation.value === 'average'
+      ? aggregateDailyAverageTrend(source, column)
+      : aggregateDailyTrend(source, dateColumn.value, column, aggregation.value)
+    const visible = daily.filter(point => point.date >= window.dateFrom && point.date <= window.dateTo)
+    return {
+      id: column,
+      label: column,
+      unit: '',
+      observations: visible
+    }
+  })
+  const event = locatedBusinessEvent.value
+  if (!event) return series
+  const from = new Date(Date.parse(`${event.startDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
+  const to = new Date(Date.parse(`${event.endDate}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+  const focused = series.map(item => ({
+    ...item,
+    observations: item.observations.filter(point => point.date >= from && point.date <= to)
+  }))
+  return focused.some(item => item.observations.some(point => point.value !== null)) ? focused : series
+})
 const selectedTargetMetric = computed(() => metrics.value.find(metric => metric.column === selectedTargetColumn.value))
 const selectedTargetAggregation = ref<MetricAggregation>('sum')
 const selectedTargetValues = computed(() => {
@@ -965,6 +1003,16 @@ function unsmoothedTrendDates(source: CsvTable, column: string): string[] {
     const day = new Date(date).toISOString().slice(0, 10)
     return [period.value > 45 ? `${day.slice(0, 7)}-01` : day]
   }))].sort()
+}
+
+function aggregateDailyAverageTrend(source: CsvTable, column: string): DailyTrendPoint[] {
+  const sums = aggregateDailyTrend(source, dateColumn.value, column, 'sum')
+  const counts = new Map(aggregateDailyTrend(source, dateColumn.value, column, 'count')
+    .map(point => [point.date, point.value]))
+  return sums.map(point => {
+    const count = counts.get(point.date)
+    return { date: point.date, value: point.value !== null && count ? point.value / count : null }
+  })
 }
 
 function smoothedDailyTrend(

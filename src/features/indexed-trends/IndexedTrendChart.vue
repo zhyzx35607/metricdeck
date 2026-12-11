@@ -11,7 +11,7 @@
       >{{ enabled ? '切回原单位' : '基准对比' }}</button>
       <label class="indexed-baseline-field">
         <span>基准日</span>
-        <select v-model="baselineDate" data-testid="trend-indexed-baseline" :disabled="disabled || !dates.length">
+        <select v-model="selectedBaselineDate" data-testid="trend-indexed-baseline" :disabled="disabled || !dates.length">
           <option v-for="date in dates" :key="date" :value="date">{{ date }}</option>
         </select>
       </label>
@@ -119,7 +119,11 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ 'update:enabled': [enabled: boolean] }>()
 const baselineDate = ref('')
 const hoveredDate = ref<string | null>(null)
-const indexedResult = computed(() => indexTrendSeries(props.series, baselineDate.value))
+const indexedResult = computed(() => indexTrendSeries(props.series, baselineDate.value || undefined))
+const selectedBaselineDate = computed({
+  get: () => indexedResult.value.baselineDate,
+  set: (value: string) => { baselineDate.value = value }
+})
 const dates = computed(() => indexedResult.value.dates)
 const unavailableSeries = computed(() => indexedResult.value.series.filter(series => series.unavailableReason))
 const unavailableSummary = computed(() => unavailableSeries.value.length
@@ -148,8 +152,8 @@ const visibleAxisDates = computed(() => dates.value.length <= 6
   : [...new Set([dates.value[0]!, dates.value[Math.floor((dates.value.length - 1) / 2)]!, dates.value.at(-1)!])])
 
 watch(dates, nextDates => {
-  if (!nextDates.includes(baselineDate.value)) baselineDate.value = nextDates[0] ?? ''
-}, { immediate: true })
+  if (baselineDate.value && !nextDates.includes(baselineDate.value)) baselineDate.value = ''
+})
 watch(() => props.series, () => { hoveredDate.value = null }, { deep: true })
 
 function seriesPath(seriesIndex: number): string {
@@ -176,7 +180,7 @@ function tooltipValue(series: IndexedTrendSeriesResult, date: string | null): st
   if (!date) return '暂无数据'
   const point = pointForDate(series, date)
   if (!point) return '暂无数据'
-  return `${formatOriginal(point.originalValue, series.unit)} · 相对值 ${formatIndex(point.value)}`
+  return `原值 ${formatOriginal(point.originalValue, series.unit)} · 相对值 ${formatIndex(point.value)}`
 }
 
 const hoveredPoint = computed(() => hoveredDate.value
@@ -208,6 +212,7 @@ function pointTooltip(label: string, date: string, indexedValue: number | null, 
 .indexed-mode-hint, .indexed-status { color: var(--text-muted); font-size: 10px; }
 .indexed-status { margin: 5px 0; }
 .indexed-trend-chart { min-width: 0; margin-top: 5px; }
+.indexed-trend-chart svg { display: block; width: 100%; height: auto; }
 .indexed-trend-legend { display: flex; flex-wrap: wrap; gap: 12px; padding: 2px 0 4px; color: var(--text-secondary); font-size: 10px; }
 .indexed-legend-item { display: inline-flex; align-items: center; gap: 5px; }
 .indexed-legend-item i { width: 8px; height: 8px; border-radius: 50%; background: var(--indexed-series-color); }
@@ -226,5 +231,5 @@ function pointTooltip(label: string, date: string, indexedValue: number | null, 
 .indexed-tooltip > strong { display: block; color: var(--text-primary); margin-bottom: 4px; }
 .indexed-tooltip-row { display: flex; justify-content: space-between; gap: 12px; margin: 3px 0; }
 .indexed-tooltip-row strong { text-align: right; color: var(--text-primary); }
-@media (max-width: 600px) { .indexed-trend-panel { padding-inline: 10px; } .indexed-trend-chart svg { width: 100%; } }
+@media (max-width: 600px) { .indexed-trend-panel { padding-inline: 10px; } }
 </style>
