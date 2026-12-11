@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseCsv } from '../src/features/csv-scorecards/data'
 import { buildDashboardViewHtml } from '../src/features/dashboard-views/export'
+import type { MetricTarget } from '../src/features/metric-targets/targets'
 import {
   applyViewFilters,
   createDashboardView,
@@ -89,6 +90,28 @@ describe('dashboard views', () => {
     expect(copy.createdAt).toBe('2025-01-13T00:00:00.000Z')
     copy.filters.selectedMeasures.pop()
     expect(view.filters.selectedMeasures).toEqual(['revenue', 'orders'])
+  })
+
+  it('保存分享目标配置，创建和复制视图时独立保留零目标', () => {
+    const target: MetricTarget = { value: 0, direction: 'lower', name: '  ' }
+    const view = createDashboardView({
+      name: '缺陷率目标',
+      filters: { ...filters, metricTargets: { revenue: target } }
+    }, { id: 'target-view' })
+    target.value = 10
+    expect(view.filters.metricTargets?.revenue).toEqual({ value: 0, direction: 'lower', name: '目标线' })
+
+    const share = { view, sourceName: '实际指标.csv', metrics: [] }
+    expect(deserializeDashboardView(serializeDashboardView(share))).toEqual(share)
+    const copy = duplicateDashboardView(view, { id: 'target-copy' })
+    copy.filters.metricTargets!.revenue!.value = -5
+    expect(view.filters.metricTargets?.revenue?.value).toBe(0)
+
+    const invalidShare = {
+      ...share,
+      view: { ...view, filters: { ...view.filters, metricTargets: { revenue: { ...target, value: Number.NaN } } } }
+    }
+    expect(deserializeDashboardView(serializeDashboardView(invalidShare))).toBeNull()
   })
 
   it('starts with a KPI and trend card for every selected measure', () => {
