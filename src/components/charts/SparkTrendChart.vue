@@ -6,27 +6,34 @@
         <p class="panel-subtitle">{{ config.subtitle }}</p>
       </div>
       <div class="trend-legend-bar">
-        <span class="legend-chip">
+        <span v-if="!indexedEnabled" class="legend-chip">
           <i class="dot primary-dot" />
           {{ config.primaryLabel }} ({{ config.primaryUnit }})
         </span>
-        <span v-if="!singleSeries" class="legend-chip">
+        <span v-if="!indexedEnabled && !singleSeries" class="legend-chip">
           <i class="dot secondary-dot" />
           {{ config.secondaryLabel }} ({{ config.secondaryUnit }})
         </span>
-        <span v-if="!singleSeries" class="legend-chip threshold-chip">
+        <span v-if="!indexedEnabled && !singleSeries" class="legend-chip threshold-chip">
           阈值 {{ config.warningThreshold }} {{ config.primaryUnit }}
         </span>
         <button type="button" class="event-manager-button" data-testid="trend-manage-events" @click="emit('manage-events')">业务事件</button>
         <button v-if="focusedMetricId" type="button" class="event-manager-button" data-testid="trend-reset-focus" @click="emit('clear-focus')">返回趋势总览</button>
-        <button type="button" class="event-manager-button" data-testid="trend-image-download" data-snapshot-exclude :disabled="!config.points.length || downloading" @click="downloadImage">
+        <button type="button" class="event-manager-button" data-testid="trend-image-download" data-snapshot-exclude :disabled="indexedEnabled || !config.points.length || downloading" @click="downloadImage">
           {{ downloading ? '正在生成图片' : '下载图片' }}
         </button>
       </div>
     </header>
     <p v-if="downloadError" class="image-download-error" role="alert" data-snapshot-exclude>{{ downloadError }}</p>
 
-    <form class="trend-goal-settings" data-testid="trend-goal-settings" @submit.prevent="saveGoal">
+    <IndexedTrendChart
+      v-model:enabled="indexedEnabled"
+      :series="indexedSeries"
+      :title="config.title"
+      :disabled="singleSeries"
+    />
+
+    <form v-if="!indexedEnabled" class="trend-goal-settings" data-testid="trend-goal-settings" @submit.prevent="saveGoal">
       <label class="goal-field">
         <span>目标值</span>
         <input
@@ -73,7 +80,7 @@
       </span>
     </div>
 
-    <div class="trend-canvas-wrap" @mouseleave="activeIndex = null">
+    <div v-if="!indexedEnabled" class="trend-canvas-wrap" @mouseleave="activeIndex = null">
       <svg
         ref="chartSvg"
         :viewBox="`0 0 ${svgWidth} ${svgHeight}`"
@@ -288,6 +295,8 @@ import type { MetricAnnotation } from '../../features/metric-alerts/annotations'
 import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from '../../features/metric-alerts/thresholds'
 import type { BusinessEvent } from '../../features/business-event-annotations/events'
 import BusinessEventOverlay from '../../features/chart-annotations/BusinessEventOverlay.vue'
+import IndexedTrendChart from '../../features/indexed-trends/IndexedTrendChart.vue'
+import type { IndexedTrendSeries } from '../../features/indexed-trends/calculations'
 import { downloadChartImage } from '../../features/chart-image-export/exportSvgChart'
 import { computeDualAxisTrend } from '../../utils/geometry'
 
@@ -330,6 +339,22 @@ const svgHeight = 228
 const padding = { top: 18, right: 52, bottom: 28, left: 52 }
 
 const chartSvg = ref<SVGSVGElement | null>(null)
+const indexedEnabled = ref(false)
+const indexedSeries = computed<IndexedTrendSeries[]>(() => {
+  const primary: IndexedTrendSeries = {
+    id: props.metricIds[0] ?? 'primary',
+    label: props.config.primaryLabel,
+    unit: props.config.primaryUnit,
+    observations: props.config.points.map(point => ({ date: point.timestamp, value: point.primary }))
+  }
+  if (props.singleSeries) return [primary]
+  return [primary, {
+    id: props.metricIds[1] ?? 'secondary',
+    label: props.config.secondaryLabel,
+    unit: props.config.secondaryUnit,
+    observations: props.config.points.map(point => ({ date: point.timestamp, value: point.secondary }))
+  }]
+})
 const downloading = ref(false)
 const downloadError = ref('')
 async function downloadImage(): Promise<void> {
