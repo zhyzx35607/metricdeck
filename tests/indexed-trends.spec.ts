@@ -35,6 +35,36 @@ describe('相对走势计算', () => {
       { date: '2026-12-10', value: 100, originalValue: 10 },
       { date: '2026-12-11', value: 80, originalValue: 8 }
     ])
+
+    const staggered = indexTrendSeries([
+      {
+        id: 'views', label: '浏览量', unit: '次',
+        observations: [
+          { date: '2026-12-10', value: 900 },
+          { date: '2026-12-11', value: 1000 },
+          { date: '2026-12-12', value: 1200 }
+        ]
+      },
+      {
+        id: 'orders', label: '订单量', unit: '单',
+        observations: [
+          { date: '2026-12-11', value: 10 },
+          { date: '2026-12-12', value: 8 }
+        ]
+      },
+      {
+        id: 'zero-base', label: '零基准', unit: '次',
+        observations: [
+          { date: '2026-12-11', value: 0 },
+          { date: '2026-12-12', value: 4 }
+        ]
+      }
+    ])
+
+    expect(staggered.baselineDate).toBe('2026-12-11')
+    expect(staggered.series.map(({ points }) => points[1]?.value)).toEqual([100, 100, null])
+    expect(staggered.series[1]?.points[0]).toEqual({ date: '2026-12-10', value: null, originalValue: null })
+    expect(staggered.series[2]?.unavailableReason).toBe('基准值为零，无法比较')
   })
 
   it('基准值为零或基准日数据缺失时说明原因并清空该序列走势', () => {
@@ -49,6 +79,7 @@ describe('相对走势计算', () => {
       }
     ], '2026-12-10')
 
+    expect(result.baselineDate).toBe('2026-12-10')
     expect(result.series[0]).toMatchObject({
       baselineValue: 0,
       unavailableReason: '基准值为零，无法比较',
@@ -65,5 +96,13 @@ describe('相对走势计算', () => {
         { date: '2026-12-11', value: null, originalValue: 4 }
       ]
     })
+
+    const disjoint = indexTrendSeries([
+      { id: 'first', label: '先开始', unit: '次', observations: [{ date: '2026-12-10', value: 3 }] },
+      { id: 'later', label: '后开始', unit: '单', observations: [{ date: '2026-12-11', value: 4 }] }
+    ])
+    expect(disjoint.baselineDate).toBe('2026-12-10')
+    expect(disjoint.series[1]?.unavailableReason).toBe('基准日缺少有效数据，无法比较')
+    expect(disjoint.series[1]?.points.every(({ value }) => value === null)).toBe(true)
   })
 })

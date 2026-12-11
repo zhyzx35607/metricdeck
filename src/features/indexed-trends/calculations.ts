@@ -37,16 +37,27 @@ export interface IndexedTrendResult {
 
 /**
  * 将多条不同单位的序列按同一日期归一到 100。
+ * 未指定基准日时使用最早共同观测日；无共同日时采用最早日期并说明缺失原因。
  * 基准值缺失或为零时返回明确原因，并为该序列提供空走势，避免画出误导线条。
  */
 export function indexTrendSeries(
   series: IndexedTrendSeries[],
-  baselineDate: string
+  baselineDate?: string
 ): IndexedTrendResult {
   const dates = [...new Set(series.flatMap(({ observations }) => observations.map(({ date }) => date)))].sort()
-  const indexedSeries = series.map(({ id, label, unit, observations }) => {
-    const observationsByDate = new Map(observations.map(({ date, value }) => [date, finiteValue(value)]))
-    const baselineValue = observationsByDate.get(baselineDate) ?? null
+  const observationsBySeries = series.map(({ observations }) =>
+    new Map(observations.map(({ date, value }) => [date, finiteValue(value)]))
+  )
+  const earliestCommonDate = dates.find((date) =>
+    observationsBySeries.length > 0 && observationsBySeries.every((observations) => {
+      const value = observations.get(date)
+      return value !== null && value !== undefined
+    })
+  )
+  const effectiveBaselineDate = baselineDate ?? earliestCommonDate ?? dates[0] ?? ''
+  const indexedSeries = series.map(({ id, label, unit }, index) => {
+    const observationsByDate = observationsBySeries[index]!
+    const baselineValue = observationsByDate.get(effectiveBaselineDate) ?? null
     const unavailableReason = baselineValue === null
       ? '基准日缺少有效数据，无法比较'
       : baselineValue === 0
@@ -74,7 +85,7 @@ export function indexTrendSeries(
     }
   })
 
-  return { baselineDate, dates, series: indexedSeries }
+  return { baselineDate: effectiveBaselineDate, dates, series: indexedSeries }
 }
 
 function finiteValue(value: number | null): number | null {
