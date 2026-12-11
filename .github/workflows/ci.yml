@@ -66,6 +66,9 @@ jobs:
       - name: 验证指标上下限与异常趋势
         run: npm run test:e2e -- e2e/metric-alerts.spec.ts
 
+      - name: 验证趋势图目标线保存与恢复
+        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/chart-goal-lines.spec.ts
+
       - name: 验证计算指标创建、保存与日期筛选
         run: npm run test:e2e -- e2e/formula-builder.spec.ts
 

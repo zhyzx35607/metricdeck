@@ -20,10 +20,7 @@ test('趋势目标线显示达标差距并在刷新后恢复', async ({ page }) 
   const chart = page.getByTestId('spark-trend-chart')
   const settings = page.getByTestId('trend-goal-settings')
   await expect(chart).toBeVisible()
-  console.log('debug trend goal DOM', await page.locator('[data-testid^="trend-goal"]').evaluateAll(nodes => nodes.map(node => ({ tag: node.tagName, id: node.getAttribute('data-testid'), text: node.textContent?.slice(0, 100) }))))
-  console.log('debug heading', await page.locator('body').innerText().then(text => text.slice(0, 500)))
   await expect(settings).toBeVisible()
-  console.log('goal controls', await page.locator('[data-testid^="trend-goal"]').evaluateAll(nodes => nodes.map(node => ({ tag: node.tagName, testid: node.getAttribute('data-testid'), text: node.textContent }))))
 
   await page.getByTestId('trend-goal-series').selectOption('primary')
   await page.getByTestId('trend-goal-direction').selectOption('higher')
@@ -42,6 +39,15 @@ test('趋势目标线显示达标差距并在刷新后恢复', async ({ page }) 
     if (!saved) return null
     return JSON.parse(saved).trend?.goalLine ?? null
   })).toEqual({ value: target, series: 'primary', direction: 'higher' })
+
+  await page.getByTestId('scenario-finance').click()
+  await expect(chart.getByTestId('trend-goal-line')).toHaveCount(0)
+  await expect(page.getByTestId('scenario-smart-campus')).toBeVisible()
+  await page.getByTestId('scenario-smart-campus').click()
+  await expect(page.getByTestId('trend-goal-value')).toHaveValue(String(target))
+  await expect(chart.getByTestId('trend-goal-line')).toHaveAttribute('data-target-value', String(target))
+  await expect(page.getByTestId('trend-goal-status')).toContainText('达标')
+  await expect(page.getByTestId('trend-goal-status')).toContainText('90')
 
   await page.reload()
   const restoredChart = page.getByTestId('spark-trend-chart')

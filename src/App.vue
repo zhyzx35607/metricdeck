@@ -458,7 +458,12 @@ import { cloneScenarioDataset, SCENARIO_PRESETS } from './data/presets'
 import type { DashboardDataset, KpiMetric, ScaleMode, ScenarioId, ThemeMode, TrendSeriesConfig } from './types/dashboard'
 import { exportAnnotationsCsv, type MetricAnnotation } from './features/metric-alerts/annotations'
 import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from './features/metric-alerts/thresholds'
-import type { TrendGoalConfig } from './features/chart-goal-lines/goalLines'
+import {
+  isTrendGoalConfig,
+  loadTrendGoalConfigs,
+  saveTrendGoalConfigs,
+  type TrendGoalConfig
+} from './features/chart-goal-lines/goalLines'
 import {
   captureStageSvg,
   exportStagePng,
@@ -531,7 +536,8 @@ let presentationFullscreenRequest: Promise<void> | undefined
 const derivedMetricDefinitions = ref<DerivedMetricDefinition[]>(loadDerivedMetricDefinitions())
 const derivedDateRanges = ref<Record<string, DerivedDateRange>>(loadDerivedDateRanges())
 const savedBusinessEventStates = loadBusinessEventStates()
-const dataset = ref<DashboardDataset>(withDerivedMetrics(restoreBusinessEvents(loadBusinessEventDashboard()), derivedMetricDefinitions.value))
+const savedTrendGoals = loadTrendGoalConfigs()
+const dataset = ref<DashboardDataset>(withDerivedMetrics(restoreTrendGoal(restoreBusinessEvents(loadBusinessEventDashboard())), derivedMetricDefinitions.value))
 const activeScenario = ref<ScenarioId>(scenarioIdFor(dataset.value))
 const activeDerivedDateRange = computed(() => derivedDateRanges.value[String(dataset.value.id)] ?? emptyDerivedDateRange)
 const hasDerivedDateRange = computed(() => Boolean(activeDerivedDateRange.value.startDate || activeDerivedDateRange.value.endDate))
@@ -729,6 +735,22 @@ function loadBusinessEventDashboard(): DashboardDataset {
 
 function restoreBusinessEvents(source: DashboardDataset): DashboardDataset {
   return { ...source, businessEvents: normalizeBusinessEventState(source.businessEvents ?? savedBusinessEventStates[source.id]) }
+}
+
+function restoreTrendGoal(source: DashboardDataset): DashboardDataset {
+  const dashboardId = String(source.id)
+  const hasSavedConfig = Object.hasOwn(savedTrendGoals, dashboardId)
+  const legacyGoal = isTrendGoalConfig(source.trend.goalLine) ? source.trend.goalLine : null
+  const goal = hasSavedConfig ? savedTrendGoals[dashboardId] : legacyGoal
+  const trend = { ...source.trend }
+  if (goal) trend.goalLine = { ...goal }
+  else delete trend.goalLine
+
+  if (!hasSavedConfig && legacyGoal) {
+    savedTrendGoals[dashboardId] = { ...legacyGoal }
+    saveTrendGoalConfigs(savedTrendGoals)
+  }
+  return { ...source, trend }
 }
 
 function persistBusinessEventDashboard(): void {
@@ -1183,6 +1205,10 @@ function chartProps(kind:ChartKind):Record<string,unknown>{
 }
 
 function saveTrendGoal(goal: TrendGoalConfig | null): void {
+  const dashboardId = String(dataset.value.id)
+  savedTrendGoals[dashboardId] = goal ? { ...goal } : null
+  saveTrendGoalConfigs(savedTrendGoals)
+
   const trend = { ...dataset.value.trend }
   if (goal) trend.goalLine = { ...goal }
   else delete trend.goalLine
@@ -1218,7 +1244,7 @@ function switchScenario(id: ScenarioId): void {
   focusedBusinessEventId.value = ''
   focusedTrendMetricId.value = ''
   selectedBusinessEventId.value = ''
-  dataset.value = withDerivedMetrics(restoreBusinessEvents(cloneScenarioDataset(id)), derivedMetricDefinitions.value)
+  dataset.value = withDerivedMetrics(restoreTrendGoal(restoreBusinessEvents(cloneScenarioDataset(id))), derivedMetricDefinitions.value)
 }
 
 async function enterPresentation(): Promise<void> {
@@ -1399,7 +1425,7 @@ function handleApplyCustomDataset(custom: DashboardDataset): void {
   focusedBusinessEventId.value = ''
   focusedTrendMetricId.value = ''
   selectedBusinessEventId.value = ''
-  dataset.value = withDerivedMetrics(restoreBusinessEvents(JSON.parse(JSON.stringify(custom)) as DashboardDataset), derivedMetricDefinitions.value)
+  dataset.value = withDerivedMetrics(restoreTrendGoal(restoreBusinessEvents(JSON.parse(JSON.stringify(custom)) as DashboardDataset)), derivedMetricDefinitions.value)
   activeScenario.value = scenarioIdFor(dataset.value)
 }
 

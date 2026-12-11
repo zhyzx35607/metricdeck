@@ -8,6 +8,48 @@ export interface TrendGoalConfig {
   direction: TrendGoalDirection
 }
 
+export type TrendGoalConfigs = Record<string, TrendGoalConfig | null>
+
+export const trendGoalStorageKey = 'metricdeck.trend-goals.v1'
+
+type GoalStorage = Pick<Storage, 'getItem' | 'setItem'>
+
+function browserStorage(): GoalStorage | undefined {
+  return typeof localStorage === 'undefined' ? undefined : localStorage
+}
+
+export function isTrendGoalConfig(value: unknown): value is TrendGoalConfig {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const goal = value as Partial<TrendGoalConfig>
+  return Number.isFinite(goal.value) &&
+    (goal.series === 'primary' || goal.series === 'secondary') &&
+    (goal.direction === 'higher' || goal.direction === 'lower')
+}
+
+export function loadTrendGoalConfigs(storage: GoalStorage | undefined = browserStorage()): TrendGoalConfigs {
+  if (!storage) return {}
+  try {
+    const saved: unknown = JSON.parse(storage.getItem(trendGoalStorageKey) ?? '{}')
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
+    return Object.fromEntries(Object.entries(saved).flatMap(([dashboardId, goal]) => {
+      if (goal === null) return [[dashboardId, null]]
+      return isTrendGoalConfig(goal) ? [[dashboardId, { ...goal }]] : []
+    }))
+  } catch {
+    return {}
+  }
+}
+
+export function saveTrendGoalConfigs(configs: TrendGoalConfigs, storage: GoalStorage | undefined = browserStorage()): boolean {
+  if (!storage) return false
+  try {
+    storage.setItem(trendGoalStorageKey, JSON.stringify(configs))
+    return true
+  } catch {
+    return false
+  }
+}
+
 export interface GoalLineProgress {
   current: number | null
   target: number
