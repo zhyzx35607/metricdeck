@@ -48,6 +48,29 @@ jobs:
       - name: Verify dashboard display mode in Chromium
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-display-mode.spec.ts
 
+      - name: Upload dashboard display mode browser results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-display-mode-browser-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+
+      - name: Verify indexed trend comparison in Chromium
+        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/indexed-trends.spec.ts
+
+      - name: Upload indexed trend browser results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: indexed-trend-browser-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+
       - name: 验证仪表盘逐卡演示与自动轮播
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-present-mode.spec.ts
 

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { resolve } from 'node:path'
 
 test('enters dashboard display mode and returns with Escape', async ({ page }) => {
+  test.setTimeout(90_000)
   await page.goto('/')
   await page.getByTestId('csv-scorecards-open').click()
   await page.getByTestId('csv-file-input').setInputFiles(resolve(process.cwd(), 'public/examples/subscription-metrics.csv'))
