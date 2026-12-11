@@ -248,14 +248,22 @@
             <span>{{ metricFor(card.id)?.summary.previousLabel }}</span>
             <strong>{{ previousValue(card.id) }}</strong>
           </div>
+          <div v-if="targetFor(card.id)" class="metric-target-progress" :class="`target-${targetProgress(card.id)!.status}`" :data-testid="`dashboard-target-status-${card.id}`" role="status">
+            <strong>{{ targetFor(card.id)!.name }} · {{ targetProgress(card.id)!.label }}</strong>
+            <span>{{ targetProgress(card.id)!.current === null ? '最新有效值：暂无数据' : `最新有效值 ${formatMetricValue(metricFor(card.id), targetProgress(card.id)!.current!)}` }}</span>
+            <span>{{ targetProgress(card.id)!.detail }}</span>
+          </div>
         </template>
         <template v-else-if="card.kind === 'chart'">
           <div class="card-heading chart-card-heading">
             <div><span class="chart-eyebrow">趋势 · {{ filters.period }} 天</span><h3>{{ metricFor(card.id)?.column }}</h3></div>
             <div class="chart-actions">
               <span>{{ chartTrend(card.id).length }} 个数据点</span>
+              <select v-if="!readOnly && !isDisplayMode" :value="chartType(card.id)" :data-testid="`dashboard-chart-type-${card.id}`" :aria-label="`${metricFor(card.id)?.column ?? card.id}图表类型`" @change="emit('chart-type-change', card.id, ($event.target as HTMLSelectElement).value as MetricChartType)">
+                <option value="line">折线图</option><option value="bar">柱状图</option>
+              </select>
               <button
-                v-if="chartTrend(card.id).some(point => point.value !== null)"
+                v-if="hasChartData(card.id)"
                 type="button"
                 class="secondary-button chart-download"
                 data-testid="dashboard-chart-image-download"
@@ -264,20 +272,30 @@
               >下载图片</button>
             </div>
           </div>
+          <MetricTargetEditor v-if="!readOnly && !isDisplayMode" :metric-id="card.id" :target="targetFor(card.id)" @save="emit('target-change', card.id, $event)" />
           <p v-if="chartDownloadError && chartDownloadError.id === card.id" class="chart-download-error" role="alert">{{ chartDownloadError.message }}</p>
-          <svg v-if="chartTrend(card.id).length" viewBox="0 0 640 220" role="img" :aria-label="`${card.id}时间序列`">
+          <svg v-if="chartTrend(card.id).length || targetFor(card.id)" viewBox="0 0 640 220" role="img" :aria-label="`${card.id}时间序列${chartType(card.id) === 'bar' ? '柱状图' : '折线图'}`">
             <line class="grid-line" x1="30" y1="32" x2="610" y2="32" />
             <line class="grid-line" x1="30" y1="104" x2="610" y2="104" />
             <line class="grid-line" x1="30" y1="176" x2="610" y2="176" />
-            <path class="chart-series" :d="chartPath(card.id)" />
-            <circle
+            <template v-if="chartType(card.id) === 'line'">
+              <path class="chart-series" :d="chartPath(card.id)" />
+              <circle
               v-for="(coordinate, pointIndex) in chartCoordinates(card.id).filter(point => point.y !== null)"
               :key="`${coordinate.point.label}-${pointIndex}`"
               class="chart-dot"
               :cx="coordinate.x"
               :cy="coordinate.y!"
               r="4"
-            ><title>{{ coordinate.point.label }} · {{ formatMetricValue(metricFor(card.id), coordinate.point.value!) }}</title></circle>
+              ><title>{{ coordinate.point.label }} · {{ formatMetricValue(metricFor(card.id), coordinate.point.value!) }}</title></circle>
+            </template>
+            <template v-else>
+              <rect v-for="(coordinate, pointIndex) in chartCoordinates(card.id).filter(point => point.y !== null)" :key="pointIndex" class="chart-bar" :x="coordinate.x - chartBarWidth(card.id) / 2" :y="Math.min(coordinate.y!, chartScale(card.id).y(0))" :width="chartBarWidth(card.id)" :height="Math.max(1, Math.abs(chartScale(card.id).y(0) - coordinate.y!))" rx="2"><title>{{ coordinate.point.label }} · {{ formatMetricValue(metricFor(card.id), coordinate.point.value!) }}</title></rect>
+            </template>
+            <g v-if="targetFor(card.id)" :data-testid="`dashboard-target-line-${card.id}`" class="chart-target">
+              <line class="chart-target-line" x1="30" x2="610" :y1="chartScale(card.id).y(targetFor(card.id)!.value)" :y2="chartScale(card.id).y(targetFor(card.id)!.value)" />
+              <text class="chart-target-label" x="606" :y="chartScale(card.id).y(targetFor(card.id)!.value) - 7" text-anchor="end">{{ targetFor(card.id)!.name }} · {{ formatMetricValue(metricFor(card.id), targetFor(card.id)!.value) }}</text>
+            </g>
             <BusinessEventOverlay
               :events="displayedBusinessEvents.events"
               :hidden="eventsHidden"
@@ -292,7 +310,8 @@
             <text class="axis-label" x="30" y="207">{{ chartTrend(card.id)[0]?.label }}</text>
             <text class="axis-label" x="610" y="207" text-anchor="end">{{ chartTrend(card.id).at(-1)?.label }}</text>
           </svg>
-          <p v-else class="no-chart-data">此统计期间内没有数据。</p>
+          <p v-if="targetFor(card.id) && !hasChartData(card.id)" class="no-chart-data">暂无有效数据，目标线将保留显示。</p>
+          <p v-else-if="!hasChartData(card.id)" class="no-chart-data">此统计期间内没有数据。</p>
         </template>
         <template v-else>
           <div class="card-heading">
@@ -346,6 +365,8 @@ import { useDashboardDisplayMode } from '../dashboard-display-mode/useDashboardD
 import { useDashboardPresentation } from '../dashboard-presentation/useDashboardPresentation'
 import type { DashboardFilterPreset } from '../dashboard-filter-presets/presets'
 import { downloadChartImage } from '../chart-image-export/exportSvgChart'
+import MetricTargetEditor from '../metric-targets/MetricTargetEditor.vue'
+import { metricTargetDescription, metricTargetScale, type MetricChartType, type MetricTarget } from '../metric-targets/targets'
 
 const props = withDefaults(defineProps<{
   metrics: SnapshotMetric[]
@@ -391,6 +412,8 @@ const emit = defineEmits<{
   'rename-filter-preset': [id: string, name: string]
   'delete-filter-preset': [id: string]
   'presentation-change': [active: boolean]
+  'target-change': [id: string, target: MetricTarget | null]
+  'chart-type-change': [id: string, type: MetricChartType]
 }>()
 
 const newViewName = ref('')
@@ -459,6 +482,22 @@ const visibleCards = computed(() => {
 
 function metricFor(id: string): SnapshotMetric | undefined {
   return props.metrics.find(metric => (metric.id ?? metric.column) === id)
+}
+
+function targetFor(id: string): MetricTarget | undefined {
+  return props.filters.metricTargets?.[id]
+}
+
+function chartType(id: string): MetricChartType {
+  return props.filters.chartTypes?.[id] ?? 'line'
+}
+
+function targetProgress(id: string) {
+  const target = targetFor(id)
+  if (!target) return null
+  const metric = metricFor(id)
+  const values = metric?.chartTrend?.map(point => point.value) ?? metric?.summary.trend.map(point => point.value) ?? []
+  return metricTargetDescription(target, values, value => formatMetricValue(metric, value))
 }
 
 function selectedMeasures(filters: DashboardFilters): string[] {
@@ -628,16 +667,26 @@ async function downloadChart(id: string, event: MouseEvent): Promise<void> {
   }
 }
 
+function hasChartData(id: string): boolean {
+  return chartTrend(id).some(point => point.value !== null && Number.isFinite(point.value))
+}
+
+function chartScale(id: string) {
+  return metricTargetScale(chartTrend(id).map(point => point.value), targetFor(id), chartType(id) === 'bar')
+}
+
+function chartBarWidth(id: string): number {
+  return Math.min(36, Math.max(1, 580 / Math.max(1, chartTrend(id).length) * .7))
+}
+
 function chartCoordinates(id: string): Array<{ x: number; y: number | null; point: CanvasTrendPoint }> {
   const points = chartTrend(id)
   if (!points.length) return []
-  const values = points.flatMap(point => point.value === null ? [] : [point.value])
-  const low = Math.min(...values)
-  const high = Math.max(...values)
-  const spread = high - low || Math.abs(high) || 1
+  const scale = chartScale(id)
   return points.map((point, index) => ({
-    x: points.length === 1 ? 320 : 30 + (index / (points.length - 1)) * 580,
-    y: point.value === null ? null : 176 - ((point.value - low) / spread) * 136,
+    x: chartType(id) === 'bar' ? 30 + (index + .5) * 580 / points.length
+      : points.length === 1 ? 320 : 30 + (index / (points.length - 1)) * 580,
+    y: point.value === null || !Number.isFinite(point.value) ? null : scale.y(point.value),
     point
   }))
 }
@@ -863,10 +912,15 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .is-positive { color: var(--accent-success, #34d399); }.is-negative { color: var(--accent-danger, #fb7185); }.is-neutral { color: var(--view-muted); }
 .metric-comparison { align-items: baseline; padding-top: 10px; border-top: 1px solid var(--grid-line, rgba(148,163,184,.12)); color: var(--view-muted); font-size: 9px; }
 .metric-comparison strong { flex: none; color: var(--view-soft); font-size: 11px; }
+.metric-target-progress { display: grid; gap: 5px; margin-top: 12px; border-top: 1px solid var(--grid-line, rgba(148,163,184,.12)); padding-top: 12px; color: var(--view-muted); font-size: 11px; line-height: 1.5; }
+.metric-target-progress strong { color: var(--view-soft); font-size: 12px; }
+.metric-target-progress.target-met strong,.metric-target-progress.target-at strong { color: var(--accent-success, #34d399); }
+.metric-target-progress.target-missed strong { color: var(--accent-warning, #fbbf24); }
 .chart-card-heading { align-items: center; margin-bottom: 8px; }
 .chart-card-heading > div { display: grid; gap: 4px; min-width: 0; }
 .chart-card-heading .chart-actions { display: flex; align-items: center; justify-content: end; flex-wrap: wrap; gap: 6px; }
 .chart-actions span { color: var(--view-muted); font: 700 9px ui-monospace,monospace; }
+.chart-actions select { border: 1px solid var(--view-border); border-radius: 6px; padding: 5px; color: var(--view-soft); background: var(--view-raised); font: inherit; font-size: 10px; }
 .chart-download { padding: 5px 7px; white-space: nowrap; }
 .chart-download-error { margin: 4px 0; color: var(--accent-danger, #fb7185); font-size: 11px; }
 .chart-eyebrow { font-size: 8px; }
@@ -883,6 +937,9 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .grid-line { stroke: var(--grid-line, rgba(148,163,184,.12)); stroke-width: 1; }
 .chart-series { fill: none; stroke: var(--view-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .chart-dot { fill: var(--accent-secondary, #818cf8); stroke: var(--view-bg); stroke-width: 2; }
+.chart-bar { fill: var(--view-accent); }
+.chart-target-line { stroke: var(--accent-warning, #fbbf24); stroke-width: 2; stroke-dasharray: 8 5; }
+.chart-target-label { fill: var(--accent-warning, #fbbf24); font-size: 11px; font-weight: 650; paint-order: stroke; stroke: var(--view-bg); stroke-width: 3px; stroke-linejoin: round; }
 .axis-label { fill: var(--view-muted); font-size: 10px; }
 .no-chart-data,.canvas-empty,.annotation-empty { color: var(--view-muted); font-size: 11px; }
 .canvas-empty { padding: 24px; text-align: center; }

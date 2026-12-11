@@ -1,5 +1,5 @@
 <template>
-  <article class="deck-panel kpi-card" :class="`metric-alert-${alertStatus}`" data-testid="kpi-ticker-card">
+  <article class="deck-panel kpi-card" :class="`metric-alert-${alertStatus}`" data-testid="kpi-ticker-card" :data-metric-id="metric.id">
     <div class="kpi-top">
       <span class="kpi-label">{{ metric.label }}</span>
       <span class="kpi-badge" :class="trendStateClass" data-testid="kpi-delta-badge">
@@ -49,6 +49,16 @@
         />
       </svg>
     </div>
+
+    <section v-if="trendGoalSummary" class="kpi-goal-progress kpi-trend-goal" data-testid="kpi-trend-goal-summary" :data-status="trendGoalSummary.status">
+      <div class="kpi-goal-heading">
+        <span>{{ trendGoalSummary.name }} {{ trendGoalSummary.target }}</span>
+        <strong>{{ trendGoalSummary.label }}</strong>
+      </div>
+      <p v-if="trendGoalSummary.current !== null" class="kpi-goal-gap">最新有效值 {{ trendGoalSummary.current }}</p>
+      <p class="kpi-goal-gap">{{ trendGoalSummary.gap }}</p>
+      <p v-if="trendGoal?.config.value === 0" class="kpi-goal-gap">目标为 0，按差额判断达标，不计算完成百分比。</p>
+    </section>
 
     <section v-if="goalSummary" class="kpi-goal-progress" data-testid="kpi-goal-summary">
       <div class="kpi-goal-heading">
@@ -100,6 +110,7 @@ import type { KpiMetric } from '../../types/dashboard'
 import type { MetricAlertStatus } from '../../features/metric-alerts/thresholds'
 import { calculateGoalProgress } from '../../features/metric-goals/data/goal'
 import type { MetricGoal } from '../../features/metric-goals/data/goal'
+import { formatGoalLineValue, type MetricTrendGoal } from '../../features/chart-goal-lines/goalLines'
 import { buildSparklinePolyline } from '../../utils/geometry'
 
 const props = withDefaults(
@@ -110,6 +121,7 @@ const props = withDefaults(
     alertReason?: string
     goalActive?: boolean
     goals?: MetricGoal[]
+    trendGoal?: MetricTrendGoal | null
   }>(),
   {
     animate: true,
@@ -175,6 +187,27 @@ const formattedValue = computed(() => {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals
   })
+})
+
+const trendGoalSummary = computed(() => {
+  if (!props.trendGoal) return null
+  const { config, progress } = props.trendGoal
+  const amount = (value: number) => formatGoalLineValue(value, props.metric.unit)
+  let gap = '暂不计算差额'
+  if (progress.gap !== null && progress.status !== null) {
+    const difference = amount(Math.abs(progress.gap))
+    if (progress.status === 'at') gap = '与目标持平'
+    else if (config.direction === 'higher') gap = progress.status === 'met' ? `超过目标 ${difference}` : `距离目标还差 ${difference}`
+    else gap = progress.status === 'met' ? `低于目标 ${difference}` : `比目标高 ${difference}`
+  }
+  return {
+    name: config.name?.trim() || '目标线',
+    target: amount(config.value),
+    current: progress.current === null ? null : amount(progress.current),
+    status: progress.status ?? 'unavailable',
+    label: progress.status === null ? '暂无可用数据' : progress.status === 'missed' ? '未达标' : progress.status === 'at' ? '正好达到目标' : '达标',
+    gap
+  }
 })
 
 const goalSummary = computed(() => {
@@ -374,6 +407,8 @@ const maxSpark = computed(() => {
 .kpi-goal-gap { margin: 0; color: var(--text-secondary); font-size: 9px; }
 .kpi-goal-gap[data-reached="true"] { color: var(--accent-success); }
 .kpi-goal-gap strong { color: var(--accent-primary); }
+.kpi-trend-goal[data-status="met"] strong { color: var(--accent-success); }
+.kpi-trend-goal[data-status="missed"] strong { color: var(--accent-danger); }
 
 .footer-range {
   font-variant-numeric: tabular-nums;

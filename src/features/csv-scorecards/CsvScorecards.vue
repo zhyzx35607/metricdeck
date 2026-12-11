@@ -281,6 +281,11 @@
                 <span>{{ metric.summary.previousLabel }}</span>
                 <strong>{{ metric.summary.previousValue === null ? '无数据' : formatValue(metric.summary.previousValue) }}</strong>
               </div>
+              <div v-if="metricTargets[metric.column]" class="metric-target-progress" :class="`target-${metricTargetProgress(metric)!.status}`" :data-testid="`csv-target-status-${metric.column}`" role="status">
+                <strong>{{ metricTargets[metric.column]!.name }} · {{ metricTargetProgress(metric)!.label }}</strong>
+                <span>{{ metricTargetProgress(metric)!.current === null ? '最新有效值：暂无数据' : `最新有效值 ${formatValue(metricTargetProgress(metric)!.current!)}` }}</span>
+                <span>{{ metricTargetProgress(metric)!.detail }}</span>
+              </div>
               <button type="button" class="metric-detail-button" :data-testid="`csv-target-open-${metric.column}`" @click="openTarget(metric.column)">
                 {{ goalsFor(metric.column).length ? '查看目标' : '配置目标' }}
               </button>
@@ -337,6 +342,9 @@
                 <div><p class="eyebrow">趋势 · {{ period }} 天</p><h2>{{ metric.column }}</h2></div>
                 <div class="trend-actions">
                   <span>{{ metric.displayTrend.length }} 个数据点</span>
+                  <select :value="chartTypes[metric.column] ?? 'line'" :data-testid="`csv-chart-type-${metric.column}`" :aria-label="`${metric.column}图表类型`" @change="updateChartType(metric.column, ($event.target as HTMLSelectElement).value as MetricChartType)">
+                    <option value="line">折线图</option><option value="bar">柱状图</option>
+                  </select>
                   <button
                     class="trend-download"
                     type="button"
@@ -347,20 +355,24 @@
                   >下载图片</button>
                 </div>
               </div>
+              <MetricTargetEditor :metric-id="metric.column" :target="metricTargets[metric.column]" @save="updateMetricTarget(metric.column, $event)" />
               <div v-if="movingAverageWindow && aggregation !== 'average'" class="trend-legend" aria-label="趋势图例">
                 <span><i class="raw-key" />原始每日{{ aggregationLabel }}</span>
                 <span><i class="average-key" />{{ movingAverageWindow }} 日移动平均</span>
               </div>
-              <svg v-if="metric.displayTrend.length" viewBox="0 0 640 220" role="img" :aria-label="`${metric.column} 趋势图`">
+              <svg v-if="metric.displayTrend.length || metricTargets[metric.column]" viewBox="0 0 640 220" role="img" :aria-label="`${metric.column} 趋势图`">
                 <line class="chart-grid-line" x1="30" y1="32" x2="610" y2="32" />
                 <line class="chart-grid-line" x1="30" y1="104" x2="610" y2="104" />
                 <line class="chart-grid-line" x1="30" y1="176" x2="610" y2="176" />
-                <path class="chart-series" :d="chartPath(metric.displayTrend, 'value')" />
+                <path v-if="chartTypes[metric.column] !== 'bar'" class="chart-series" :d="chartPath(metric.displayTrend, 'value', metric.column)" />
+                <template v-else>
+                  <rect v-for="(coordinate, index) in chartCoordinates(metric.displayTrend, metric.column).filter(point => point.rawY !== null)" :key="index" class="chart-bar" :x="coordinate.x - chartBarWidth(metric.displayTrend) / 2" :y="Math.min(coordinate.rawY!, chartScale(metric.displayTrend, metric.column).y(0))" :width="chartBarWidth(metric.displayTrend)" :height="Math.max(1, Math.abs(chartScale(metric.displayTrend, metric.column).y(0) - coordinate.rawY!))" rx="2" />
+                </template>
                 <path
                   v-if="movingAverageWindow && aggregation !== 'average'"
                   class="moving-average-series"
                   data-testid="moving-average-series"
-                  :d="chartPath(metric.displayTrend, 'movingAverage')"
+                  :d="chartPath(metric.displayTrend, 'movingAverage', metric.column)"
                 />
                 <circle
                   v-for="point in metric.displayTrend.filter(point => point.value !== null)"
@@ -370,8 +382,8 @@
                   :data-original-value="point.value"
                   :data-moving-average="point.movingAverage ?? ''"
                   :data-days-included="point.daysIncluded ?? 0"
-                  :cx="chartCoordinateFor(metric.displayTrend, point.date)?.x ?? undefined"
-                  :cy="chartCoordinateFor(metric.displayTrend, point.date)?.rawY ?? undefined"
+                  :cx="chartCoordinateFor(metric.displayTrend, point.date, metric.column)?.x ?? undefined"
+                  :cy="chartCoordinateFor(metric.displayTrend, point.date, metric.column)?.rawY ?? undefined"
                   r="4"
                 >
                   <title>{{ chartTooltip(point) }}</title>
@@ -385,16 +397,20 @@
                     :data-original-value="point.value ?? ''"
                     :data-moving-average="point.movingAverage"
                     :data-days-included="point.daysIncluded"
-                    :cx="chartCoordinateFor(metric.displayTrend, point.date)?.x ?? undefined"
-                    :cy="chartCoordinateFor(metric.displayTrend, point.date)?.averageY ?? undefined"
+                    :cx="chartCoordinateFor(metric.displayTrend, point.date, metric.column)?.x ?? undefined"
+                    :cy="chartCoordinateFor(metric.displayTrend, point.date, metric.column)?.averageY ?? undefined"
                     r="8"
                   >
                     <title>{{ chartTooltip(point) }}</title>
                   </circle>
                 </template>
+                <g v-if="metricTargets[metric.column]" :data-testid="`csv-target-line-${metric.column}`">
+                  <line class="chart-target-line" x1="30" x2="610" :y1="chartScale(metric.displayTrend, metric.column).y(metricTargets[metric.column]!.value)" :y2="chartScale(metric.displayTrend, metric.column).y(metricTargets[metric.column]!.value)" />
+                  <text class="chart-target-label" x="606" :y="chartScale(metric.displayTrend, metric.column).y(metricTargets[metric.column]!.value) - 7" text-anchor="end">{{ metricTargets[metric.column]!.name }} · {{ formatValue(metricTargets[metric.column]!.value) }}</text>
+                </g>
                 <BusinessEventOverlay
                   :events="businessEvents.events"
-                  :points="eventPoints(metric.displayTrend)"
+                  :points="eventPoints(metric.displayTrend, metric.column)"
                   :metric-ids="[metric.column]"
                   :hidden="businessEvents.hidden"
                   :left="30" :right="610" :top="32" :bottom="176"
@@ -403,7 +419,7 @@
                 <text class="chart-axis-label" x="30" y="207">{{ metric.displayTrend[0]?.label }}</text>
                 <text class="chart-axis-label" x="610" y="207" text-anchor="end">{{ metric.displayTrend.at(-1)?.label }}</text>
               </svg>
-              <p v-else class="no-chart-data">当前日期范围内没有数据。</p>
+              <p v-if="!metric.displayTrend.some(point => point.value !== null && Number.isFinite(point.value))" class="no-chart-data">{{ metricTargets[metric.column] ? '暂无有效数据，目标线将保留显示。' : '当前日期范围内没有数据。' }}</p>
             </article>
           </section>
         </template>
@@ -445,6 +461,8 @@
         @rename-filter-preset="renameFilterPreset"
         @delete-filter-preset="deleteFilterPreset"
         @presentation-change="handlePresentationChange"
+        @target-change="updateMetricTarget"
+        @chart-type-change="updateChartType"
       />
     </main>
     <dialog ref="targetDialog" class="target-dialog" aria-label="指标目标设置" data-testid="csv-target-dialog">
@@ -507,6 +525,8 @@ import type { IndexedTrendSeries } from '../indexed-trends/calculations'
 import MetricGoalPanel from '../metric-goals/ui/MetricGoalPanel.vue'
 import { calculateGoalProgress, loadMetricGoals, saveMetricGoal, type MetricGoal, type MetricAggregation } from '../metric-goals/data/goal'
 import { calculateCsvTargetPeriodValues } from '../metric-targets/csv-period'
+import MetricTargetEditor from '../metric-targets/MetricTargetEditor.vue'
+import { copyMetricTargets, isMetricChartTypeMap, isMetricTargetMap, metricTargetDescription, metricTargetScale, type MetricChartType, type MetricTarget } from '../metric-targets/targets'
 import { calculateMonthlyTargetProgress, loadMonthlyTargets, saveMonthlyTarget, type MonthlyTarget } from '../monthly-targets/monthlyTarget'
 import {
   createDashboardFilterPreset,
@@ -542,6 +562,8 @@ const fileName = ref('')
 const dateColumn = ref('')
 const selectedMeasures = ref<string[]>([])
 const selectedDerivedMeasures = ref<string[]>([])
+const metricTargets = ref<Record<string, MetricTarget>>({})
+const chartTypes = ref<Record<string, MetricChartType>>({})
 const aggregation = ref<Aggregation>('sum')
 const period = ref<ReportingPeriod>(30)
 const movingAverageWindow = ref<0 | 7 | 30>(0)
@@ -741,6 +763,8 @@ const viewFilters = computed<DashboardFilters>(() => readOnlyShare.value?.view.f
   dateColumn: dateColumn.value,
   selectedMeasures: [...selectedMeasures.value],
   derivedMeasures: [...selectedDerivedMeasures.value],
+  metricTargets: copyMetricTargets(metricTargets.value),
+  chartTypes: { ...chartTypes.value },
   aggregation: aggregation.value,
   period: period.value,
   dimensionColumn: businessDimension.value,
@@ -782,10 +806,25 @@ function locateBusinessEvent(event: BusinessEvent): void {
   locatedEventId.value = event.id
 }
 
+function updateMetricTarget(id: string, target: MetricTarget | null): void {
+  const updated = { ...metricTargets.value }
+  if (target) updated[id] = { ...target, name: target.name.trim() || '目标线' }
+  else delete updated[id]
+  metricTargets.value = updated
+  shareUrl.value = ''
+}
+
+function updateChartType(id: string, type: MetricChartType): void {
+  chartTypes.value = { ...chartTypes.value, [id]: type }
+  shareUrl.value = ''
+}
+
 function setFilters(filters: DashboardFilters): void {
   dateColumn.value = filters.dateColumn
   selectedMeasures.value = [...filters.selectedMeasures]
   selectedDerivedMeasures.value = [...(filters.derivedMeasures ?? [])]
+  metricTargets.value = copyMetricTargets(filters.metricTargets ?? {})
+  chartTypes.value = { ...(filters.chartTypes ?? {}) }
   aggregation.value = filters.aggregation
   period.value = filters.period
   movingAverageWindow.value = filters.smoothingWindow ?? 0
@@ -870,6 +909,8 @@ function importCsv(text: string, name: string): void {
   activeFilterPresetId.value = null
   dateColumn.value = dateColumns(parsed)[0] ?? parsed.headers[0] ?? ''
   selectedMeasures.value = []
+  metricTargets.value = {}
+  chartTypes.value = {}
   restoreMonthlyTargetFilters()
   monthlyTargetStatus.value = ''
   errorMessage.value = ''
@@ -930,6 +971,8 @@ function filtersMatch(left: DashboardFilters, right: DashboardFilters): boolean 
     dateColumn: filters.dateColumn,
     selectedMeasures: [...filters.selectedMeasures].sort(),
     derivedMeasures: [...(filters.derivedMeasures ?? [])].sort(),
+    metricTargets: Object.entries(copyMetricTargets(filters.metricTargets ?? {})).sort(([left], [right]) => left.localeCompare(right)),
+    chartTypes: Object.entries(filters.chartTypes ?? {}).sort(([left], [right]) => left.localeCompare(right)),
     aggregation: filters.aggregation,
     period: filters.period,
     dimensionColumn: filters.dimensionColumn ?? filters.monthlyTarget?.dimensionColumn ?? '',
@@ -1251,38 +1294,47 @@ function exportViewHtml(): void {
   window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
 }
 
-function chartCoordinates(points: ScorecardTrendPoint[]): Array<{ x: number; rawY: number | null; averageY: number | null }> {
+function metricTargetProgress(metric: SnapshotMetric) {
+  const target = metricTargets.value[metric.id ?? metric.column]
+  return target ? metricTargetDescription(target, metric.chartTrend?.map(point => point.value) ?? metric.summary.trend.map(point => point.value), formatValue) : null
+}
+
+function chartScale(points: ScorecardTrendPoint[], id: string) {
   const values = points.flatMap(({ value, movingAverage }) => [value, movingAverage])
     .filter((value): value is number => value !== null && Number.isFinite(value))
-  if (values.length === 0) {
-    return points.map((_, index) => ({
-      x: points.length === 1 ? 320 : 30 + (index / (points.length - 1)) * 580,
-      rawY: null,
-      averageY: null
-    }))
-  }
-  const low = Math.min(...values)
-  const high = Math.max(...values)
+  const target = metricTargets.value[id]
+  if (target || chartTypes.value[id] === 'bar') return metricTargetScale(values, target, chartTypes.value[id] === 'bar')
+  const low = values.length ? Math.min(...values) : 0
+  const high = values.length ? Math.max(...values) : 1
   const spread = high - low || Math.abs(high) || 1
+  return { low, high, y: (value: number) => 176 - ((value - low) / spread) * 136 }
+}
+
+function chartBarWidth(points: ScorecardTrendPoint[]): number {
+  return Math.min(36, Math.max(1, 580 / Math.max(points.length, 1) * 0.7))
+}
+
+function chartCoordinates(points: ScorecardTrendPoint[], id: string): Array<{ x: number; rawY: number | null; averageY: number | null }> {
+  const scale = chartScale(points, id)
   return points.map((point, index) => ({
-    x: points.length === 1 ? 320 : 30 + (index / (points.length - 1)) * 580,
-    rawY: point.value === null ? null : 176 - ((point.value - low) / spread) * 136,
-    averageY: point.movingAverage === null ? null : 176 - ((point.movingAverage - low) / spread) * 136
+    x: chartTypes.value[id] === 'bar' ? 30 + (index + 0.5) * 580 / points.length : points.length === 1 ? 320 : 30 + (index / (points.length - 1)) * 580,
+    rawY: point.value === null || !Number.isFinite(point.value) ? null : scale.y(point.value),
+    averageY: point.movingAverage === null || !Number.isFinite(point.movingAverage) ? null : scale.y(point.movingAverage)
   }))
 }
 
-function chartCoordinateFor(points: ScorecardTrendPoint[], date: string) {
+function chartCoordinateFor(points: ScorecardTrendPoint[], date: string, id: string) {
   const index = points.findIndex((point) => point.date === date)
-  return index === -1 ? undefined : chartCoordinates(points)[index]
+  return index === -1 ? undefined : chartCoordinates(points, id)[index]
 }
 
-function eventPoints(points: ScorecardTrendPoint[]): BusinessEventPoint[] {
-  const coordinates = chartCoordinates(points)
+function eventPoints(points: ScorecardTrendPoint[], id: string): BusinessEventPoint[] {
+  const coordinates = chartCoordinates(points, id)
   return points.map((point, index) => ({ date: point.date, x: coordinates[index]!.x }))
 }
 
-function chartPath(points: ScorecardTrendPoint[], series: 'value' | 'movingAverage'): string {
-  const coordinates = chartCoordinates(points)
+function chartPath(points: ScorecardTrendPoint[], series: 'value' | 'movingAverage', id: string): string {
+  const coordinates = chartCoordinates(points, id)
   let open = false
   return coordinates.flatMap((coordinate) => {
     const y = series === 'value' ? coordinate.rawY : coordinate.averageY
@@ -1324,7 +1376,7 @@ function exportSnapshot(): void {
     window: movingAverageEnabled.value ? movingAverageWindow.value : 0,
     missingDatePolicy: missingDatePolicy.value
   }
-  const html = buildScorecardSnapshot(title, fileName.value, aggregation.value, metrics.value, goals, monthlyTargetSnapshots.value, businessEvents.value, smoothing)
+  const html = buildScorecardSnapshot(title, fileName.value, aggregation.value, metrics.value, goals, monthlyTargetSnapshots.value, businessEvents.value, smoothing, { metricTargets: metricTargets.value, chartTypes: chartTypes.value })
   const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = blobUrl
@@ -1416,6 +1468,8 @@ function persistDashboard(): void {
       dateColumn: dateColumn.value,
       selectedMeasures: selectedMeasures.value,
       selectedDerivedMeasures: selectedDerivedMeasures.value,
+      metricTargets: metricTargets.value,
+      chartTypes: chartTypes.value,
       aggregation: aggregation.value,
       period: period.value,
       movingAverageWindow: movingAverageWindow.value,
@@ -1447,6 +1501,8 @@ async function restoreDashboard(): Promise<void> {
       dateColumn?: string
       selectedMeasures?: string[]
       selectedDerivedMeasures?: string[]
+      metricTargets?: Record<string, MetricTarget>
+      chartTypes?: Record<string, MetricChartType>
       aggregation?: Aggregation
       period?: ReportingPeriod
       movingAverageWindow?: 0 | 7 | 30
@@ -1463,6 +1519,8 @@ async function restoreDashboard(): Promise<void> {
     selectedMeasures.value = (settings.selectedMeasures ?? []).filter((column) => availableMeasures.includes(column))
     const availableDerivedMeasures = new Set(props.derivedMetrics.map(metric => metric.id ?? metric.column))
     selectedDerivedMeasures.value = (settings.selectedDerivedMeasures ?? []).filter(id => availableDerivedMeasures.has(id))
+    metricTargets.value = isMetricTargetMap(settings.metricTargets) ? copyMetricTargets(settings.metricTargets) : {}
+    chartTypes.value = isMetricChartTypeMap(settings.chartTypes) ? { ...settings.chartTypes } : {}
     if (settings.aggregation === 'average' || settings.aggregation === 'sum' || settings.aggregation === 'count') aggregation.value = settings.aggregation
     if (settings.period === 7 || settings.period === 30 || settings.period === 90) period.value = settings.period
     if (settings.movingAverageWindow === 0 || settings.movingAverageWindow === 7 || settings.movingAverageWindow === 30) movingAverageWindow.value = settings.movingAverageWindow
@@ -1496,6 +1554,8 @@ watch([
   dateColumn,
   selectedMeasures,
   selectedDerivedMeasures,
+  metricTargets,
+  chartTypes,
   aggregation,
   period,
   movingAverageWindow,
@@ -1533,6 +1593,8 @@ watch([
   dateColumn,
   selectedMeasures,
   selectedDerivedMeasures,
+  metricTargets,
+  chartTypes,
   aggregation,
   period,
   movingAverageWindow,
@@ -1574,6 +1636,8 @@ async function handlePresentationChange(active: boolean): Promise<void> {
           ...filters,
           selectedMeasures: [...filters.selectedMeasures],
           derivedMeasures: [...(filters.derivedMeasures ?? [])],
+          metricTargets: copyMetricTargets(filters.metricTargets ?? {}),
+          chartTypes: { ...(filters.chartTypes ?? {}) },
           ...(filters.monthlyTarget ? { monthlyTarget: { ...filters.monthlyTarget } } : {})
         },
         monthlyTargetColumn: monthlyTargetColumn.value,
@@ -1785,18 +1849,26 @@ td { color: var(--csv-soft); }
 .is-neutral { color: var(--csv-muted); }
 .metric-comparison { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--grid-line, rgba(148, 163, 184, 0.12)); color: var(--csv-muted); font-size: 10px; }
 .metric-comparison strong { color: var(--csv-soft); font-size: 12px; }
+.metric-target-progress { display: grid; gap: 5px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--csv-border); color: var(--csv-soft); font-size: 11px; }
+.metric-target-progress span { color: var(--csv-muted); }
+.metric-target-progress.target-met strong,.metric-target-progress.target-at strong { color: var(--accent-success, #34d399); }
+.metric-target-progress.target-missed strong { color: var(--accent-warning, #fbbf24); }
 .metric-detail-button { margin-top: 12px; border: 1px solid var(--csv-border); border-radius: 7px; padding: 7px 10px; color: var(--csv-accent); background: var(--csv-panel-raised); font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
 .trend-card { min-width: 0; padding: 17px 18px 12px; }
 .trend-heading { margin-bottom: 4px; }
 .trend-heading h2 { font-size: 13px; }
 .trend-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .trend-actions span { color: var(--csv-muted); font-size: 11px; }
+.trend-actions select { border: 1px solid var(--csv-border); border-radius: 6px; padding: 6px; color: var(--csv-text); background: var(--csv-panel-raised); font: inherit; font-size: 11px; }
 .trend-download { border: 1px solid var(--csv-border); border-radius: 7px; padding: 6px 8px; color: var(--csv-text); background: var(--csv-panel-raised); font: inherit; font-size: 11px; cursor: pointer; }
 .trend-download:hover { border-color: var(--csv-accent); }
 .trend-download:disabled { cursor: not-allowed; opacity: .45; }
 .trend-card svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart-grid-line { stroke: var(--grid-line, rgba(148, 163, 184, 0.12)); stroke-width: 1; }
 .chart-series { fill: none; stroke: var(--csv-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.chart-bar { fill: var(--csv-accent); }
+.chart-target-line { stroke: var(--accent-warning, #fbbf24); stroke-width: 2; stroke-dasharray: 8 5; }
+.chart-target-label { fill: var(--accent-warning, #fbbf24); font-size: 11px; font-weight: 650; paint-order: stroke; stroke: var(--csv-bg); stroke-width: 3px; stroke-linejoin: round; }
 .moving-average-series { fill: none; stroke: #fbbf24; stroke-width: 3; stroke-dasharray: 8 5; stroke-linecap: round; stroke-linejoin: round; }
 .chart-dot { fill: var(--csv-accent-alt); stroke: var(--csv-panel); stroke-width: 2; }
 .chart-average-hit { fill: transparent; stroke: transparent; pointer-events: all; }

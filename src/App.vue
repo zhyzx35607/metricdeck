@@ -180,6 +180,7 @@
               :metric="kpi"
               :goal-active="hasGoal(kpi.id)"
               :goals="goalsFor(kpi.id)"
+              :trend-goal="kpiTrendGoals[kpi.id]"
               :alert-status="metricAlertViews[kpi.id]?.status ?? 'healthy'"
               :alert-reason="metricAlertViews[kpi.id]?.reason ?? '尚未设置阈值。'"
               @open-details="openMetricDetail"
@@ -459,6 +460,7 @@ import type { DashboardDataset, KpiMetric, ScaleMode, ScenarioId, ThemeMode, Tre
 import { exportAnnotationsCsv, type MetricAnnotation } from './features/metric-alerts/annotations'
 import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from './features/metric-alerts/thresholds'
 import {
+  getMetricTrendGoal,
   isTrendGoalConfig,
   loadTrendGoalConfigs,
   saveTrendGoalConfigs,
@@ -625,9 +627,12 @@ const businessEvents = computed<BusinessEventState>({
 const selectedBusinessEvent = computed(() => businessEvents.value.events.find(event => event.id === selectedBusinessEventId.value) ?? null)
 const focusedBusinessEvent = computed(() => businessEvents.value.events.find(event => event.id === focusedBusinessEventId.value) ?? null)
 const businessEventMetrics = computed(() => [
-  { label: dataset.value.trend.primaryLabel, fallbackId: 'trend-primary' },
-  { label: dataset.value.trend.secondaryLabel, fallbackId: 'trend-secondary' }
-].map(series => ({ id: dataset.value.kpis.find(metric => metric.label === series.label)?.id ?? series.fallbackId, label: series.label })))
+  { label: dataset.value.trend.primaryLabel, unit: dataset.value.trend.primaryUnit, fallbackId: 'trend-primary' },
+  { label: dataset.value.trend.secondaryLabel, unit: dataset.value.trend.secondaryUnit, fallbackId: 'trend-secondary' }
+].map(series => ({ id: dataset.value.kpis.find(metric => metric.label === series.label && metric.unit === series.unit)?.id ?? series.fallbackId, label: series.label })))
+const kpiTrendGoals = computed(() => Object.fromEntries(dataset.value.kpis.map(metric => [
+  metric.id, getMetricTrendGoal(dataset.value.trend, metric)
+])))
 const calendarTrendPoints = computed(() => dataset.value.trend.points.flatMap((point, index) => {
   const date = point.timestamp.slice(0, 10)
   return isBusinessEventDate(date) ? [{ index, date }] : []
@@ -656,11 +661,8 @@ const displayedTrend = computed<TrendSeriesConfig>(() => {
     secondaryLabel: '',
     secondaryUnit: '',
     warningThreshold: 0,
-    goalLine: dataset.value.trend.goalLine
-      ? { ...dataset.value.trend.goalLine, ...(focusedIndependentMetric.value ? { series: 'primary' as const } : {}) }
-      : undefined,
     points: observations.length
-      ? observations.map(({ date, value }) => ({ timestamp: date, primary: value, secondary: 0 }))
+      ? observations.flatMap(({ date, value }) => value !== null && Number.isFinite(value) ? [{ timestamp: date, primary: value, secondary: 0 }] : [])
       : values.map((value, index) => ({ timestamp: `第 ${index + 1} 期`, primary: value, secondary: 0 }))
   }
 })
@@ -1181,6 +1183,7 @@ function chartProps(kind:ChartKind):Record<string,unknown>{
   if(kind==='trend')return {
     config: displayedTrend.value,
     singleSeries: Boolean(focusedIndependentMetric.value),
+    goalEditable: !focusedIndependentMetric.value,
     alertState: focusedAlert?.status ?? overallAlertStatus.value,
     alertReason: focusedAlert?.reason ?? (activeAlertCount.value ? `${topAlertReason.value}，有 ${activeAlertCount.value} 项指标告警。` : '所有已配置的指标阈值均正常。'),
     annotations: annotationList.value,
@@ -1205,6 +1208,7 @@ function chartProps(kind:ChartKind):Record<string,unknown>{
 }
 
 function saveTrendGoal(goal: TrendGoalConfig | null): void {
+  if (focusedIndependentMetric.value) return
   const dashboardId = String(dataset.value.id)
   savedTrendGoals[dashboardId] = goal ? { ...goal } : null
   saveTrendGoalConfigs(savedTrendGoals)

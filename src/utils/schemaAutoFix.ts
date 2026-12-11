@@ -65,7 +65,12 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
               (goal.direction === 'higher' || goal.direction === 'lower')) {
             const value = Math.min(1e12, Math.max(-1e12, goal.value))
             if (value !== goal.value) recordChange(fieldPath, `Limited goal value to ${value}`)
-            result[key] = { value, series: goal.series, direction: goal.direction }
+            result[key] = {
+              value,
+              series: goal.series,
+              direction: goal.direction,
+              ...(typeof goal.name === 'string' ? { name: goal.name.trim().slice(0, 60) || '目标线' } : {})
+            }
           } else {
             recordChange(fieldPath, 'Removed an invalid trend goal line')
           }

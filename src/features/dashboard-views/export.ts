@@ -1,5 +1,6 @@
 import type { DashboardShare } from './views'
 import { renderMonthlyTargetSnapshot, type SnapshotMonthlyTarget } from '../csv-scorecards/snapshot'
+import { metricTargetDescription, metricTargetScale, type MetricTarget } from '../metric-targets/targets'
 import {
   businessEventBodyClass,
   businessEventExportScript,
@@ -14,7 +15,7 @@ export function buildDashboardViewHtml(share: DashboardShare, monthlyTargets: Sn
     if (card.kind === 'segment-change') return renderSegmentChange(card.analysis)
     const metric = metrics.get(card.id)
     if (!metric) return ''
-    return card.kind === 'kpi' ? renderKpi(metric, share.view.filters.aggregation) : renderChart(metric, share, index)
+    return card.kind === 'kpi' ? renderKpi(metric, share) : renderChart(metric, share, index)
   }).join('\n')
   const annotations = share.view.annotations.map(note => `<li>${escapeHtml(note)}</li>`).join('')
   const selectedMeasures = [...share.view.filters.selectedMeasures, ...(share.view.filters.derivedMeasures ?? [])]
@@ -38,6 +39,7 @@ header{display:flex;justify-content:space-between;align-items:end;gap:24px;margi
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}.card,.notes{min-width:0;padding:20px;border:1px solid #263b54;border-radius:14px;background:rgba(15,28,47,.94);box-shadow:0 18px 42px #02061755}.card h2{margin:0;color:#a9bad0;font-size:14px;font-weight:650}.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.tag{color:#91a4bd;font:700 9px ui-monospace,monospace}.value{margin:18px 0 5px;font-size:36px;font-weight:720;letter-spacing:-.04em}.change{margin:0 0 14px;color:#22d3ee;font-size:12px;font-weight:650}.comparison{display:flex;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid #263b54;font-size:10px}.comparison strong{color:#cbd5e1;font-size:12px}.chart{display:block;width:100%;height:auto;margin-top:10px}.axis{stroke:#263b54;stroke-width:1}.line{fill:none;stroke:#22d3ee;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.dot{fill:#818cf8}.chart-label{fill:#91a4bd;font-size:11px}.notes{margin-top:16px}.notes h2{margin:0 0 10px;font-size:13px}.notes ul{margin:0;padding-left:20px}.notes li{padding:3px 0;color:#cbd5e1;font-size:12px}.footer{margin-top:20px;color:#71839a;font-size:11px}@media(max-width:640px){header{align-items:start;flex-direction:column}.meta{text-align:left}}
 .segment-chart{display:block;width:100%;height:auto;margin-top:10px}.segment-zero{stroke:#263b54;stroke-dasharray:3 4}.segment-label,.segment-value{fill:#cbd5e1;font-size:10px}.segment-value{text-anchor:end}.segment-positive{fill:#22d3ee}.segment-negative{fill:#fb7185}
 .moving-average-series{fill:none;stroke:#fbbf24;stroke-width:3;stroke-dasharray:7 5;stroke-linecap:round;stroke-linejoin:round}.chart-legend{display:flex;gap:14px;margin:8px 0 0;color:#91a4bd;font-size:10px}.chart-legend span{display:inline-flex;align-items:center;gap:6px}.chart-key{display:inline-block;width:18px;border-top:3px solid #22d3ee}.chart-key.average{border-top:3px dashed #fbbf24}
+.metric-bar{fill:#22d3ee;opacity:.85}.metric-target-line{stroke:#fbbf24;stroke-width:2;stroke-dasharray:7 5}.metric-target-label{fill:#fbbf24;font-size:11px;font-weight:650;paint-order:stroke;stroke:#0f1c2f;stroke-width:4;stroke-linejoin:round}.metric-target-status{margin:14px 0;padding:12px;border:1px solid #475569;border-radius:8px;font-size:11px;line-height:1.6}.metric-target-status strong{display:block;color:#fbbf24}.metric-target-met strong,.metric-target-at strong{color:#34d399}.metric-target-status span{color:#a9bad0}.metric-target-status p{margin:4px 0 0;color:#cbd5e1}
 .goal-snapshot{margin-top:24px}.goal-snapshot>h2{font-size:19px}.goal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}.goal-card{padding:18px;border:1px solid #263b54;border-radius:14px;background:rgba(15,28,47,.94)}.goal-card h3{margin:0;font-size:15px}.goal-period,.goal-method{margin:5px 0;color:#91a4bd;font-size:10px}.goal-card dl{display:flex;justify-content:space-between;gap:12px;margin:12px 0 0}.goal-card dl div{display:grid;gap:4px}.goal-card dt{color:#91a4bd;font-size:10px}.goal-card dd{margin:0;font-size:14px;font-weight:700}.goal-gap{margin:12px 0 0;font-size:12px}.goal-completion{margin:8px 0 0;color:#91a4bd;font-size:11px}.goal-completion strong{color:#f8fafc}
 ${businessEventExportStyles}
 </style></head><body class="${businessEventBodyClass(share.view.businessEvents)}"><main>
@@ -50,13 +52,22 @@ ${annotations ? `<section class="notes"><h2>复盘备注</h2><ul>${annotations}<
 </main><script>${businessEventExportScript}</script></body></html>`
 }
 
-function renderKpi(metric: DashboardShare['metrics'][number], aggregation: DashboardShare['view']['filters']['aggregation']): string {
+function renderKpi(metric: DashboardShare['metrics'][number], share: DashboardShare): string {
   const { column, summary } = metric
+  const { aggregation } = share.view.filters
   const previous = summary.previousValue === null ? '无对比期数据' : formatMetricValue(metric, summary.previousValue)
   const change = summary.changePercent === null ? '无法计算变化' : `较对比期 ${summary.changePercent > 0 ? '+' : ''}${summary.changePercent.toFixed(1)}%`
   const current = metric.currentValueMissing ? '—' : formatMetricValue(metric, summary.currentValue)
   const tag = metric.format ? '派生指标' : aggregation === 'sum' ? '求和' : aggregation === 'count' ? '计数' : '平均值'
-  return `<article class="card kpi"><div class="card-head"><h2>${escapeHtml(column)}</h2><span class="tag">${tag}</span></div><p class="value">${current}</p><p class="change">${escapeHtml(change)}</p><div class="comparison"><span>${escapeHtml(summary.previousLabel)}</span><strong>${escapeHtml(previous)}</strong></div></article>`
+  const target = share.view.filters.metricTargets?.[metric.id ?? column]
+  const targetStatus = target ? renderMetricTargetStatus(metric, target) : ''
+  return `<article class="card kpi"><div class="card-head"><h2>${escapeHtml(column)}</h2><span class="tag">${tag}</span></div><p class="value">${current}</p><p class="change">${escapeHtml(change)}</p>${targetStatus}<div class="comparison"><span>${escapeHtml(summary.previousLabel)}</span><strong>${escapeHtml(previous)}</strong></div></article>`
+}
+
+function renderMetricTargetStatus(metric: DashboardShare['metrics'][number], target: MetricTarget): string {
+  const description = metricTargetDescription(target, (metric.chartTrend ?? metric.summary.trend).map(point => point.value), value => formatMetricValue(metric, value))
+  const latest = description.current === null ? '暂无有效数据' : `最新有效值 ${formatMetricValue(metric, description.current)}`
+  return `<section class="metric-target-status metric-target-${description.status}"><strong>${escapeHtml(description.label)}</strong><span>${escapeHtml(target.name)} · ${target.direction === 'higher' ? '至少' : '至多'} ${escapeHtml(formatMetricValue(metric, target.value))}</span><p>${escapeHtml(latest)} · ${escapeHtml(description.detail)}</p></section>`
 }
 
 function renderChart(metric: DashboardShare['metrics'][number], share: DashboardShare, chartIndex: number): string {
@@ -64,33 +75,36 @@ function renderChart(metric: DashboardShare['metrics'][number], share: Dashboard
   const points = metric.chartTrend
     ? metric.chartTrend.map(point => ({ ...point, label: point.label ?? point.date }))
     : summary.trend.map(point => ({ ...point, date: '', movingAverage: null, daysIncluded: 0 }))
-  if (!points.length) return `<article class="card chart-card"><h2>${escapeHtml(column)}趋势</h2><p class="comparison">当前统计期间内没有数据。</p></article>`
+  const target = share.view.filters.metricTargets?.[metric.id ?? column]
+  const chartType = share.view.filters.chartTypes?.[metric.id ?? column] ?? 'line'
   const smoothingWindow = share.view.filters.smoothingWindow ?? 0
   const showAverage = smoothingWindow > 0 && share.view.filters.aggregation !== 'average'
   const values = points.flatMap(point => [point.value, ...(showAverage ? [point.movingAverage] : [])])
-    .filter((value): value is number => value !== null)
-  const low = values.length ? Math.min(...values) : 0
-  const high = values.length ? Math.max(...values) : 0
-  const spread = high - low || Math.abs(high) || 1
-  const firstDate = Date.parse(points[0]!.date)
-  const lastDate = Date.parse(points.at(-1)!.date)
-  const dateSpan = lastDate - firstDate
+    .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+  const scale = metricTargetScale(values, target, chartType === 'bar')
+  const barWidth = Math.min(36, Math.max(1, 580 / Math.max(1, points.length) * .7))
   const coordinates = points.map((point, index) => ({
     ...point,
-    x: points.length === 1 ? 320 : 24 + (Number.isFinite(dateSpan) && dateSpan > 0
-      ? (Date.parse(point.date) - firstDate) / dateSpan
-      : index / (points.length - 1)) * 592,
-    rawY: point.value === null ? null : 158 - ((point.value - low) / spread) * 124,
-    averageY: point.movingAverage === null ? null : 158 - ((point.movingAverage - low) / spread) * 124
+    x: chartType === 'bar' ? 30 + (index + .5) * 580 / points.length
+      : points.length === 1 ? 320 : 30 + index / (points.length - 1) * 580,
+    rawY: typeof point.value === 'number' && Number.isFinite(point.value) ? scale.y(point.value) : null,
+    averageY: typeof point.movingAverage === 'number' && Number.isFinite(point.movingAverage) ? scale.y(point.movingAverage) : null
   }))
   const path = (key: 'rawY' | 'averageY') => coordinates.map((point, index) => point[key] === null
     ? ''
     : `${index === 0 || coordinates[index - 1]![key] === null ? 'M' : 'L'}${point.x},${point[key]}`).join(' ')
-  const dots = coordinates.filter(point => point.value !== null).map(point => `<circle class="dot" cx="${point.x}" cy="${point.rawY}" r="4"><title>${escapeHtml(point.label)} · ${formatMetricValue(metric, point.value!)}</title></circle>`).join('')
-  const markers = renderBusinessEventMarkers(share.view.businessEvents, coordinates, { left: 24, right: 616 }, { top: 34, bottom: 158 }, [metric.id ?? column, column], chartIndex)
+  const validPoints = coordinates.filter(point => point.rawY !== null)
+  const dots = chartType === 'line' ? validPoints.map(point => `<circle class="dot" cx="${point.x}" cy="${point.rawY}" r="4"><title>${escapeHtml(point.label)} · ${formatMetricValue(metric, point.value!)}</title></circle>`).join('') : ''
+  const series = chartType === 'bar'
+    ? validPoints.map(point => `<rect class="metric-bar" x="${point.x - barWidth / 2}" y="${Math.min(point.rawY!, scale.y(0))}" width="${barWidth}" height="${Math.max(1, Math.abs(point.rawY! - scale.y(0)))}" rx="2"><title>${escapeHtml(point.label)} · ${formatMetricValue(metric, point.value!)}</title></rect>`).join('')
+    : `<path class="line" d="${path('rawY')}"/>`
+  const markers = renderBusinessEventMarkers(share.view.businessEvents, coordinates, { left: 30, right: 610 }, { top: 40, bottom: 176 }, [metric.id ?? column, column], chartIndex)
   const average = showAverage ? `<path class="moving-average-series" d="${path('averageY')}"/>` : ''
+  const targetLine = target ? `<g class="metric-target"><line class="metric-target-line" x1="30" y1="${scale.y(target.value)}" x2="610" y2="${scale.y(target.value)}"/><text class="metric-target-label" x="606" y="${scale.y(target.value) - 7}" text-anchor="end">${escapeHtml(target.name)} · ${target.direction === 'higher' ? '≥' : '≤'} ${escapeHtml(formatMetricValue(metric, target.value))}</text></g>` : ''
   const legend = showAverage ? `<div class="chart-legend"><span><i class="chart-key"></i>每日原值</span><span><i class="chart-key average"></i>${smoothingWindow} 日移动平均</span></div>` : ''
-  return `<article class="card chart-card"><div class="card-head"><h2>${escapeHtml(column)}趋势</h2><span class="tag">${points.length} 个数据点</span></div><svg class="chart" viewBox="0 0 640 198" role="img" aria-label="${escapeHtml(column)}时间趋势"><line class="axis" x1="24" y1="34" x2="616" y2="34"/><line class="axis" x1="24" y1="96" x2="616" y2="96"/><line class="axis" x1="24" y1="158" x2="616" y2="158"/>${markers}<path class="line" d="${path('rawY')}"/>${average}${dots}<text class="chart-label" x="24" y="188">${escapeHtml(points[0]!.label)}</text><text class="chart-label" x="616" y="188" text-anchor="end">${escapeHtml(points.at(-1)!.label)}</text></svg>${legend}</article>`
+  const labels = points.length ? `<text class="chart-label" x="30" y="207">${escapeHtml(points[0]!.label)}</text><text class="chart-label" x="610" y="207" text-anchor="end">${escapeHtml(points.at(-1)!.label)}</text>` : ''
+  const noData = validPoints.length ? '' : '<p class="comparison">当前统计期间内没有有效数据，暂无达标状态。</p>'
+  return `<article class="card chart-card"><div class="card-head"><h2>${escapeHtml(column)}趋势</h2><span class="tag">${points.length} 个数据点</span></div><svg class="chart" viewBox="0 0 640 220" role="img" aria-label="${escapeHtml(column)}时间趋势"><line class="axis" x1="30" y1="40" x2="610" y2="40"/><line class="axis" x1="30" y1="108" x2="610" y2="108"/><line class="axis" x1="30" y1="176" x2="610" y2="176"/>${markers}${series}${average}${dots}${targetLine}${labels}</svg>${legend}${noData}</article>`
 }
 
 function renderSegmentChange(analysis: Extract<DashboardShare['view']['cards'][number], { kind: 'segment-change' }>['analysis']): string {

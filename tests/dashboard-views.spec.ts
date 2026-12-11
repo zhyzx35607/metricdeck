@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseCsv } from '../src/features/csv-scorecards/data'
+import { numericValue, parseCsv } from '../src/features/csv-scorecards/data'
 import { buildDashboardViewHtml } from '../src/features/dashboard-views/export'
 import type { MetricTarget } from '../src/features/metric-targets/targets'
 import {
@@ -112,6 +112,60 @@ describe('dashboard views', () => {
       view: { ...view, filters: { ...view.filters, metricTargets: { revenue: { ...target, value: Number.NaN } } } }
     }
     expect(deserializeDashboardView(serializeDashboardView(invalidShare))).toBeNull()
+  })
+
+  it.each(['line', 'bar'] as const)('在 %s HTML 导出中显示目标线，并以最新有效值而非周期汇总判断差额', chartType => {
+    const table = parseCsv('date,revenue\n2026-02-01,1000\n2026-02-02,200\n2026-02-03,')
+    const view = createDashboardView({
+      name: '真实收入目标',
+      filters: {
+        ...filters,
+        selectedMeasures: ['revenue'],
+        metricTargets: { revenue: { value: 500, direction: 'higher', name: '<script>收入底线</script>' } },
+        chartTypes: { revenue: chartType }
+      }
+    })
+    const metrics = applyViewFilters(table, view.filters).map(metric => ({ ...metric, chartTrend: table.rows.map(row => ({
+      date: row.date!, value: numericValue(row.revenue!), movingAverage: null, daysIncluded: 1
+    })) }))
+    const share = { view, sourceName: 'revenue.csv', metrics }
+
+    expect(deserializeDashboardView(serializeDashboardView(share))).toEqual(share)
+    const html = buildDashboardViewHtml(share)
+    expect(metrics[0]?.summary.currentValue).toBe(1200)
+    expect(html).toContain('metric-target-missed')
+    expect(html).toContain('最新有效值 200')
+    expect(html).toContain('还差 300')
+    expect(html).toContain('&lt;script&gt;收入底线&lt;/script&gt;')
+    expect(html).not.toContain('<script>收入底线</script>')
+    expect(html).toContain(chartType === 'bar' ? '<rect class="metric-bar"' : '<path class="line" d="M')
+    const targetY = Number(html.match(/<line class="metric-target-line" x1="30" y1="([\d.]+)"/)?.[1])
+    expect(targetY).toBeGreaterThan(40)
+    expect(targetY).toBeLessThan(176)
+    expect(html).not.toMatch(/NaN|Infinity|undefined/)
+  })
+
+  it('HTML 导出对零目标明确显示持平，并在空趋势时保留目标且不误判达标', () => {
+    const table = parseCsv('date,revenue\n2026-02-01,10\n2026-02-02,0')
+    const view = createDashboardView({
+      name: '零缺陷',
+      filters: { ...filters, selectedMeasures: ['revenue'], metricTargets: { revenue: { value: 0, direction: 'lower', name: '缺陷上限' } } }
+    })
+    const metrics = applyViewFilters(table, view.filters)
+    const share = { view, sourceName: 'defects.csv', metrics }
+    const html = buildDashboardViewHtml(share)
+    expect(html).toContain('刚好达标')
+    expect(html).toContain('最新有效值 0')
+    expect(html).toContain('与目标持平')
+    expect(html).toContain('零目标按差额判断')
+
+    for (const chartTrend of [[], [{ date: '2026-02-02', value: null, movingAverage: null, daysIncluded: 0 }]]) {
+      const emptyHtml = buildDashboardViewHtml({ ...share, metrics: metrics.map(metric => ({ ...metric, chartTrend })) })
+      expect(emptyHtml).toContain('metric-target-unavailable')
+      expect(emptyHtml).toContain('暂无有效数据')
+      expect(emptyHtml).toContain('<line class="metric-target-line"')
+      expect(emptyHtml).not.toMatch(/刚好达标|NaN|Infinity|undefined/)
+    }
   })
 
   it('starts with a KPI and trend card for every selected measure', () => {

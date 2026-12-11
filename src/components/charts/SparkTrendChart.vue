@@ -33,7 +33,12 @@
       :disabled="singleSeries"
     />
 
-    <form v-if="!indexedEnabled" class="trend-goal-settings" data-testid="trend-goal-settings" @submit.prevent="saveGoal">
+    <p v-if="!indexedEnabled && !goalEditable" class="trend-goal-scope-note">目标线在趋势总览中设置。</p>
+    <form v-if="!indexedEnabled && goalEditable" class="trend-goal-settings" data-testid="trend-goal-settings" @submit.prevent="saveGoal">
+      <label class="goal-field">
+        <span>标线名称</span>
+        <input v-model="goalNameInput" type="text" maxlength="40" data-testid="trend-goal-name" aria-label="目标标线名称" placeholder="目标线" />
+      </label>
       <label class="goal-field">
         <span>目标值</span>
         <input
@@ -63,12 +68,13 @@
       <button v-if="config.goalLine" type="button" class="goal-clear-button" data-testid="trend-goal-clear" @click="emit('save-goal', null)">清除</button>
       <p v-if="goalSummary" class="trend-goal-status" data-testid="trend-goal-status" :data-status="goalSummary.status">
         <strong>{{ goalSummary.label }}</strong>
-        <span>当前值 {{ goalSummary.current }} {{ goalSummary.unit }} · {{ goalSummary.gap }}</span>
+        <span>最新有效值 {{ goalSummary.current }} {{ goalSummary.unit }} · {{ goalSummary.gap }}</span>
       </p>
       <p v-else-if="config.goalLine" class="trend-goal-status is-unavailable" data-testid="trend-goal-status" data-status="unavailable">
         <strong>暂无可用数据</strong>
-        <span>目标 {{ formattedGoalValue }} {{ goalUnit }}</span>
+        <span>{{ activeGoalName }} {{ formattedGoalValue }} {{ activeGoalUnit }} · 暂不计算差额</span>
       </p>
+      <p v-if="config.goalLine?.value === 0" class="trend-goal-zero-note" data-testid="trend-goal-zero-note">目标为 0，按差额判断达标，不计算完成百分比。</p>
     </form>
 
     <div class="metric-alert-band" :class="`state-${alertState}`" data-testid="metric-alert-chart-region" :data-state="alertState">
@@ -167,7 +173,7 @@
             text-anchor="end"
             class="goal-tag"
           >
-            目标 {{ formattedGoalValue }} {{ activeGoalUnit }}
+            {{ activeGoalName }} {{ formattedGoalValue }} {{ activeGoalUnit }}
           </text>
         </g>
 
@@ -311,6 +317,7 @@ const props = withDefaults(defineProps<{
   thresholdRules?: MetricThresholdRule[]
   focusedMetricId?: string
   singleSeries?: boolean
+  goalEditable?: boolean
   imageTimeRange?: string
   imageFilters?: string[]
 }>(), {
@@ -323,6 +330,7 @@ const props = withDefaults(defineProps<{
   thresholdRules: () => [],
   focusedMetricId: '',
   singleSeries: false,
+  goalEditable: true,
   imageTimeRange: '',
   imageFilters: () => []
 })
@@ -385,10 +393,12 @@ async function downloadImage(): Promise<void> {
 
 const activeIndex = ref<number | null>(null)
 const goalValueInput = ref('')
+const goalNameInput = ref('目标线')
 const goalSeriesInput = ref<TrendGoalSeries>('primary')
 const goalDirectionInput = ref<TrendGoalDirection>('higher')
 watch(() => props.config.goalLine, goal => {
   goalValueInput.value = goal ? String(goal.value) : ''
+  goalNameInput.value = goal?.name?.trim() || '目标线'
   goalSeriesInput.value = goal?.series ?? 'primary'
   goalDirectionInput.value = goal?.direction ?? 'higher'
 }, { immediate: true })
@@ -403,8 +413,8 @@ const selectedGoalValue = computed(() => {
   const parsed = Number(input)
   return Number.isFinite(parsed) ? parsed : null
 })
-const goalUnit = computed(() => goalSeriesInput.value === 'secondary' ? props.config.secondaryUnit : props.config.primaryUnit)
 const activeGoalUnit = computed(() => props.config.goalLine?.series === 'secondary' ? props.config.secondaryUnit : props.config.primaryUnit)
+const activeGoalName = computed(() => props.config.goalLine?.name?.trim() || '目标线')
 const formattedGoalValue = computed(() => props.config.goalLine ? formatGoalLineValue(props.config.goalLine.value) : '')
 const goalSummary = computed(() => {
   const goal = props.config.goalLine
@@ -432,7 +442,7 @@ const goalSummary = computed(() => {
 function saveGoal(): void {
   const value = selectedGoalValue.value
   if (value === null) return
-  emit('save-goal', { value, series: goalSeriesInput.value, direction: goalDirectionInput.value })
+  emit('save-goal', { value, series: goalSeriesInput.value, direction: goalDirectionInput.value, name: goalNameInput.value.trim() || '目标线' })
 }
 
 watch(() => [props.config, props.focusedMetricId], () => { activeIndex.value = null })
@@ -661,6 +671,8 @@ const tooltipStyle = computed(() => {
 .trend-goal-status[data-status="missed"] strong { color: var(--accent-danger); }
 .trend-goal-status[data-status="at"] strong { color: var(--accent-primary); }
 .trend-goal-status.is-unavailable strong { color: var(--text-muted); }
+.trend-goal-zero-note { flex-basis: 100%; margin: 0; color: var(--text-muted); font-size: 10px; }
+.trend-goal-scope-note { margin: 0; color: var(--text-muted); font-size: 11px; }
 
 .legend-chip {
   display: inline-flex;

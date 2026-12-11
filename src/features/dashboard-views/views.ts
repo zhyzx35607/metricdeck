@@ -8,13 +8,14 @@ import {
 import type { SnapshotMetric } from '../csv-scorecards/snapshot'
 import { normalizeBusinessEventState, type BusinessEventState } from '../business-event-annotations/events'
 import type { MissingDatePolicy, MovingAverageWindow } from '../trend-smoothing/calculations'
-import { copyMetricTargets, isMetricTargetMap, type MetricTarget } from '../metric-targets/targets'
+import { copyMetricTargets, isMetricChartTypeMap, isMetricTargetMap, type MetricChartType, type MetricTarget } from '../metric-targets/targets'
 
 export interface DashboardFilters {
   dateColumn: string
   selectedMeasures: string[]
   derivedMeasures?: string[]
   metricTargets?: Record<string, MetricTarget>
+  chartTypes?: Record<string, MetricChartType>
   aggregation: Aggregation
   period: ReportingPeriod
   dimensionColumn?: string
@@ -162,6 +163,7 @@ function copyFilters(filters: DashboardFilters): DashboardFilters {
     selectedMeasures: [...filters.selectedMeasures],
     derivedMeasures: [...(filters.derivedMeasures ?? [])],
     ...(filters.metricTargets !== undefined ? { metricTargets: copyMetricTargets(filters.metricTargets) } : {}),
+    ...(filters.chartTypes !== undefined ? { chartTypes: { ...filters.chartTypes } } : {}),
     aggregation: filters.aggregation,
     period: filters.period,
     ...(filters.dimensionColumn !== undefined ? { dimensionColumn: filters.dimensionColumn } : {}),
@@ -205,6 +207,7 @@ function isFilters(value: unknown): value is DashboardFilters {
     Array.isArray(value.selectedMeasures) && value.selectedMeasures.every(item => typeof item === 'string') &&
     (value.derivedMeasures === undefined || (Array.isArray(value.derivedMeasures) && value.derivedMeasures.every(item => typeof item === 'string'))) &&
     (value.metricTargets === undefined || isMetricTargetMap(value.metricTargets)) &&
+    (value.chartTypes === undefined || isMetricChartTypeMap(value.chartTypes)) &&
     (value.aggregation === 'sum' || value.aggregation === 'count' || value.aggregation === 'average') &&
     (value.period === 7 || value.period === 30 || value.period === 90) &&
     (value.dimensionColumn === undefined || typeof value.dimensionColumn === 'string') &&

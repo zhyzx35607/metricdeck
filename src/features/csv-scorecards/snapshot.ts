@@ -3,6 +3,7 @@ import type { GoalPeriod, ImprovementDirection, MetricAggregation } from '../met
 import type { MonthlyTargetProgress } from '../monthly-targets/monthlyTarget'
 import type { MissingDatePolicy, MovingAverageWindow, SmoothedTrendPoint } from '../trend-smoothing/calculations'
 import type { BusinessEventState } from '../business-event-annotations/events'
+import { metricTargetDescription, metricTargetScale, type MetricChartType, type MetricTarget } from '../metric-targets/targets'
 import {
   businessEventBodyClass,
   businessEventExportScript,
@@ -52,6 +53,11 @@ export interface SnapshotMonthlyTarget {
   filterSummary?: string
 }
 
+export interface ScorecardChartOptions {
+  metricTargets?: Record<string, MetricTarget>
+  chartTypes?: Record<string, MetricChartType>
+}
+
 export function buildScorecardSnapshot(
   title: string,
   sourceName: string,
@@ -60,9 +66,16 @@ export function buildScorecardSnapshot(
   goals: SnapshotTargetGoal[] = [],
   monthlyTargets: SnapshotMonthlyTarget[] = [],
   businessEvents?: BusinessEventState,
-  smoothing: ScorecardSmoothing = { window: 0, missingDatePolicy: 'leave' }
+  smoothing: ScorecardSmoothing = { window: 0, missingDatePolicy: 'leave' },
+  options: ScorecardChartOptions = {}
 ): string {
   const cards = metrics.map(({ id, column, summary, chartTrend, currentValueMissing }, index) => {
+    const metricId = id ?? column
+    const target = options.metricTargets?.[metricId]
+    const targetDescription = target ? metricTargetDescription(target, (chartTrend ?? summary.trend).map(point => point.value), formatValue) : null
+    const targetStatus = target && targetDescription
+      ? `<section class="metric-target-status metric-target-${targetDescription.status}"><strong>${escapeHtml(targetDescription.label)}</strong><span>${escapeHtml(target.name)} · ${target.direction === 'higher' ? '至少' : '至多'} ${formatValue(target.value)}</span><p>${targetDescription.current === null ? '暂无有效数据' : `最新有效值 ${formatValue(targetDescription.current)}`} · ${escapeHtml(targetDescription.detail)}</p></section>`
+      : ''
     const current = currentValueMissing ? '暂无数据' : formatValue(summary.currentValue)
     const previous = summary.previousValue === null ? '无对比期数据' : formatValue(summary.previousValue)
     const change = summary.changePercent === null
@@ -76,8 +89,9 @@ export function buildScorecardSnapshot(
       <div class="metric-heading"><h2>${escapeHtml(column)}</h2><span>${aggregationLabel(aggregation)}</span></div>
       <p class="value">${current}</p>
       <p class="change">${escapeHtml(change)}</p>
+      ${targetStatus}
       <div class="comparison"><span>${escapeHtml(summary.previousLabel)}</span><strong>${escapeHtml(previous)}</strong></div>
-      ${renderChart(column, summary, chartTrend, aggregation, smoothing, businessEvents, [id ?? column, column], index)}
+      ${renderChart(column, summary, chartTrend, aggregation, smoothing, businessEvents, [metricId, column], index, target, options.chartTypes?.[metricId] ?? 'line')}
     </article>`
   }).join('\n')
   const goalCards = goals.map(goal => {
@@ -129,6 +143,7 @@ export function buildScorecardSnapshot(
     .change{color:#22d3ee;font-size:14px;font-weight:650;margin:0 0 15px}.comparison{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid #263b54;color:#91a4bd;font-size:10px}.comparison strong{color:#a9bad0;font-size:12px}
     .chart{width:100%;height:auto;display:block;margin-top:14px}.axis{stroke:#263b54;stroke-width:1}.line{fill:none;stroke:#22d3ee;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.moving-average-series{fill:none;stroke:#fbbf24;stroke-width:3;stroke-dasharray:7 5;stroke-linecap:round;stroke-linejoin:round}.dot{fill:#818cf8}.average-hit{fill:transparent;stroke:transparent;pointer-events:all}
     .chart-legend{display:flex;gap:14px;margin:8px 0 0;color:#91a4bd;font-size:10px}.chart-legend span{display:inline-flex;align-items:center;gap:6px}.chart-key{display:inline-block;width:18px;border-top:3px solid #22d3ee}.chart-key.average{border-top:3px dashed #fbbf24}
+    .metric-bar{fill:#22d3ee;opacity:.85}.metric-target-line{stroke:#fbbf24;stroke-width:2;stroke-dasharray:7 5}.metric-target-label{fill:#fbbf24;font-size:11px;font-weight:650;paint-order:stroke;stroke:#0f1c2f;stroke-width:4;stroke-linejoin:round}.metric-target-status{margin:14px 0;padding:12px;border:1px solid #475569;border-radius:8px;font-size:11px;line-height:1.6}.metric-target-status strong{display:block;color:#fbbf24}.metric-target-met strong,.metric-target-at strong{color:#34d399}.metric-target-status span{color:#a9bad0}.metric-target-status p{margin:4px 0 0;color:#cbd5e1}
     .chart-label{fill:#91a4bd;font-size:11px}.footer{margin-top:24px;color:#71839a;font-size:12px}
     .goal-snapshot{margin-top:24px}.goal-snapshot h2{font-size:19px}.goal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
     .goal-card{padding:18px;border:1px solid #263b54;border-radius:14px;background:rgba(15,28,47,.94)}.goal-card h3{margin:0;font-size:15px}.goal-period,.goal-method{margin:5px 0;color:#91a4bd;font-size:10px}
@@ -209,7 +224,9 @@ function renderChart(
   smoothing: ScorecardSmoothing,
   businessEvents: BusinessEventState | undefined,
   metricIds: string[],
-  chartIndex: number
+  chartIndex: number,
+  target: MetricTarget | undefined,
+  chartType: MetricChartType
 ): string {
   const points: ScorecardTrendPoint[] = chartTrend ?? summary.trend.map(point => ({
     date: point.label,
@@ -218,16 +235,21 @@ function renderChart(
     movingAverage: null,
     daysIncluded: 1
   }))
-  if (points.length === 0) return '<p class="prior">此日期范围内没有数据。</p>'
+  if (points.length === 0 && !target) return '<p class="prior">此日期范围内没有数据。</p>'
   const enabled = smoothing.window !== 0 && chartTrend !== undefined
   const values = points.flatMap(({ value, movingAverage }) => enabled ? [value, movingAverage] : [value])
     .filter((value): value is number => value !== null && Number.isFinite(value))
   const low = values.length ? Math.min(...values) : 0
   const high = values.length ? Math.max(...values) : 1
   const spread = high - low || Math.abs(high) || 1
+  const scale = target || chartType === 'bar'
+    ? metricTargetScale(values, target, chartType === 'bar')
+    : { y: (value: number) => 176 - ((value - low) / spread) * 136 }
+  const barWidth = Math.min(36, Math.max(1, 580 / Math.max(1, points.length) * .7))
   const coords = points.map((point, index) => {
-    const x = points.length === 1 ? 320 : 24 + (index / (points.length - 1)) * 592
-    const y = (value: number | null): number | null => value === null ? null : 158 - ((value - low) / spread) * 124
+    const x = chartType === 'bar' ? 30 + (index + .5) * 580 / points.length
+      : points.length === 1 ? 320 : 30 + (index / (points.length - 1)) * 580
+    const y = (value: number | null): number | null => value === null || !Number.isFinite(value) ? null : scale.y(value)
     return { x, rawY: y(point.value), averageY: y(enabled ? point.movingAverage : null) }
   })
   const line = snapshotPath(coords, 'rawY')
@@ -235,26 +257,31 @@ function renderChart(
   const legend = enabled
     ? `<div class="chart-legend"><span><i class="chart-key"></i>原始每日${aggregationLabel(aggregation)}</span><span><i class="chart-key average"></i>${smoothing.window} 日移动平均</span></div>`
     : ''
-  const start = points[0]!.label ?? points[0]!.date
-  const end = points.at(-1)!.label ?? points.at(-1)!.date
+  const start = points[0]?.label ?? points[0]?.date ?? ''
+  const end = points.at(-1)?.label ?? points.at(-1)?.date ?? ''
   const markers = renderBusinessEventMarkers(
     businessEvents,
     points.map((point, index) => ({ date: point.date, x: coords[index]!.x })),
-    { left: 24, right: 616 },
-    { top: 34, bottom: 158 },
+    { left: 30, right: 610 },
+    { top: 40, bottom: 176 },
     metricIds,
     chartIndex
   )
   const dots = coords.map((point, index) => {
     const value = points[index]!
     const title = snapshotTooltip(value, smoothing)
-    return `${point.rawY === null ? '' : `<circle class="dot" cx="${point.x}" cy="${point.rawY}" r="4"><title>${escapeHtml(title)}</title></circle>`}${point.averageY === null ? '' : `<circle class="average-hit" cx="${point.x}" cy="${point.averageY}" r="7"><title>${escapeHtml(title)}</title></circle>`}`
+    return `${chartType === 'bar' || point.rawY === null ? '' : `<circle class="dot" cx="${point.x}" cy="${point.rawY}" r="4"><title>${escapeHtml(title)}</title></circle>`}${point.averageY === null ? '' : `<circle class="average-hit" cx="${point.x}" cy="${point.averageY}" r="7"><title>${escapeHtml(title)}</title></circle>`}`
   }).join('')
-  return `${legend}<svg class="chart" viewBox="0 0 640 198" role="img" aria-label="${escapeHtml(column)} 趋势图">
-    <line class="axis" x1="24" y1="34" x2="616" y2="34"/><line class="axis" x1="24" y1="96" x2="616" y2="96"/><line class="axis" x1="24" y1="158" x2="616" y2="158"/>
-    <path class="line" d="${line}"/>${enabled ? `<path class="moving-average-series" d="${averageLine}"/>` : ''}${dots}${markers}
-    <text class="chart-label" x="24" y="188">${escapeHtml(start)}</text><text class="chart-label" x="616" y="188" text-anchor="end">${escapeHtml(end)}</text>
-  </svg>`
+  const series = chartType === 'bar'
+    ? coords.map((point, index) => point.rawY === null ? '' : `<rect class="metric-bar" x="${point.x - barWidth / 2}" y="${Math.min(point.rawY, scale.y(0))}" width="${barWidth}" height="${Math.max(1, Math.abs(point.rawY - scale.y(0)))}" rx="2"><title>${escapeHtml(snapshotTooltip(points[index]!, smoothing))}</title></rect>`).join('')
+    : `<path class="line" d="${line}"/>`
+  const targetLine = target ? `<g class="metric-target"><line class="metric-target-line" x1="30" y1="${scale.y(target.value)}" x2="610" y2="${scale.y(target.value)}"/><text class="metric-target-label" x="606" y="${scale.y(target.value) - 7}" text-anchor="end">${escapeHtml(target.name)} · ${target.direction === 'higher' ? '≥' : '≤'} ${formatValue(target.value)}</text></g>` : ''
+  const noData = coords.some(point => point.rawY !== null) ? '' : '<p class="prior">此日期范围内没有有效数据，暂无达标状态。</p>'
+  return `${legend}<svg class="chart" viewBox="0 0 640 220" role="img" aria-label="${escapeHtml(column)} 趋势图">
+    <line class="axis" x1="30" y1="40" x2="610" y2="40"/><line class="axis" x1="30" y1="108" x2="610" y2="108"/><line class="axis" x1="30" y1="176" x2="610" y2="176"/>
+    ${series}${enabled ? `<path class="moving-average-series" d="${averageLine}"/>` : ''}${dots}${markers}${targetLine}
+    <text class="chart-label" x="30" y="207">${escapeHtml(start)}</text><text class="chart-label" x="610" y="207" text-anchor="end">${escapeHtml(end)}</text>
+  </svg>${noData}`
 }
 
 function snapshotPath(
@@ -275,9 +302,9 @@ function snapshotPath(
 }
 
 function snapshotTooltip(point: ScorecardTrendPoint, smoothing: ScorecardSmoothing): string {
-  const original = point.value === null ? '缺失' : formatValue(point.value)
+  const original = point.value === null || !Number.isFinite(point.value) ? '缺失' : formatValue(point.value)
   if (!smoothing.window) return `${point.date} · 原值：${original}`
-  const average = point.movingAverage === null ? '暂无' : formatValue(point.movingAverage)
+  const average = point.movingAverage === null || !Number.isFinite(point.movingAverage) ? '暂无' : formatValue(point.movingAverage)
   return `${point.date} · 原值：${original} · ${smoothing.window} 日移动平均：${average} · 参与计算：${point.daysIncluded} 天`
 }
 
