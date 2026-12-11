@@ -105,4 +105,33 @@ describe('相对走势计算', () => {
     expect(disjoint.series[1]?.unavailableReason).toBe('基准日缺少有效数据，无法比较')
     expect(disjoint.series[1]?.points.every(({ value }) => value === null)).toBe(true)
   })
+
+  it('自动基准跳过缺失和非有限观测，但不回避零基准', () => {
+    const result = indexTrendSeries([
+      {
+        id: 'views', label: '浏览量', unit: '次',
+        observations: [
+          { date: '2026-12-10', value: 1000 },
+          { date: '2026-12-11', value: Infinity },
+          { date: '2026-12-12', value: null },
+          { date: '2026-12-13', value: 1200 },
+          { date: '2026-12-14', value: 1440 }
+        ]
+      },
+      {
+        id: 'orders', label: '订单量', unit: '单',
+        observations: [
+          { date: '2026-12-11', value: 10 },
+          { date: '2026-12-12', value: 9 },
+          { date: '2026-12-13', value: 0 },
+          { date: '2026-12-14', value: 8 }
+        ]
+      }
+    ])
+
+    expect(result.baselineDate).toBe('2026-12-13')
+    expect(result.series[0]?.points.slice(-2).map(({ value }) => value)).toEqual([100, 120])
+    expect(result.series[1]?.unavailableReason).toBe('基准值为零，无法比较')
+    expect(result.series[1]?.points.every(({ value }) => value === null)).toBe(true)
+  })
 })
