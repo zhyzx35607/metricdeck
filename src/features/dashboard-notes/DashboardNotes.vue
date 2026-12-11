@@ -111,7 +111,7 @@ watch(() => props.createAfterPresentation, async (request) => {
   openEditor()
   await nextTick()
   conclusionInput.value?.focus()
-}, { flush: 'post' })
+}, { flush: 'post', immediate: true })
 
 watch(() => props.dashboardId, dashboardId => {
   notes.value = loadDashboardNotes(dashboardId)

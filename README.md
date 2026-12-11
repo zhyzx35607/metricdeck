@@ -221,6 +221,12 @@ npm run build
 npm run test:e2e
 ```
 
+仅验证主仪表盘会议备注，覆盖退出演示后填写结论、负责人和后续行动、保存记录、刷新页面以及按时间查看历史。
+
+```bash
+npm run test:e2e:dashboard-notes
+```
+
 仅验证主仪表盘演示模式，覆盖全屏、方向键与按钮切换、筛选范围显示，以及退出后恢复原仪表盘和编辑状态。
 
 ```bash
@@ -257,7 +263,7 @@ npm run test:e2e -- e2e/monthly-targets.spec.ts
 npm run smoke:metric-targets
 ```
 
-Playwright 会自动启动本地 Vite 服务，默认使用 5173 端口。如果端口已被占用，可在命令前设置 `METRICDECK_TEST_PORT=41738`。若环境中没有默认 Chromium，可用 `METRICDECK_CHROMIUM_PATH` 指定浏览器可执行文件。GitHub Actions 使用 Node.js 22，依次执行 `npm ci`、`npm test`、`npm run lint`、`npm run build`、CSV 业务事件、主仪表盘趋势标注、指标阈值和 PDF 导出浏览器冒烟。
+Playwright 会自动启动本地 Vite 服务，默认使用 5173 端口。如果端口已被占用，可在命令前设置 `METRICDECK_TEST_PORT=41738`。若环境中没有默认 Chromium，可用 `METRICDECK_CHROMIUM_PATH` 指定浏览器可执行文件。GitHub Actions 使用 Node.js 22，依次执行 `npm ci`、`npm test`、`npm run lint`、`npm run build`，并运行会议备注、业务事件、主仪表盘趋势标注、指标阈值和 PDF 导出等真实浏览器冒烟。
 
 PDF 导出端到端冒烟通过真实 Chromium 页面创建示例仪表盘，设置日期范围和提醒级别筛选，选择趋势图与筛选后的提醒图表，再点击打印并使用 Chromium 打印引擎生成 PDF。Playwright 的 `page.pdf()` 生成实际 PDF 文件，Poppler 的 `pdftotext`、`pdfinfo` 和 `pdftocairo` 检查文件结构、页数、日期、指标名称、筛选后的提醒内容和矢量图表。运行该用例前请安装 Chromium 与 Poppler 工具。
 

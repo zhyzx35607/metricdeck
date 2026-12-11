@@ -21,7 +21,7 @@ export function loadDashboardNotes(dashboardId: string): DashboardNote[] {
     if (!Array.isArray(saved)) return []
     return saved
       .filter(isDashboardNote)
-      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+      .sort(compareDashboardNotes)
   } catch {
     return []
   }
@@ -32,7 +32,7 @@ export function saveDashboardNote(dashboardId: string, note: DashboardNote): Das
   if (!storage) throw new Error('浏览器存储不可用')
 
   const notes = [...loadDashboardNotes(dashboardId), note]
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+    .sort(compareDashboardNotes)
   storage.setItem(dashboardNotesStorageKey(dashboardId), JSON.stringify(notes))
   return notes
 }
@@ -51,4 +51,9 @@ function isDashboardNote(value: unknown): value is DashboardNote {
   return typeof note.id === 'string' && typeof note.createdAt === 'string' &&
     Number.isFinite(Date.parse(note.createdAt)) && typeof note.conclusion === 'string' &&
     typeof note.owner === 'string' && typeof note.nextActions === 'string'
+}
+
+function compareDashboardNotes(left: DashboardNote, right: DashboardNote): number {
+  const dateOrder = Date.parse(right.createdAt) - Date.parse(left.createdAt)
+  return dateOrder || right.id.localeCompare(left.id)
 }

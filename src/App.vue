@@ -284,7 +284,7 @@
           </KeepAlive>
 
           <section
-            v-if="!presentationMode && !cardPresentationMode"
+            v-show="!presentationMode && !cardPresentationMode"
             ref="dashboardNotesSection"
             class="dashboard-notes-section"
             data-snapshot-exclude
