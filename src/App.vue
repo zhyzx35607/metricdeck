@@ -42,13 +42,14 @@
               <span>当前筛选范围</span>{{ presentationScopeText }}
             </p>
 
-            <div v-if="!isPresentationActive" class="topbar-center-pills" data-snapshot-exclude>
+            <div v-if="!isPresentationActive" class="topbar-center-pills" role="group" aria-label="切换仪表盘场景" data-snapshot-exclude>
               <button
                 v-for="preset in quickScenarios"
                 :key="preset.id"
                 type="button"
                 class="scenario-tab"
                 :class="{ 'is-active': activeScenario === preset.id }"
+                :aria-pressed="activeScenario === preset.id"
                 :data-testid="`scenario-${preset.id}`"
                 @click="switchScenario(preset.id)"
               >
