@@ -541,6 +541,7 @@ let dashboardSnapshotMaxWaitTimer: ReturnType<typeof setTimeout> | undefined
 let comparisonNavigationInProgress = false
 let presentationDataIsolation = false
 let presentationExitInProgress = false
+let cardPresentationEditModeSnapshot: boolean | undefined
 let presentationFullscreenToggle: FullscreenToggle | undefined
 let presentationFullscreenRequest: Promise<void> | undefined
 const derivedMetricDefinitions = ref<DerivedMetricDefinition[]>(loadDerivedMetricDefinitions())
@@ -1397,6 +1398,8 @@ async function exitPresentation(): Promise<void> {
 
 async function enterCardPresentation(): Promise<void> {
   if (presentationMode.value || cardPresentationMode.value) return
+  cardPresentationEditModeSnapshot = editMode.value
+  editMode.value = false
   drawerOpen.value = false
   cardPresentationMode.value = true
   presentationFullscreenToggle = () => autoScaleStage.value?.toggleFullscreen()
@@ -1411,7 +1414,10 @@ async function exitCardPresentation(): Promise<void> {
   if (presentationFullscreenActive.value || (typeof document !== 'undefined' && document.fullscreenElement)) {
     await presentationFullscreenToggle?.()
   }
+  const restoreEditMode = cardPresentationEditModeSnapshot
+  cardPresentationEditModeSnapshot = undefined
   cardPresentationMode.value = false
+  if (restoreEditMode !== undefined) editMode.value = restoreEditMode
   drawerOpen.value = false
   await nextTick()
   presentationEndedSignal.value += 1
