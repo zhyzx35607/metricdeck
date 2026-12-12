@@ -59,7 +59,7 @@ async function routeRequest(request, response, pathname) {
   if (request.method === 'GET') {
     const record = readShare(id)
     if (!record) {
-      sendJson(response, 404, { error: 'share-not-found' })
+      sendJson(response, 200, { snapshot: null })
       return
     }
     sendJson(response, 200, { snapshot: record.snapshot })
@@ -136,6 +136,8 @@ function isShareSnapshot(value) {
     Array.isArray(value.layout) && isRecord(value.filters) &&
     Array.isArray(value.filters.selectedMetricIds) &&
     value.filters.selectedMetricIds.every(metricId => typeof metricId === 'string') &&
+    (value.filters.derivedDateRange === undefined || isRecord(value.filters.derivedDateRange) &&
+      typeof value.filters.derivedDateRange.startDate === 'string' && typeof value.filters.derivedDateRange.endDate === 'string') &&
     (value.filters.focusedTrendMetricId === undefined || typeof value.filters.focusedTrendMetricId === 'string') &&
     (value.filters.focusedBusinessEventId === undefined || typeof value.filters.focusedBusinessEventId === 'string'))
 }
@@ -195,7 +197,7 @@ function shareFilePath(id) {
 }
 
 function storageDirectory() {
-  return path.resolve(process.cwd(), '.metricdeck-share-data')
+  return path.resolve(process.env.METRICDECK_SHARE_DATA_DIR || '.metricdeck-share-data')
 }
 
 function sendJson(response, statusCode, value) {
