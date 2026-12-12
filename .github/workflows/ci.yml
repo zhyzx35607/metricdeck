@@ -48,6 +48,9 @@ jobs:
       - name: Verify dashboard display mode in Chromium
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-display-mode.spec.ts
 
+      - name: 验证仪表盘筛选预设创建、切换与重载
+        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-filter-presets.spec.ts
+
       - name: Upload dashboard display mode browser results
         if: always()
         uses: actions/upload-artifact@v4
