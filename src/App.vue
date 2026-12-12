@@ -7,7 +7,7 @@
     <main v-else-if="dashboardShareRoute" class="snapshot-unavailable" data-testid="dashboard-share-unavailable">
       <h1>此只读分享链接无效或已撤销</h1>
       <p>请向发布者索取有效的仪表盘分享链接。</p>
-      <a href="#">返回 MetricDeck</a>
+      <a :href="appBaseUrl">返回 MetricDeck</a>
     </main>
     <CsvScorecards v-else-if="csvScorecardsOpen" :derived-metrics="derivedViewMetrics" @close="closeCsvScorecards" />
     <DashboardComparison
@@ -280,7 +280,7 @@
           </section>
 
           <KeepAlive>
-            <LayoutEditor :key="String(dataset.id)" ref="layoutEditor" :editing="layoutEditorEditing" :scenario="String(dataset.id)">
+            <LayoutEditor :key="String(dataset.id)" ref="layoutEditor" :editing="editMode" :scenario="String(dataset.id)">
               <template #default="{ kind }">
                 <component :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" @clear-focus="focusedTrendMetricId = ''" @save-goal="saveTrendGoal" />
               </template>
@@ -479,6 +479,7 @@ import {
   triggerFileDownload
 } from './utils/snapshot'
 
+const appBaseUrl = import.meta.env.BASE_URL
 const derivedMetricStorageKey = 'metricdeck.derived-metrics.v1'
 const derivedDateRangeStorageKey = 'metricdeck.derived-date-ranges.v1'
 const businessEventStorageKey = 'metricdeck.business-events.v1'
