@@ -1100,17 +1100,19 @@ function reportDateRange(): string {
 }
 
 function createDashboardShareDraft(): DashboardShareSnapshotDraft {
+  const shareDataset = JSON.parse(JSON.stringify(dataset.value)) as DashboardDataset
+  const rangedDerivedMetrics = new Map(scenarioDerivedMetrics.value.map(metric => [metric.id, metric]))
+  shareDataset.kpis = shareDataset.kpis.map(metric => rangedDerivedMetrics.get(metric.id) ?? metric)
+  shareDataset.trend = JSON.parse(JSON.stringify(displayedTrend.value)) as TrendSeriesConfig
   return {
     dateRange: reportDateRange(),
     refreshStatus: liveStreamEnabled.value ? streamStatus.value : 'static',
-    dataset: {
-      ...JSON.parse(JSON.stringify(dataset.value)) as DashboardDataset,
-      trend: JSON.parse(JSON.stringify(displayedTrend.value)) as TrendSeriesConfig
-    },
+    dataset: shareDataset,
     theme: themeMode.value,
     layout: layoutEditor.value?.getLayout() ?? defaultLayout(String(dataset.value.id)),
     filters: {
       selectedMetricIds: dataset.value.kpis.map(metric => metric.id),
+      ...(hasDerivedDateRange.value ? { derivedDateRange: { ...activeDerivedDateRange.value } } : {}),
       ...(focusedTrendMetricId.value ? { focusedTrendMetricId: focusedTrendMetricId.value } : {}),
       ...(focusedBusinessEventId.value ? { focusedBusinessEventId: focusedBusinessEventId.value } : {})
     }

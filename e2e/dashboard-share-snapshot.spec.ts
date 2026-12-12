@@ -1,9 +1,24 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import type { DashboardDataset } from '../src/types/dashboard'
 import type { DashboardShareSnapshot } from '../src/features/dashboard-share-snapshot/snapshot'
 
+function monitorBrowser(page: Page) {
+  const consoleErrors: string[] = []
+  const pageErrors: string[] = []
+  const serverErrors: number[] = []
+  page.on('console', message => {
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
+  page.on('pageerror', error => pageErrors.push(error.message))
+  page.on('response', response => {
+    if (response.status() >= 500) serverErrors.push(response.status())
+  })
+  return { consoleErrors, pageErrors, serverErrors }
+}
+
 test('真实指标可创建、复制、只读访问并撤销分享链接', async ({ page, browser }) => {
   test.setTimeout(90_000)
+  const managerErrors = monitorBrowser(page)
   await page.goto('/')
   await page.getByTestId('scenario-revenue-example').click()
 
@@ -59,7 +74,7 @@ test('真实指标可创建、复制、只读访问并撤销分享链接', async
   expect(apiResult.status).toBe(200)
   const published = (apiResult.body as { snapshot: DashboardShareSnapshot }).snapshot
   expect(published.id).toBe(shareId)
-  expect(published.filters.selectedMetricIds).toEqual(expect.arrayContaining(['metric-revenue', 'metric-orders']))
+  expect(published.filters.selectedMetricIds).toEqual(dataset.kpis.map(metric => metric.id))
   expect(published.filters.focusedBusinessEventId).toBe(
     published.dataset.businessEvents?.events.find(event => event.title === '年末促销')?.id
   )
@@ -67,16 +82,24 @@ test('真实指标可创建、复制、只读访问并撤销分享链接', async
   const recipientContext = await browser.newContext()
   try {
     const recipient = await recipientContext.newPage()
+    const recipientErrors = monitorBrowser(recipient)
     await recipient.goto(shareUrl)
 
     const report = recipient.getByTestId('dashboard-share-view')
     await expect(report).toBeVisible()
     await expect(report).toContainText('Northstar 收入与成本目标')
     await expect(recipient.getByTestId('dashboard-share-date-range')).toContainText('2026-12-02 至 2026-12-06')
+    const filters = recipient.getByTestId('dashboard-share-filters')
+    await expect(filters).toContainText('2026-12-02 至 2026-12-06')
+    await expect(filters).toContainText(published.dataset.kpis.map(metric => metric.label).join('、'))
+    await expect(filters).toContainText('全部趋势')
+    await expect(filters).toContainText('年末促销')
     await expect(recipient.getByTestId('dashboard-share-metric-metric-revenue')).toContainText('720,000')
     await expect(recipient.getByTestId('dashboard-share-metric-metric-orders')).toContainText('8,000')
+    await expect(recipient.locator('[data-testid^="dashboard-share-metric-"]')).toHaveCount(published.filters.selectedMetricIds.length)
     await expect(recipient.getByTestId('dashboard-share-events')).toContainText('年末促销')
     await expect(recipient.getByTestId('dashboard-share-event-marker')).toHaveCount(1)
+    await expect(recipient.locator('.trend-chart')).toBeVisible()
     await expect(recipient.locator('.trend-chart polyline.primary-line')).toBeVisible()
     await expect(recipient.locator('.report-footer')).toContainText('数据更新时间 2026-12-08T21:00:00Z')
     await expect(recipient.locator('[data-testid^="dashboard-share-card-"]')).toHaveCount(published.layout.length)
@@ -84,14 +107,16 @@ test('真实指标可创建、复制、只读访问并撤销分享链接', async
     await expect(recipient.getByTestId('edit-mode-toggle')).toHaveCount(0)
 
     await page.getByTestId('dashboard-snapshot-revoke').click()
-    const revokedResult = await page.evaluate(async id => {
+    await expect.poll(() => page.evaluate(async id => {
       const response = await fetch(`/api/dashboard-shares/${encodeURIComponent(id)}`)
-      return response.status
-    }, shareId)
-    expect(revokedResult).toBe(404)
+      return { status: response.status, body: await response.json() }
+    }, shareId)).toEqual({ status: 200, body: { snapshot: null } })
 
     await recipient.reload()
     await expect(recipient.getByTestId('dashboard-share-unavailable')).toBeVisible()
+    expect([...managerErrors.consoleErrors, ...recipientErrors.consoleErrors]).toEqual([])
+    expect([...managerErrors.pageErrors, ...recipientErrors.pageErrors]).toEqual([])
+    expect([...managerErrors.serverErrors, ...recipientErrors.serverErrors]).toEqual([])
   } finally {
     await recipientContext.close()
   }

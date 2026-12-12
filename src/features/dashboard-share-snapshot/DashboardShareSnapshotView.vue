@@ -26,11 +26,44 @@
             <dd data-testid="dashboard-share-generated-at">{{ formatDateTime(snapshot.generatedAt) }}</dd>
           </div>
           <div>
+            <dt>数据更新时间</dt>
+            <dd data-testid="dashboard-share-updated-at">{{ formatDateTime(dataset.updatedAt) }}</dd>
+          </div>
+          <div>
             <dt>数据刷新状态</dt>
-            <dd data-testid="dashboard-share-refresh-status">{{ refreshStatusLabel }}</dd>
+            <dd class="refresh-state" :data-status="snapshot.refreshStatus ?? 'static'" data-testid="dashboard-share-refresh-status">{{ refreshStatusLabel }}</dd>
           </div>
         </dl>
       </header>
+
+      <section class="filter-summary" aria-label="当前筛选条件" data-testid="dashboard-share-filters">
+        <div class="filter-heading">
+          <h2>快照筛选</h2>
+          <p>按发布时保存的范围和筛选条件只读展示。</p>
+        </div>
+        <dl class="filter-list">
+          <div>
+            <dt>数据范围</dt>
+            <dd>{{ snapshot.dateRange }}</dd>
+          </div>
+          <div>
+            <dt>趋势日期范围</dt>
+            <dd>{{ derivedDateRangeLabel }}</dd>
+          </div>
+          <div>
+            <dt>指标</dt>
+            <dd>{{ selectedMetricNames.join('、') || '未选择指标' }}</dd>
+          </div>
+          <div>
+            <dt>趋势聚焦</dt>
+            <dd>{{ trendFilterLabel }}</dd>
+          </div>
+          <div>
+            <dt>事件聚焦</dt>
+            <dd>{{ eventFilterLabel }}</dd>
+          </div>
+        </dl>
+      </section>
 
       <section class="metric-strip" aria-label="快照指标">
         <article v-for="metric in visibleMetrics" :key="metric.id" class="metric-card" :data-testid="`dashboard-share-metric-${metric.id}`">
@@ -157,6 +190,12 @@ const visibleMetrics = computed(() => {
   const selected = new Set(props.snapshot.filters.selectedMetricIds)
   return dataset.value.kpis.filter(metric => selected.has(metric.id))
 })
+const selectedMetricNames = computed(() => visibleMetrics.value.map(metric => metric.label))
+const derivedDateRangeLabel = computed(() => {
+  const range = props.snapshot.filters.derivedDateRange
+  if (!range || (!range.startDate && !range.endDate)) return '未筛选'
+  return `${range.startDate || '不限'} 至 ${range.endDate || '不限'}`
+})
 const eventState = computed(() => normalizeBusinessEventState(dataset.value.businessEvents))
 const visibleEvents = computed(() => {
   const events = eventState.value.hidden ? [] : eventState.value.events
@@ -164,6 +203,16 @@ const visibleEvents = computed(() => {
   return focused ? events.filter(event => event.id === focused) : events
 })
 const focusedBusinessEvent = computed(() => visibleEvents.value.find(event => event.id === props.snapshot.filters.focusedBusinessEventId))
+const trendFilterLabel = computed(() => {
+  const metricId = props.snapshot.filters.focusedTrendMetricId
+  if (!metricId) return '全部趋势'
+  return dataset.value.kpis.find(metric => metric.id === metricId)?.label ?? '所选趋势指标不可用'
+})
+const eventFilterLabel = computed(() => {
+  const eventId = props.snapshot.filters.focusedBusinessEventId
+  if (!eventId) return '全部事件'
+  return eventState.value.events.find(event => event.id === eventId)?.title ?? '所选事件不可用'
+})
 const layoutCards = computed(() => [...props.snapshot.layout].sort((a, b) => a.y - b.y || a.x - b.x))
 const trendMetricIds = computed(() => [
   dataset.value.kpis.find(metric => metric.label === dataset.value.trend.primaryLabel)?.id ?? 'trend-primary',
@@ -316,10 +365,21 @@ function safeFilename(value: string): string { return value.replace(/[\\/:*?"<>|
 h1,h2,h3,p { margin-top: 0; }
 h1 { margin-bottom: 6px; font-size: clamp(25px, 3vw, 38px); line-height: 1.15; }
 .subtitle { margin: 0; color: var(--report-muted); }
-.snapshot-meta { display: flex; gap: 22px; margin: 0; padding: 12px 15px; border: 1px solid var(--report-border); border-radius: 10px; background: var(--report-panel); }
+.snapshot-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin: 0; padding: 12px 15px; border: 1px solid var(--report-border); border-radius: 10px; background: var(--report-panel); }
 .snapshot-meta div { min-width: 120px; }
 .snapshot-meta dt { color: var(--report-muted); font-size: 11px; }
-.snapshot-meta dd { margin: 4px 0 0; font-size: 13px; font-weight: 650; }
+.snapshot-meta dd { margin: 4px 0 0; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.snapshot-meta .refresh-state { display: inline-flex; align-items: center; gap: 6px; }
+.refresh-state::before { width: 7px; height: 7px; border-radius: 50%; background: var(--report-muted); content: ''; }
+.refresh-state[data-status='live']::before { background: #34d399; }.refresh-state[data-status='connecting']::before { background: #fbbf24; }.refresh-state[data-status='fallback']::before,.refresh-state[data-status='stopped']::before { background: #fb7185; }
+.filter-summary { display: grid; gap: 12px; margin: 0 0 18px; padding: 15px 17px; border: 1px solid var(--report-border); border-radius: 11px; background: var(--report-panel); }
+.filter-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.filter-heading h2 { margin: 0; font-size: 14px; }
+.filter-heading p { margin: 0; color: var(--report-muted); font-size: 11px; }
+.filter-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 18px; margin: 0; }
+.filter-list div { display: grid; gap: 3px; min-width: 0; }
+.filter-list dt { color: var(--report-muted); font-size: 10px; }
+.filter-list dd { margin: 0; overflow-wrap: anywhere; font-size: 11px; font-weight: 650; }
 .metric-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin: 0 0 18px; }
 .metric-card,.trend-panel,.events-panel,.saved-card { border: 1px solid var(--report-border); border-radius: 11px; background: var(--report-panel); }
 .metric-card { display: grid; gap: 5px; padding: 14px 16px; }
@@ -344,6 +404,6 @@ h1 { margin-bottom: 6px; font-size: clamp(25px, 3vw, 38px); line-height: 1.15; }
 .saved-layout { display: grid; gap: 10px; }.saved-card { min-width: 0; padding: 12px; overflow: hidden; }.saved-card h3 { margin: 0 0 8px; color: var(--report-primary); font-size: 12px; }
 .compact-list { display: grid; gap: 6px; color: var(--report-muted); font-size: 10px; }.compact-list > div { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--report-border); padding-bottom: 4px; }.compact-list strong { color: var(--report-text); text-align: right; }.mini-trend { display: flex; flex-direction: column; gap: 8px; color: var(--report-muted); font-size: 10px; }.mini-trend strong { color: var(--report-text); font-size: 16px; }
 .empty-note { margin: 0; color: var(--report-muted); font-size: 12px; }.report-footer { margin-top: 20px; color: var(--report-muted); font-size: 10px; text-align: right; }.action-status { position: fixed; right: 16px; bottom: 12px; margin: 0; padding: 8px 12px; border-radius: 6px; background: var(--report-panel); color: var(--report-text); font-size: 12px; }
-@media (max-width: 740px) { .report-heading { flex-direction: column; }.snapshot-meta { width: 100%; justify-content: space-between; gap: 8px; }.snapshot-meta div { min-width: 0; }.toolbar-actions { gap: 5px; }.toolbar-actions button { padding: 7px 8px; font-size: 11px; }.report-content { padding: 24px 14px 36px; }.share-toolbar { padding: 10px 14px; }.layout-section { overflow-x: auto; }.saved-layout { min-width: 760px; } }
+@media (max-width: 740px) { .report-heading { flex-direction: column; }.snapshot-meta { width: 100%; gap: 8px 12px; }.snapshot-meta div { min-width: 0; }.filter-heading { align-items: flex-start; flex-direction: column; gap: 4px; }.filter-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }.toolbar-actions { gap: 5px; }.toolbar-actions button { padding: 7px 8px; font-size: 11px; }.report-content { padding: 24px 14px 36px; }.share-toolbar { padding: 10px 14px; }.layout-section { overflow-x: auto; }.saved-layout { min-width: 760px; } }
 @media print { .share-toolbar,.action-status { display: none !important; }.share-report { min-height: auto; print-color-adjust: exact; -webkit-print-color-adjust: exact; }.report-content { max-width: none; padding: 0; }.report-heading,.metric-strip,.trend-panel,.events-panel,.saved-card { break-inside: avoid; }.saved-layout { grid-template-rows: repeat(6,minmax(60px,auto)) !important; }.report-footer { margin-top: 12px; } }
 </style>

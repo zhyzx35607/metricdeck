@@ -4,6 +4,8 @@ import { parseLayout, type LayoutCard } from '../../utils/layout'
 export interface DashboardShareFilters {
   /** Metric IDs included in the current dashboard view. */
   selectedMetricIds: string[]
+  /** Date window used to calculate derived metrics on the dashboard. */
+  derivedDateRange?: { startDate: string; endDate: string }
   /** An optional focused trend metric, when the trend has been narrowed to one series. */
   focusedTrendMetricId?: string
   /** An optional event used to narrow the trend to its date window. */
@@ -58,6 +60,7 @@ export function createDashboardShareSnapshot(
     layout: parseLayout(draft.layout),
     filters: {
       selectedMetricIds: [...new Set(metricIds)],
+      ...(draft.filters?.derivedDateRange ? { derivedDateRange: { ...draft.filters.derivedDateRange } } : {}),
       ...(draft.filters?.focusedTrendMetricId ? { focusedTrendMetricId: draft.filters.focusedTrendMetricId } : {}),
       ...(draft.filters?.focusedBusinessEventId ? { focusedBusinessEventId: draft.filters.focusedBusinessEventId } : {})
     }
@@ -86,6 +89,8 @@ export function isDashboardShareSnapshot(value: unknown): value is DashboardShar
   const filters = value.filters
   if (!isRecord(filters) || !Array.isArray(filters.selectedMetricIds) ||
     !filters.selectedMetricIds.every(item => typeof item === 'string') ||
+    (filters.derivedDateRange !== undefined && (!isRecord(filters.derivedDateRange) ||
+      typeof filters.derivedDateRange.startDate !== 'string' || typeof filters.derivedDateRange.endDate !== 'string')) ||
     (filters.focusedTrendMetricId !== undefined && typeof filters.focusedTrendMetricId !== 'string') ||
     (filters.focusedBusinessEventId !== undefined && typeof filters.focusedBusinessEventId !== 'string')) return false
 
