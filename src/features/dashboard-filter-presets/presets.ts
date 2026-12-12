@@ -1,4 +1,5 @@
 import type { DashboardFilters } from '../dashboard-views/views'
+import { copyMetricTargets, isMetricChartTypeMap, isMetricTargetMap } from '../metric-targets/targets'
 
 export interface DashboardFilterPreset {
   id: string
@@ -98,6 +99,8 @@ function copyFilters(filters: DashboardFilters): DashboardFilters {
     ...filters,
     selectedMeasures: [...filters.selectedMeasures],
     ...(filters.derivedMeasures ? { derivedMeasures: [...filters.derivedMeasures] } : {}),
+    ...(filters.metricTargets !== undefined ? { metricTargets: copyMetricTargets(filters.metricTargets) } : {}),
+    ...(filters.chartTypes !== undefined ? { chartTypes: { ...filters.chartTypes } } : {}),
     ...(filters.monthlyTarget ? { monthlyTarget: { ...filters.monthlyTarget } } : {})
   }
 }
@@ -116,6 +119,8 @@ function isDashboardFilters(value: unknown): value is DashboardFilters {
   return typeof value.dateColumn === 'string' &&
     Array.isArray(value.selectedMeasures) && value.selectedMeasures.every(item => typeof item === 'string') &&
     (value.derivedMeasures === undefined || (Array.isArray(value.derivedMeasures) && value.derivedMeasures.every(item => typeof item === 'string'))) &&
+    (value.metricTargets === undefined || isMetricTargetMap(value.metricTargets)) &&
+    (value.chartTypes === undefined || isMetricChartTypeMap(value.chartTypes)) &&
     (value.aggregation === 'sum' || value.aggregation === 'count' || value.aggregation === 'average') &&
     (value.period === 7 || value.period === 30 || value.period === 90) &&
     (value.dimensionColumn === undefined || typeof value.dimensionColumn === 'string') &&
