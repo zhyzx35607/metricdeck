@@ -12,8 +12,16 @@ test('真实指标可创建、复制、只读访问并撤销分享链接', async
   const editor = page.getByTestId('json-editor-textarea')
   const dataset = JSON.parse(await editor.inputValue()) as DashboardDataset
   const dates = Array.from({ length: 8 }, (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`)
+  const revenueMetric = dataset.kpis.find(metric => metric.id === 'metric-revenue')
+  const ordersMetric = dataset.kpis.find(metric => metric.id === 'metric-orders')
+  expect(revenueMetric?.sparkline).toHaveLength(dates.length)
+  expect(ordersMetric?.sparkline).toHaveLength(dates.length)
   dataset.updatedAt = '2026-12-08T21:00:00Z'
-  dataset.trend.points = dataset.trend.points.map((point, index) => ({ ...point, timestamp: dates[index]! }))
+  dataset.trend.points = dates.map((timestamp, index) => ({
+    timestamp,
+    primary: revenueMetric!.sparkline[index]!,
+    secondary: ordersMetric!.sparkline[index]!
+  }))
   await editor.fill(JSON.stringify(dataset, null, 2))
   await page.getByTestId('apply-json-btn').click()
 
@@ -39,7 +47,9 @@ test('真实指标可创建、复制、只读访问并撤销分享链接', async
 
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.getByTestId('dashboard-snapshot-copy-link').click()
-  await expect(page.getByTestId('dashboard-snapshot-panel').getByRole('status')).toContainText('已复制')
+  await expect(
+    page.getByTestId('dashboard-snapshot-panel').getByRole('status').filter({ hasText: '分享链接已复制。' })
+  ).toHaveText('分享链接已复制。')
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(shareUrl)
 
   const apiResult = await page.evaluate(async id => {

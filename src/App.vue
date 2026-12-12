@@ -7,7 +7,7 @@
     <main v-else-if="dashboardShareRoute" class="snapshot-unavailable" data-testid="dashboard-share-unavailable">
       <h1>此只读分享链接无效或已撤销</h1>
       <p>请向发布者索取有效的仪表盘分享链接。</p>
-      <a href="#">返回 MetricDeck</a>
+      <a :href="appBaseUrl">返回 MetricDeck</a>
     </main>
     <CsvScorecards v-else-if="csvScorecardsOpen" :derived-metrics="derivedViewMetrics" @close="closeCsvScorecards" />
     <DashboardComparison
@@ -42,13 +42,14 @@
               <span>当前筛选范围</span>{{ presentationScopeText }}
             </p>
 
-            <div v-if="!isPresentationActive" class="topbar-center-pills" data-snapshot-exclude>
+            <div v-if="!isPresentationActive" class="topbar-center-pills" role="group" aria-label="切换仪表盘场景" data-snapshot-exclude>
               <button
                 v-for="preset in quickScenarios"
                 :key="preset.id"
                 type="button"
                 class="scenario-tab"
                 :class="{ 'is-active': activeScenario === preset.id }"
+                :aria-pressed="activeScenario === preset.id"
                 :data-testid="`scenario-${preset.id}`"
                 @click="switchScenario(preset.id)"
               >
@@ -280,7 +281,7 @@
           </section>
 
           <KeepAlive>
-            <LayoutEditor :key="String(dataset.id)" ref="layoutEditor" :editing="layoutEditorEditing" :scenario="String(dataset.id)">
+            <LayoutEditor :key="String(dataset.id)" ref="layoutEditor" :editing="editMode" :scenario="String(dataset.id)">
               <template #default="{ kind }">
                 <component :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" @clear-focus="focusedTrendMetricId = ''" @save-goal="saveTrendGoal" />
               </template>
@@ -479,6 +480,7 @@ import {
   triggerFileDownload
 } from './utils/snapshot'
 
+const appBaseUrl = import.meta.env.BASE_URL
 const derivedMetricStorageKey = 'metricdeck.derived-metrics.v1'
 const derivedDateRangeStorageKey = 'metricdeck.derived-date-ranges.v1'
 const businessEventStorageKey = 'metricdeck.business-events.v1'
@@ -539,6 +541,7 @@ let dashboardSnapshotMaxWaitTimer: ReturnType<typeof setTimeout> | undefined
 let comparisonNavigationInProgress = false
 let presentationDataIsolation = false
 let presentationExitInProgress = false
+let cardPresentationEditModeSnapshot: boolean | undefined
 let presentationFullscreenToggle: FullscreenToggle | undefined
 let presentationFullscreenRequest: Promise<void> | undefined
 const derivedMetricDefinitions = ref<DerivedMetricDefinition[]>(loadDerivedMetricDefinitions())
@@ -1395,6 +1398,8 @@ async function exitPresentation(): Promise<void> {
 
 async function enterCardPresentation(): Promise<void> {
   if (presentationMode.value || cardPresentationMode.value) return
+  cardPresentationEditModeSnapshot = editMode.value
+  editMode.value = false
   drawerOpen.value = false
   cardPresentationMode.value = true
   presentationFullscreenToggle = () => autoScaleStage.value?.toggleFullscreen()
@@ -1409,7 +1414,10 @@ async function exitCardPresentation(): Promise<void> {
   if (presentationFullscreenActive.value || (typeof document !== 'undefined' && document.fullscreenElement)) {
     await presentationFullscreenToggle?.()
   }
+  const restoreEditMode = cardPresentationEditModeSnapshot
+  cardPresentationEditModeSnapshot = undefined
   cardPresentationMode.value = false
+  if (restoreEditMode !== undefined) editMode.value = restoreEditMode
   drawerOpen.value = false
   await nextTick()
   presentationEndedSignal.value += 1

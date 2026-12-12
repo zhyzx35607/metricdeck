@@ -4,14 +4,10 @@ import MetricGoalPanel from '../src/features/metric-goals/ui/MetricGoalPanel.vue
 
 describe('指标目标设置面板', () => {
   it('用累计指标的本期增量建议周/月目标', async () => {
-    const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`)
-    const daysSinceMonday = (today.getUTCDay() + 6) % 7
-    const weekStart = today.getTime() - daysSinceMonday * 24 * 60 * 60 * 1000
-    const monthStart = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)
-    const baselineDate = new Date(Math.min(weekStart, monthStart) - 24 * 60 * 60 * 1000)
+    const asOfDate = '2026-12-12'
     const observations = [
-      { date: baselineDate.toISOString().slice(0, 10), value: 900 },
-      { date: today.toISOString().slice(0, 10), value: 1000 }
+      { date: '2026-11-30', value: 900 },
+      { date: asOfDate, value: 1000 }
     ]
     const panel = mount(MetricGoalPanel, {
       props: {
@@ -21,6 +17,7 @@ describe('指标目标设置面板', () => {
         currentValue: 1000,
         observations,
         cumulative: true,
+        asOfDate,
         goals: []
       }
     })
