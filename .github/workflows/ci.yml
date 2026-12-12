@@ -98,6 +98,9 @@ jobs:
       - name: Verify dashboard PDF export in Chromium
         run: npm run test:e2e -- e2e/dashboard-pdf-export.spec.ts
 
+      - name: 验证只读仪表盘分享、复制与撤销
+        run: npm run test:e2e -- e2e/dashboard-share-snapshot.spec.ts
+
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: actions/upload-pages-artifact@v3

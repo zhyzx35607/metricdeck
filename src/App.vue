@@ -1,6 +1,9 @@
 <template>
   <div class="metricdeck-root" :data-theme="dashboardShareSnapshot?.theme ?? themeMode"><slot name="compat" />
     <DashboardShareSnapshotView v-if="dashboardShareRoute && dashboardShareSnapshot" :snapshot="dashboardShareSnapshot" />
+    <main v-else-if="dashboardShareRoute && dashboardShareLoading" class="snapshot-unavailable" data-testid="dashboard-share-loading">
+      <h1>正在加载只读仪表盘</h1>
+    </main>
     <main v-else-if="dashboardShareRoute" class="snapshot-unavailable" data-testid="dashboard-share-unavailable">
       <h1>此只读分享链接无效或已撤销</h1>
       <p>请向发布者索取有效的仪表盘分享链接。</p>
@@ -362,13 +365,14 @@
       <SnapshotPanel
         :draft="dashboardShareDraft"
         :snapshots="dashboardShareSnapshots"
+        :busy-action="dashboardShareBusyAction"
+        :status-message="dashboardShareMessage"
         @publish="publishDashboardShareSnapshot"
         @update="updateDashboardShareSnapshot"
         @duplicate="duplicateDashboardShareSnapshot"
         @revoke="revokeDashboardShareSnapshot"
         @close="dashboardSnapshotDialog?.close()"
       />
-      <p v-if="dashboardShareMessage" class="dashboard-snapshot-message" role="status">{{ dashboardShareMessage }}</p>
     </dialog>
     <LiveStudioDrawer
       :open="drawerOpen"
@@ -438,13 +442,15 @@ import DashboardPdfExport, { type DashboardPdfChart } from './features/dashboard
 import SnapshotPanel from './features/dashboard-share-snapshot/SnapshotPanel.vue'
 import DashboardShareSnapshotView from './features/dashboard-share-snapshot/DashboardShareSnapshotView.vue'
 import {
-  deserializeDashboardShareSnapshot,
-  loadDashboardShareSnapshots,
-  revokeDashboardShareSnapshot as revokeStoredDashboardShareSnapshot,
-  saveDashboardShareSnapshot,
+  dashboardShareIdFromUrl,
+  loadManagedDashboardShares,
+  publishDashboardShare,
+  readDashboardShare,
+  revokeDashboardShare,
+  updateDashboardShare,
   type DashboardShareSnapshot,
   type DashboardShareSnapshotDraft
-} from './features/dashboard-share-snapshot/snapshot'
+} from './features/dashboard-sharing/share'
 import BusinessEventEditor from './features/business-event-annotations/BusinessEventEditor.vue'
 import BusinessEventDetails from './features/business-event-annotations/BusinessEventDetails.vue'
 import { isBusinessEventDate, normalizeBusinessEventState, type BusinessEvent, type BusinessEventState } from './features/business-event-annotations/events'
@@ -567,14 +573,15 @@ const filteredSourceDataset = computed(() => {
 })
 const derivedDatasetForRange = computed(() => withDerivedMetrics(filteredSourceDataset.value, derivedMetricDefinitions.value))
 const dashboardShareRoute = ref(typeof window !== 'undefined' && window.location.hash.startsWith('#dashboard-share='))
-const dashboardShareSnapshot = ref<DashboardShareSnapshot | null>(dashboardShareRoute.value && typeof window !== 'undefined'
-  ? deserializeDashboardShareSnapshot(window.location.hash)
-  : null)
-const dashboardShareSnapshots = ref<DashboardShareSnapshot[]>(loadDashboardShareSnapshots())
+const dashboardShareSnapshot = ref<DashboardShareSnapshot | null>(null)
+const dashboardShareLoading = ref(dashboardShareRoute.value)
+const dashboardShareSnapshots = ref<DashboardShareSnapshot[]>(loadManagedDashboardShares().map(share => share.snapshot))
 const dashboardShareDraft = ref<DashboardShareSnapshotDraft>({
   dateRange: '', dataset: dataset.value, theme: 'cyber-dark', layout: [], filters: {}
 })
 const dashboardShareMessage = ref('')
+const dashboardShareBusyAction = ref<'publish' | 'update' | 'duplicate' | 'revoke' | null>(null)
+let dashboardShareLoadRequest = 0
 const csvScorecardsOpen = ref(typeof window !== 'undefined' && window.location.hash.startsWith('#dashboard-view='))
 const dashboardComparisonOpen = ref(false)
 const themeMode = ref<ThemeMode>('cyber-dark')
@@ -1092,6 +1099,7 @@ function reportDateRange(): string {
 function createDashboardShareDraft(): DashboardShareSnapshotDraft {
   return {
     dateRange: reportDateRange(),
+    refreshStatus: liveStreamEnabled.value ? streamStatus.value : 'static',
     dataset: {
       ...JSON.parse(JSON.stringify(dataset.value)) as DashboardDataset,
       trend: JSON.parse(JSON.stringify(displayedTrend.value)) as TrendSeriesConfig
@@ -1114,38 +1122,88 @@ async function openDashboardSnapshotPanel(): Promise<void> {
 }
 
 function refreshDashboardShareSnapshots(): void {
-  dashboardShareSnapshots.value = loadDashboardShareSnapshots()
+  dashboardShareSnapshots.value = loadManagedDashboardShares().map(share => share.snapshot)
 }
 
-function publishDashboardShareSnapshot(snapshot: DashboardShareSnapshot): void {
-  saveDashboardShareSnapshot(snapshot)
-  refreshDashboardShareSnapshots()
-  dashboardShareMessage.value = '只读分享快照已发布。'
+async function publishDashboardShareSnapshot(snapshot: DashboardShareSnapshot): Promise<void> {
+  dashboardShareBusyAction.value = 'publish'
+  dashboardShareMessage.value = ''
+  try {
+    await publishDashboardShare(snapshot)
+    refreshDashboardShareSnapshots()
+    dashboardShareMessage.value = '只读分享链接已创建。'
+  } catch (error) {
+    dashboardShareMessage.value = error instanceof Error ? error.message : '创建分享链接失败，请稍后重试。'
+  } finally {
+    dashboardShareBusyAction.value = null
+  }
 }
 
-function updateDashboardShareSnapshot(snapshot: DashboardShareSnapshot): void {
-  saveDashboardShareSnapshot(snapshot)
-  refreshDashboardShareSnapshots()
-  dashboardShareMessage.value = '只读分享快照已更新。'
+async function updateDashboardShareSnapshot(snapshot: DashboardShareSnapshot): Promise<void> {
+  dashboardShareBusyAction.value = 'update'
+  dashboardShareMessage.value = ''
+  try {
+    if (!await updateDashboardShare(snapshot)) throw new Error('无法管理此分享链接，请使用创建链接的浏览器操作。')
+    refreshDashboardShareSnapshots()
+    dashboardShareMessage.value = '只读分享链接已更新。'
+  } catch (error) {
+    dashboardShareMessage.value = error instanceof Error ? error.message : '更新分享链接失败，请稍后重试。'
+  } finally {
+    dashboardShareBusyAction.value = null
+  }
 }
 
-function duplicateDashboardShareSnapshot(snapshot: DashboardShareSnapshot): void {
-  saveDashboardShareSnapshot(snapshot)
-  refreshDashboardShareSnapshots()
-  dashboardShareMessage.value = '已复制为新的只读分享快照。'
+async function duplicateDashboardShareSnapshot(snapshot: DashboardShareSnapshot): Promise<void> {
+  dashboardShareBusyAction.value = 'duplicate'
+  dashboardShareMessage.value = ''
+  try {
+    await publishDashboardShare(snapshot)
+    refreshDashboardShareSnapshots()
+    dashboardShareMessage.value = '已创建新的只读分享链接。'
+  } catch (error) {
+    dashboardShareMessage.value = error instanceof Error ? error.message : '创建分享链接失败，请稍后重试。'
+  } finally {
+    dashboardShareBusyAction.value = null
+  }
 }
 
-function revokeDashboardShareSnapshot(id: string): void {
-  revokeStoredDashboardShareSnapshot(id)
-  refreshDashboardShareSnapshots()
-  dashboardShareMessage.value = '此浏览器中的快照已撤销。'
+async function revokeDashboardShareSnapshot(id: string): Promise<void> {
+  dashboardShareBusyAction.value = 'revoke'
+  dashboardShareMessage.value = ''
+  try {
+    if (!await revokeDashboardShare(id)) throw new Error('无法管理此分享链接，请使用创建链接的浏览器操作。')
+    refreshDashboardShareSnapshots()
+    dashboardShareMessage.value = '分享链接已撤销。'
+  } catch (error) {
+    dashboardShareMessage.value = error instanceof Error ? error.message : '撤销分享链接失败，请稍后重试。'
+  } finally {
+    dashboardShareBusyAction.value = null
+  }
 }
 
-function syncDashboardShareRoute(): void {
+async function syncDashboardShareRoute(): Promise<void> {
+  const requestId = ++dashboardShareLoadRequest
   dashboardShareRoute.value = window.location.hash.startsWith('#dashboard-share=')
-  dashboardShareSnapshot.value = dashboardShareRoute.value
-    ? deserializeDashboardShareSnapshot(window.location.hash)
-    : null
+  dashboardShareSnapshot.value = null
+  dashboardShareLoading.value = dashboardShareRoute.value
+  if (!dashboardShareRoute.value) return
+
+  const shareId = dashboardShareIdFromUrl(window.location.hash)
+  if (!shareId) {
+    dashboardShareLoading.value = false
+    return
+  }
+
+  try {
+    const snapshot = await readDashboardShare(shareId)
+    if (requestId !== dashboardShareLoadRequest) return
+    dashboardShareSnapshot.value = snapshot
+  } catch {
+    if (requestId !== dashboardShareLoadRequest) return
+    dashboardShareSnapshot.value = null
+  } finally {
+    if (requestId === dashboardShareLoadRequest) dashboardShareLoading.value = false
+  }
 }
 
 async function openPdfExport(): Promise<void> {
@@ -1578,6 +1636,7 @@ function keyboard(event: KeyboardEvent) {
 onMounted(() => {
   window.addEventListener('keydown', keyboard)
   window.addEventListener('hashchange', syncDashboardShareRoute)
+  if (dashboardShareRoute.value) void syncDashboardShareRoute()
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', keyboard)

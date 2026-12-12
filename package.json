@@ -22,6 +22,7 @@
   "scripts": {
     "help": "node scripts/help.mjs",
     "dev": "vite",
+    "start": "npm run build && vite preview --host 0.0.0.0",
     "typecheck": "vue-tsc --noEmit",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",

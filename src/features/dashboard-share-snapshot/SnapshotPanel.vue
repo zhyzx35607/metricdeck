@@ -3,14 +3,16 @@ import { computed, ref } from 'vue'
 import {
   createDashboardShareSnapshot,
   duplicateDashboardShareSnapshot,
-  serializeDashboardShareSnapshot,
   type DashboardShareSnapshot,
   type DashboardShareSnapshotDraft
 } from './snapshot'
+import { createDashboardShareUrl } from '../dashboard-sharing/share'
 
 const props = defineProps<{
   draft: DashboardShareSnapshotDraft
   snapshots: DashboardShareSnapshot[]
+  busyAction?: 'publish' | 'update' | 'duplicate' | 'revoke' | null
+  statusMessage?: string
 }>()
 
 const emit = defineEmits<{
@@ -25,6 +27,7 @@ const emit = defineEmits<{
 const selectedId = ref('')
 const linkInput = ref<HTMLInputElement>()
 const copyMessage = ref('')
+const isBusy = computed(() => props.busyAction !== null && props.busyAction !== undefined)
 
 const selectedSnapshot = computed(() =>
   props.snapshots.find(snapshot => snapshot.id === selectedId.value) ?? props.snapshots[0] ?? null
@@ -38,7 +41,7 @@ const metricNames = computed(() => {
 const eventCount = computed(() => selectedSnapshot.value?.dataset.businessEvents?.events.length ?? 0)
 
 function publish(): void {
-  if (!props.draft.dataset.kpis.length) return
+  if (isBusy.value || !props.draft.dataset.kpis.length) return
   const snapshot = createDashboardShareSnapshot(props.draft)
   selectedId.value = snapshot.id
   copyMessage.value = ''
@@ -46,6 +49,7 @@ function publish(): void {
 }
 
 function update(): void {
+  if (isBusy.value) return
   const current = selectedSnapshot.value
   if (!current) return
   const snapshot = createDashboardShareSnapshot({ ...props.draft, title: current.title }, { id: current.id })
@@ -54,6 +58,7 @@ function update(): void {
 }
 
 function duplicate(): void {
+  if (isBusy.value) return
   const current = selectedSnapshot.value
   if (!current) return
   const snapshot = duplicateDashboardShareSnapshot(current)
@@ -63,6 +68,7 @@ function duplicate(): void {
 }
 
 function revoke(): void {
+  if (isBusy.value) return
   const current = selectedSnapshot.value
   if (!current) return
   emit('revoke', current.id)
@@ -71,6 +77,7 @@ function revoke(): void {
 }
 
 async function copyLink(): Promise<void> {
+  if (isBusy.value) return
   const current = selectedSnapshot.value
   if (!current) return
   let copied = false
@@ -91,9 +98,7 @@ async function copyLink(): Promise<void> {
 }
 
 function makeShareUrl(snapshot: DashboardShareSnapshot): string {
-  if (typeof window === 'undefined') return serializeDashboardShareSnapshot(snapshot)
-  const base = window.location.href.split('#')[0]
-  return `${base}${serializeDashboardShareSnapshot(snapshot)}`
+  return createDashboardShareUrl(snapshot, typeof window === 'undefined' ? '/' : window.location.href)
 }
 
 function formatTime(value: string): string {
@@ -102,12 +107,12 @@ function formatTime(value: string): string {
 </script>
 
 <template>
-  <section class="snapshot-panel" aria-labelledby="snapshot-panel-title" data-testid="dashboard-snapshot-panel">
+  <section class="snapshot-panel" aria-labelledby="snapshot-panel-title" :aria-busy="isBusy" data-testid="dashboard-snapshot-panel">
     <header class="panel-heading">
       <div>
         <p class="eyebrow">MetricDeck · 只读分享</p>
-        <h2 id="snapshot-panel-title">仪表盘分享快照</h2>
-        <p class="intro">发布当前筛选、指标、业务事件和图表布局，接收者可直接查看快照。</p>
+        <h2 id="snapshot-panel-title">仪表盘分享</h2>
+        <p class="intro">创建当前指标、筛选和图表布局的只读链接，接收者可在独立会话中查看。</p>
       </div>
       <button type="button" class="icon-button" aria-label="关闭分享快照面板" @click="emit('close')">×</button>
     </header>
@@ -121,16 +126,17 @@ function formatTime(value: string): string {
         type="button"
         class="primary-button"
         data-testid="dashboard-snapshot-create"
-        :disabled="!draft.dataset.kpis.length"
+        :disabled="isBusy || !draft.dataset.kpis.length"
         @click="publish"
-      >发布当前快照</button>
+      >{{ busyAction === 'publish' ? '正在创建…' : '创建只读链接' }}</button>
     </div>
 
-    <p v-if="!snapshots.length" class="empty-state">发布后，快照会保存在此浏览器，并生成可复制的只读分享链接。</p>
+    <p v-if="statusMessage" class="copy-message" role="status">{{ statusMessage }}</p>
+    <p v-if="!snapshots.length" class="empty-state">创建链接后，同事即可在新的浏览器会话中查看当前仪表盘。</p>
 
     <template v-else-if="selectedSnapshot">
-      <label class="field-label" for="dashboard-snapshot-select">已发布快照</label>
-      <select id="dashboard-snapshot-select" v-model="selectedId" class="snapshot-select">
+      <label class="field-label" for="dashboard-snapshot-select">已创建链接</label>
+      <select id="dashboard-snapshot-select" v-model="selectedId" class="snapshot-select" :disabled="isBusy">
         <option v-for="snapshot in snapshots" :key="snapshot.id" :value="snapshot.id">
           {{ snapshot.title }} · {{ formatTime(snapshot.generatedAt) }}
         </option>
@@ -154,16 +160,16 @@ function formatTime(value: string): string {
           readonly
           @focus="$event.target instanceof HTMLInputElement && $event.target.select()"
         />
-        <button type="button" class="secondary-button" data-testid="dashboard-snapshot-copy-link" @click="copyLink">复制链接</button>
+        <button type="button" class="secondary-button" data-testid="dashboard-snapshot-copy-link" :disabled="isBusy" @click="copyLink">复制链接</button>
       </div>
       <p v-if="copyMessage" class="copy-message" role="status">{{ copyMessage }}</p>
 
       <div class="manage-actions">
-        <button type="button" class="secondary-button" data-testid="dashboard-snapshot-update" @click="update">用当前仪表盘更新</button>
-        <button type="button" class="secondary-button" data-testid="dashboard-snapshot-duplicate" @click="duplicate">复制快照</button>
-        <button type="button" class="revoke-button" data-testid="dashboard-snapshot-revoke" @click="revoke">撤销快照</button>
+        <button type="button" class="secondary-button" data-testid="dashboard-snapshot-update" :disabled="isBusy" @click="update">{{ busyAction === 'update' ? '正在更新…' : '用当前仪表盘更新' }}</button>
+        <button type="button" class="secondary-button" data-testid="dashboard-snapshot-duplicate" :disabled="isBusy" @click="duplicate">{{ busyAction === 'duplicate' ? '正在创建…' : '另存为新链接' }}</button>
+        <button type="button" class="revoke-button" data-testid="dashboard-snapshot-revoke" :disabled="isBusy" @click="revoke">{{ busyAction === 'revoke' ? '正在撤销…' : '撤销链接' }}</button>
       </div>
-      <p class="revoke-note">撤销会删除此浏览器保存的快照，并阻止此浏览器打开对应链接；已复制到其他浏览器的自包含链接仍可查看。</p>
+      <p class="revoke-note">撤销后，此链接将无法继续查看。</p>
     </template>
   </section>
 </template>

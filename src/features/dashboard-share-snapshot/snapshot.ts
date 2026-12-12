@@ -1,10 +1,6 @@
 import type { DashboardDataset, ThemeMode } from '../../types/dashboard'
 import { parseLayout, type LayoutCard } from '../../utils/layout'
 
-export const dashboardShareSnapshotStorageKey = 'metricdeck.dashboard-share-snapshots.v1'
-const revokedSnapshotStorageKey = 'metricdeck.dashboard-share-snapshot-revoked.v1'
-const snapshotFragmentKey = 'dashboard-share'
-
 export interface DashboardShareFilters {
   /** Metric IDs included in the current dashboard view. */
   selectedMetricIds: string[]
@@ -19,6 +15,7 @@ export interface DashboardShareSnapshot {
   id: string
   title: string
   generatedAt: string
+  refreshStatus?: DashboardShareRefreshStatus
   dateRange: string
   dataset: DashboardDataset
   theme: ThemeMode
@@ -26,9 +23,12 @@ export interface DashboardShareSnapshot {
   filters: DashboardShareFilters
 }
 
+export type DashboardShareRefreshStatus = 'static' | 'connecting' | 'live' | 'fallback' | 'stopped'
+
 export interface DashboardShareSnapshotDraft {
   title?: string
   dateRange: string
+  refreshStatus?: DashboardShareRefreshStatus
   dataset: DashboardDataset
   theme: ThemeMode
   layout: LayoutCard[]
@@ -51,6 +51,7 @@ export function createDashboardShareSnapshot(
     id: options.id ?? makeId(),
     title: draft.title?.trim() || dataset.title,
     generatedAt: options.now ?? new Date().toISOString(),
+    refreshStatus: draft.refreshStatus ?? 'static',
     dateRange: draft.dateRange,
     dataset,
     theme: draft.theme,
@@ -74,54 +75,11 @@ export function duplicateDashboardShareSnapshot(
   }
 }
 
-/** Store or replace a publisher's local copy of a snapshot. */
-export function saveDashboardShareSnapshot(snapshot: DashboardShareSnapshot): void {
-  const snapshots = loadDashboardShareSnapshots().filter(item => item.id !== snapshot.id)
-  snapshots.unshift(clone(snapshot))
-  localStorage.setItem(dashboardShareSnapshotStorageKey, JSON.stringify(snapshots))
-}
-
-export function loadDashboardShareSnapshots(): DashboardShareSnapshot[] {
-  try {
-    const raw = localStorage.getItem(dashboardShareSnapshotStorageKey)
-    if (!raw) return []
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.flatMap(item => isDashboardShareSnapshot(item) ? [item] : []) : []
-  } catch {
-    return []
-  }
-}
-
-/** Revoke a locally published snapshot and mark its ID as revoked in this browser. */
-export function revokeDashboardShareSnapshot(id: string): void {
-  const snapshots = loadDashboardShareSnapshots().filter(item => item.id !== id)
-  localStorage.setItem(dashboardShareSnapshotStorageKey, JSON.stringify(snapshots))
-  const revoked = readRevokedSnapshotIds()
-  if (!revoked.includes(id)) revoked.push(id)
-  localStorage.setItem(revokedSnapshotStorageKey, JSON.stringify(revoked))
-}
-
-export function serializeDashboardShareSnapshot(snapshot: DashboardShareSnapshot): string {
-  return `#${snapshotFragmentKey}=${encodeURIComponent(JSON.stringify(snapshot))}`
-}
-
-export function deserializeDashboardShareSnapshot(value: string): DashboardShareSnapshot | null {
-  try {
-    const hash = value.includes('#') ? value.slice(value.indexOf('#') + 1) : value
-    const entry = hash.split('&').find(part => part.startsWith(`${snapshotFragmentKey}=`))
-    if (!entry) return null
-    const parsed: unknown = JSON.parse(decodeURIComponent(entry.slice(snapshotFragmentKey.length + 1)))
-    if (!isDashboardShareSnapshot(parsed) || isSnapshotRevokedHere(parsed.id)) return null
-    return parsed
-  } catch {
-    return null
-  }
-}
-
 export function isDashboardShareSnapshot(value: unknown): value is DashboardShareSnapshot {
   if (!isRecord(value) || value.version !== 1) return false
   if (typeof value.id !== 'string' || !value.id || typeof value.title !== 'string' ||
     typeof value.generatedAt !== 'string' || !Number.isFinite(Date.parse(value.generatedAt)) ||
+    (value.refreshStatus !== undefined && !isRefreshStatus(value.refreshStatus)) ||
     typeof value.dateRange !== 'string' || !isTheme(value.theme) || !isRecord(value.dataset) ||
     !Array.isArray(value.layout) || !isRecord(value.filters)) return false
 
@@ -145,17 +103,8 @@ export function isDashboardShareSnapshot(value: unknown): value is DashboardShar
   }
 }
 
-function isSnapshotRevokedHere(id: string): boolean {
-  return readRevokedSnapshotIds().includes(id)
-}
-
-function readRevokedSnapshotIds(): string[] {
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(revokedSnapshotStorageKey) ?? '[]')
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []
-  } catch {
-    return []
-  }
+function isRefreshStatus(value: unknown): value is DashboardShareRefreshStatus {
+  return value === 'static' || value === 'connecting' || value === 'live' || value === 'fallback' || value === 'stopped'
 }
 
 function isTheme(value: unknown): value is ThemeMode {

@@ -25,6 +25,10 @@
             <dt>快照生成时间</dt>
             <dd data-testid="dashboard-share-generated-at">{{ formatDateTime(snapshot.generatedAt) }}</dd>
           </div>
+          <div>
+            <dt>数据刷新状态</dt>
+            <dd data-testid="dashboard-share-refresh-status">{{ refreshStatusLabel }}</dd>
+          </div>
         </dl>
       </header>
 
@@ -141,6 +145,14 @@ const props = defineProps<{ snapshot: DashboardShareSnapshot }>()
 const reportRef = ref<HTMLElement | null>(null)
 const actionMessage = ref('')
 const dataset = computed<DashboardDataset>(() => props.snapshot.dataset)
+const refreshStatusLabels = {
+  static: '静态快照',
+  connecting: '连接中',
+  live: '实时',
+  fallback: '模拟数据',
+  stopped: '已停止'
+} as const
+const refreshStatusLabel = computed(() => refreshStatusLabels[props.snapshot.refreshStatus ?? 'static'])
 const visibleMetrics = computed(() => {
   const selected = new Set(props.snapshot.filters.selectedMetricIds)
   return dataset.value.kpis.filter(metric => selected.has(metric.id))
