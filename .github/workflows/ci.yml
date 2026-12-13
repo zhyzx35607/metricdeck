@@ -124,6 +124,9 @@ jobs:
       - name: 验证目标线设置、真实 CSV、保存恢复与图片导出
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/chart-goal-lines.spec.ts e2e/csv-metric-targets.spec.ts
 
+      - name: 验证筛选明细 CSV 下载
+        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/filtered-csv.spec.ts
+
       - name: 验证计算指标创建、保存与日期筛选
         run: npm run test:e2e -- e2e/formula-builder.spec.ts
 
