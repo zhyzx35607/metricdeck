@@ -109,6 +109,9 @@ jobs:
       - name: 验证两个仪表盘趋势比较与日期范围切换
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-comparison.spec.ts
 
+      - name: 验证周期比较样例、即时刷新与空数据提示
+        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/period-comparison.spec.ts
+
       - name: Verify business event annotations in Chromium
         run: npm run test:e2e:business-events
 
