@@ -1,11 +1,24 @@
 import { dateValue, numericValue, type Aggregation, type CsvRecord } from '../csv-scorecards/data'
 
+export type PeriodComparisonStatus = 'comparable' | 'no-data' | 'not-comparable'
+
+export interface MetricValueComparison {
+  currentValue: number | null
+  previousValue: number | null
+  change: number | null
+  changePercent: number | null
+  changeStatus: PeriodComparisonStatus
+  changePercentStatus: PeriodComparisonStatus
+}
+
 export interface PeriodComparisonSegment {
   value: string
   currentValue: number
   previousValue: number
   change: number
   changePercent: number | null
+  changeStatus: 'comparable'
+  changePercentStatus: PeriodComparisonStatus
 }
 
 export interface PeriodComparison {
@@ -13,6 +26,8 @@ export interface PeriodComparison {
   previousTotal: number | null
   change: number | null
   changePercent: number | null
+  changeStatus: PeriodComparisonStatus
+  changePercentStatus: PeriodComparisonStatus
   groups: PeriodComparisonSegment[]
 }
 
@@ -54,23 +69,46 @@ export function comparePeriods(
 
   const currentTotal = aggregate(currentValues, aggregation)
   const previousTotal = aggregate(previousValues, aggregation)
-  const change = currentTotal === null || previousTotal === null ? null : currentTotal - previousTotal
-  const changePercent = percentageChange(change, previousTotal)
+  const totalComparison = compareMetricValues(currentTotal, previousTotal)
   const groupNames = new Set([...currentGroups.keys(), ...previousGroups.keys()])
   const groups = [...groupNames].map((value) => {
     const currentValue = groupedValue(currentGroups.get(value), aggregation) ?? 0
     const previousValue = groupedValue(previousGroups.get(value), aggregation) ?? 0
-    const segmentChange = currentValue - previousValue
+    const comparison = compareMetricValues(currentValue, previousValue)
     return {
       value,
       currentValue,
       previousValue,
-      change: segmentChange,
-      changePercent: percentageChange(segmentChange, previousValue)
+      change: currentValue - previousValue,
+      changePercent: comparison.changePercent,
+      changeStatus: comparison.changeStatus,
+      changePercentStatus: comparison.changePercentStatus
     }
   }).sort((left, right) => Math.abs(right.change) - Math.abs(left.change) || left.value.localeCompare(right.value, 'zh-CN'))
 
-  return { currentTotal, previousTotal, change, changePercent, groups }
+  return {
+    currentTotal: totalComparison.currentValue,
+    previousTotal: totalComparison.previousValue,
+    change: totalComparison.change,
+    changePercent: totalComparison.changePercent,
+    changeStatus: totalComparison.changeStatus,
+    changePercentStatus: totalComparison.changePercentStatus,
+    groups
+  }
+}
+
+/** Compares two pre-aggregated values while preserving missing and zero-baseline states. */
+export function compareMetricValues(currentValue: number | null, previousValue: number | null): MetricValueComparison {
+  const changeStatus = comparisonStatus(currentValue, previousValue)
+  const change = currentValue === null || previousValue === null ? null : currentValue - previousValue
+  return {
+    currentValue,
+    previousValue,
+    change,
+    changePercent: percentageChange(change, previousValue),
+    changeStatus,
+    changePercentStatus: percentageStatus(changeStatus, previousValue)
+  }
 }
 
 function addToGroup(groups: Map<string, number[]>, row: CsvRecord, dimension: string | undefined, value: number): void {
@@ -98,4 +136,15 @@ function aggregate(values: number[], aggregation: Aggregation): number | null {
 function percentageChange(change: number | null, comparison: number | null): number | null {
   if (change === null || comparison === null || comparison === 0) return null
   return (change / Math.abs(comparison)) * 100
+}
+
+function comparisonStatus(current: number | null, previous: number | null): PeriodComparisonStatus {
+  if (current === null && previous === null) return 'no-data'
+  if (current === null || previous === null) return 'not-comparable'
+  return 'comparable'
+}
+
+function percentageStatus(status: PeriodComparisonStatus, previous: number | null): PeriodComparisonStatus {
+  if (status !== 'comparable') return status
+  return previous === 0 ? 'not-comparable' : 'comparable'
 }

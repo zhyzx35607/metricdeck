@@ -62,19 +62,25 @@
         </div>
         <div class="summary-stat total-change">
           <span>绝对变化</span>
-          <strong data-testid="period-change" :class="changeClass(analysis.change)">{{ formatSigned(analysis.change) }}</strong>
+          <strong data-testid="period-change" :class="changeClass(analysis.change)">{{ formatSigned(analysis.change, analysis.changeStatus) }}</strong>
         </div>
         <div class="summary-stat total-change">
           <span>变化百分比</span>
-          <strong data-testid="period-change-percent" :class="changeClass(analysis.change)">{{ formatPercent(analysis.changePercent, analysis.previousTotal) }}</strong>
+          <strong data-testid="period-change-percent" :class="changeClass(analysis.change)">{{ formatPercent(analysis.changePercent, analysis.changePercentStatus, analysis.previousTotal) }}</strong>
         </div>
       </section>
 
-      <p v-if="analysis.previousTotal === 0" class="notice" data-testid="period-zero-baseline" role="status">
-        对照期总值为 0，变化百分比不适用。
+      <p v-if="analysis.changeStatus === 'no-data'" class="notice" data-testid="period-no-data" role="status">
+        本期和对照期均没有可计算的指标值，差额和变化百分比均无数据。
       </p>
-      <p v-else-if="analysis.previousTotal === null" class="notice" role="status">
-        对照期没有可计算的指标值，变化百分比不可用。
+      <p v-else-if="analysis.changeStatus === 'not-comparable' && analysis.currentTotal === null" class="notice" data-testid="period-current-no-data" role="status">
+        本期没有可计算的指标值，无法比较两期变化。
+      </p>
+      <p v-else-if="analysis.changeStatus === 'not-comparable'" class="notice" data-testid="period-previous-no-data" role="status">
+        对照期没有可计算的指标值，无法比较两期变化。
+      </p>
+      <p v-else-if="analysis.changePercentStatus === 'not-comparable'" class="notice" data-testid="period-zero-baseline" role="status">
+        对照期总值为 0，变化百分比不适用。
       </p>
 
       <section v-if="dimension" class="chart-panel" aria-label="本期和对照期并排柱状图">
@@ -99,7 +105,7 @@
             <rect class="bar-previous" :x="barX(item.previousValue)" :y="33 + index * 44" :width="barWidth(item.previousValue)" height="12" rx="3">
               <title>{{ item.value }} · 对照期 {{ formatValue(item.previousValue) }}</title>
             </rect>
-            <text class="group-change" x="744" :y="34 + index * 44" text-anchor="end">{{ formatSigned(item.change) }}</text>
+            <text class="group-change" x="744" :y="34 + index * 44" text-anchor="end">{{ formatSigned(item.change, item.changeStatus) }}</text>
           </g>
         </svg>
         <p v-else class="empty-state">所选区间内没有可比较的分组数据。</p>
@@ -128,15 +134,15 @@
                 <th scope="row">{{ item.value }}</th>
                 <td>{{ formatValue(item.currentValue) }}</td>
                 <td>{{ formatValue(item.previousValue) }}</td>
-                <td :class="changeClass(item.change)">{{ formatSigned(item.change) }}</td>
-                <td :class="changeClass(item.change)">{{ formatPercent(item.changePercent, item.previousValue) }}</td>
+                <td :class="changeClass(item.change)">{{ formatSigned(item.change, item.changeStatus) }}</td>
+                <td :class="changeClass(item.change)">{{ formatPercent(item.changePercent, item.changePercentStatus, item.previousValue) }}</td>
               </tr>
               <tr class="total-row">
                 <th scope="row">{{ aggregation === 'average' ? '整体均值' : '合计' }}</th>
                 <td>{{ formatValue(analysis.currentTotal) }}</td>
                 <td>{{ formatValue(analysis.previousTotal) }}</td>
-                <td :class="changeClass(analysis.change)">{{ formatSigned(analysis.change) }}</td>
-                <td :class="changeClass(analysis.change)">{{ formatPercent(analysis.changePercent, analysis.previousTotal) }}</td>
+                <td :class="changeClass(analysis.change)">{{ formatSigned(analysis.change, analysis.changeStatus) }}</td>
+                <td :class="changeClass(analysis.change)">{{ formatPercent(analysis.changePercent, analysis.changePercentStatus, analysis.previousTotal) }}</td>
               </tr>
             </tbody>
           </table>
@@ -151,7 +157,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { dateColumns, dateValue, numericColumns, type Aggregation, type CsvRecord, type CsvTable } from '../csv-scorecards/data'
-import { comparePeriods } from './calculations'
+import { comparePeriods, type PeriodComparisonStatus } from './calculations'
 import { buildPeriodComparisonHtml } from './export'
 
 const props = withDefaults(defineProps<{
@@ -272,13 +278,14 @@ function formatValue(value: number | null): string {
   return value === null ? '无数据' : value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
 }
 
-function formatSigned(value: number | null): string {
-  if (value === null) return '无数据'
+function formatSigned(value: number | null, status: PeriodComparisonStatus): string {
+  if (value === null) return status === 'not-comparable' ? '不可比较' : '无数据'
   return `${value > 0 ? '+' : ''}${value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`
 }
 
-function formatPercent(value: number | null, baseline: number | null): string {
-  if (baseline === 0) return '不适用（对照值为 0）'
+function formatPercent(value: number | null, status: PeriodComparisonStatus, baseline: number | null): string {
+  if (status === 'no-data') return '无数据'
+  if (status === 'not-comparable') return baseline === 0 ? '不适用（对照值为 0）' : '不可比较'
   if (value === null) return '无数据'
   return `${value > 0 ? '+' : ''}${value.toLocaleString('zh-CN', { maximumFractionDigits: 1 })}%`
 }
@@ -309,6 +316,8 @@ function downloadHtml(): void {
     previousTotal: result.previousTotal,
     change: result.change,
     changePercent: result.changePercent,
+    changeStatus: result.changeStatus,
+    changePercentStatus: result.changePercentStatus,
     groups: result.groups
   })
   const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))

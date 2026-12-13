@@ -1,9 +1,13 @@
+import type { PeriodComparisonStatus } from './calculations'
+
 export interface PeriodComparisonExportGroup {
   value: string
   currentValue: number
   previousValue: number
   change: number
   changePercent: number | null
+  changeStatus: PeriodComparisonStatus
+  changePercentStatus: PeriodComparisonStatus
 }
 
 export interface PeriodComparisonExportData {
@@ -17,6 +21,8 @@ export interface PeriodComparisonExportData {
   previousTotal: number | null
   change: number | null
   changePercent: number | null
+  changeStatus: PeriodComparisonStatus
+  changePercentStatus: PeriodComparisonStatus
   groups: PeriodComparisonExportGroup[]
 }
 
@@ -36,14 +42,34 @@ function formatValue(value: number | null): string {
   return value !== null && Number.isFinite(value) ? numberFormat.format(value) : '无数据'
 }
 
-function formatChange(value: number | null): string {
+function formatChange(value: number | null, status: PeriodComparisonStatus): string {
+  if (status === 'no-data') return '无数据'
+  if (status === 'not-comparable') return '不可比较'
   if (value === null || !Number.isFinite(value)) return '无数据'
   return `${value > 0 ? '+' : ''}${formatValue(value)}`
 }
 
-function formatPercent(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return '不适用（对照期为 0）'
+function formatPercent(value: number | null, status: PeriodComparisonStatus, baseline: number | null): string {
+  if (status === 'no-data') return '无数据'
+  if (status === 'not-comparable') return baseline === 0 ? '不适用（对照值为 0）' : '不可比较'
+  if (value === null || !Number.isFinite(value)) return '无数据'
   return `${value > 0 ? '+' : ''}${numberFormat.format(value)}%`
+}
+
+function statusNote(data: PeriodComparisonExportData): string {
+  if (data.changeStatus === 'no-data') {
+    return '<p class="notice">本期和对照期均没有可计算的指标值，差额和变化百分比均无数据。</p>'
+  }
+  if (data.changeStatus === 'not-comparable' && data.currentTotal === null) {
+    return '<p class="notice">本期没有可计算的指标值，无法比较两期变化。</p>'
+  }
+  if (data.changeStatus === 'not-comparable') {
+    return '<p class="notice">对照期没有可计算的指标值，无法比较两期变化。</p>'
+  }
+  if (data.changePercentStatus === 'not-comparable') {
+    return '<p class="notice">对照期总值为 0，变化百分比不适用。</p>'
+  }
+  return ''
 }
 
 function chartMarkup(data: PeriodComparisonExportData): string {
@@ -91,9 +117,7 @@ function groupRows(data: PeriodComparisonExportData): string {
   if (!data.groups.length) return '<tr><td colspan="5" class="empty-cell">没有可展示的分组数据。</td></tr>'
   return data.groups.map(group => {
     const value = escapeHtml(group.value)
-    const percentage = group.changePercent === null
-      ? '不适用（对照期为 0）'
-      : formatPercent(group.changePercent)
+    const percentage = formatPercent(group.changePercent, group.changePercentStatus, group.previousValue)
     const status = group.previousValue === 0 && group.currentValue !== 0
       ? '另一期间为 0'
       : group.currentValue === 0 && group.previousValue !== 0
@@ -104,7 +128,7 @@ function groupRows(data: PeriodComparisonExportData): string {
       <th scope="row">${value}${statusLabel}</th>
       <td>${escapeHtml(formatValue(group.currentValue))}</td>
       <td>${escapeHtml(formatValue(group.previousValue))}</td>
-      <td class="${group.change >= 0 ? 'positive' : 'negative'}">${escapeHtml(formatChange(group.change))}</td>
+      <td class="${group.change >= 0 ? 'positive' : 'negative'}">${escapeHtml(formatChange(group.change, group.changeStatus))}</td>
       <td>${escapeHtml(percentage)}</td>
     </tr>`
   }).join('')
@@ -116,12 +140,8 @@ export function buildPeriodComparisonHtml(data: PeriodComparisonExportData): str
   const metricLabel = escapeHtml(data.metricLabel)
   const aggregationLabel = escapeHtml(data.aggregationLabel)
   const dimension = escapeHtml(data.dimension)
-  const currentPercent = data.changePercent === null
-    ? data.previousTotal === 0 ? '不适用（对照期为 0）' : '无数据'
-    : formatPercent(data.changePercent)
-  const zeroBaseNote = data.previousTotal === 0
-    ? '<p class="notice">对照期为 0，变化百分比不适用。</p>'
-    : ''
+  const currentPercent = formatPercent(data.changePercent, data.changePercentStatus, data.previousTotal)
+  const note = statusNote(data)
   const groupSummary = data.groups.length
     ? `按${dimension}展开 ${data.groups.length} 个分组；仅一期间有值的分组仍保留在表格和图表中，另一期间显示为 0。`
     : '所选日期范围内没有可展示的分组数据。'
@@ -155,13 +175,13 @@ export function buildPeriodComparisonHtml(data: PeriodComparisonExportData): str
     <section class="summary" aria-label="指标汇总">
       <article class="stat"><span>本期值</span><strong>${escapeHtml(formatValue(data.currentTotal))}</strong></article>
       <article class="stat"><span>对照期值</span><strong>${escapeHtml(formatValue(data.previousTotal))}</strong></article>
-      <article class="stat change ${data.change !== null && data.change < 0 ? 'negative' : ''}"><span>绝对变化</span><strong>${escapeHtml(formatChange(data.change))}</strong></article>
+      <article class="stat change ${data.change !== null && data.change < 0 ? 'negative' : ''}"><span>绝对变化</span><strong>${escapeHtml(formatChange(data.change, data.changeStatus))}</strong></article>
     </section>
     <section class="panel" aria-label="变化百分比">
       <h2>变化百分比</h2>
       <p class="muted">${escapeHtml(currentPercent)}</p>
     </section>
-    ${zeroBaseNote}
+    ${note}
     <section class="panel" aria-label="分组并排柱状图">
       <div class="panel-head"><div><h2>${dimension}分组比较</h2><p>${escapeHtml(groupSummary)}</p></div><div class="legend"><span><i class="current"></i>本期</span><span><i class="previous"></i>对照期</span></div></div>
       ${chartMarkup(data)}
