@@ -38,6 +38,17 @@
           下载趋势数据 CSV
         </button>
         <button
+          v-if="!dashboardViewsOpen && !readOnlyShare"
+          class="back-button"
+          type="button"
+          data-testid="csv-export-filtered-details"
+          :disabled="!table || filteredDetails.rows.length === 0"
+          @click="exportFilteredDetailsCsv"
+        >
+          下载筛选明细 CSV
+        </button>
+        <p v-if="detailExportStatus" class="detail-export-status" role="status" data-testid="csv-export-filtered-details-status">{{ detailExportStatus }}</p>
+        <button
           v-if="table && !readOnlyShare"
           class="back-button"
           type="button"
@@ -203,14 +214,15 @@
               <p class="eyebrow">数据预览</p>
               <h2 id="preview-title">{{ fileName }}</h2>
             </div>
-            <span>{{ scorecardData?.rows.length }} 行 · {{ table.headers.length }} 列</span>
+            <span>共 {{ filteredDetails.rows.length }} 行 · 显示 {{ previewRows.length }} 行 · {{ filteredDetails.headers.length }} 列</span>
           </div>
+          <p v-if="filteredDetailsEmptyMessage" class="field-hint" role="status" data-testid="csv-filtered-details-empty">{{ filteredDetailsEmptyMessage }}</p>
           <div class="table-scroll">
-            <table>
-              <thead><tr><th v-for="header in table.headers" :key="header">{{ header }}</th></tr></thead>
+            <table v-if="previewRows.length">
+              <thead><tr><th v-for="header in filteredDetails.headers" :key="header">{{ header }}</th></tr></thead>
               <tbody>
                 <tr v-for="(row, rowIndex) in previewRows" :key="rowIndex">
-                  <td v-for="header in table.headers" :key="header">{{ row[header] }}</td>
+                  <td v-for="(value, columnIndex) in row" :key="columnIndex">{{ value }}</td>
                 </tr>
               </tbody>
             </table>
@@ -575,6 +587,7 @@ const monthlyTargetStatus = ref('')
 const monthlyTargetRecords = ref<MonthlyTarget[]>(loadMonthlyTargets())
 const businessDimension = ref('')
 const businessValue = ref('')
+const detailExportStatus = ref('')
 const errorMessage = ref('')
 const chartImageError = ref('')
 const saveStatus = ref('')
@@ -642,7 +655,44 @@ const scorecardData = computed<CsvTable | null>(() => {
       : table.value.rows
   }
 })
-const previewRows = computed(() => scorecardData.value?.rows.slice(0, 6) ?? [])
+const filteredDetails = computed(() => {
+  const source = scorecardData.value
+  const dateRange = monthlyDateWindow.value
+  const selectedColumns = selectedMeasures.value
+  const headers = [
+    ...(dateColumn.value ? [`日期（${dateColumn.value}）`] : []),
+    ...selectedColumns.map(column => `指标值（${column}）`),
+    ...(businessDimension.value ? [`业务维度（${businessDimension.value}）`] : [])
+  ]
+  if (!source || !dateRange || !dateColumn.value || selectedColumns.length === 0) {
+    return { headers, rows: [] as string[][], dateRange }
+  }
+
+  const rows = source.rows.flatMap((row) => {
+    const date = dateValue(row[dateColumn.value] ?? '')
+    if (date === null) return []
+    const normalizedDate = new Date(date).toISOString().slice(0, 10)
+    if (normalizedDate < dateRange.dateFrom || normalizedDate > dateRange.dateTo) return []
+    return [[
+      row[dateColumn.value] ?? '',
+      ...selectedColumns.map(column => row[column] ?? ''),
+      ...(businessDimension.value ? [row[businessDimension.value] ?? ''] : [])
+    ]]
+  })
+  return { headers, rows, dateRange }
+})
+const previewRows = computed(() => filteredDetails.value.rows.slice(0, 6))
+const filteredDetailsEmptyMessage = computed(() => {
+  if (!table.value) return ''
+  if (!dateColumn.value) return '请先选择日期列以筛选和导出明细。'
+  if (selectedMeasures.value.length === 0) return '请至少勾选一个数值指标以查看和导出明细。'
+  if (!filteredDetails.value.dateRange) return '当前业务筛选条件下没有包含有效日期的明细。'
+  if (filteredDetails.value.rows.length === 0) {
+    const { dateFrom, dateTo } = filteredDetails.value.dateRange
+    return `日期范围 ${dateFrom} 至 ${dateTo} 内没有符合业务筛选条件的明细。`
+  }
+  return ''
+})
 const metrics = computed(() => {
   const source = scorecardData.value
   if (!source || !dateColumn.value) return []
@@ -1454,6 +1504,23 @@ function exportTrendCsv(): void {
   window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
 }
 
+function exportFilteredDetailsCsv(): void {
+  const { headers, rows: detailRows, dateRange } = filteredDetails.value
+  if (!dateRange || detailRows.length === 0) return
+
+  const rows: Array<Array<string | number>> = [headers, ...detailRows]
+  const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`
+  const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = blobUrl
+  link.download = `${safeFilename(fileName.value.replace(/\.csv$/i, '') || 'csv-scorecards')}-filtered-details.csv`
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
+  detailExportStatus.value = `已下载 ${detailRows.length} 行筛选明细（${dateRange.dateFrom} 至 ${dateRange.dateTo}）。`
+}
+
 function safeFilename(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'csv-dashboard'
 }
@@ -1582,6 +1649,9 @@ watch(businessDimension, () => {
 watch(dateColumn, () => {
   selectedMeasures.value = selectedMeasures.value.filter((column) => measureColumns.value.includes(column))
 })
+watch([csvText, dateColumn, selectedMeasures, period, businessDimension, businessValue], () => {
+  detailExportStatus.value = ''
+}, { deep: true })
 
 watch([aggregation, selectedMeasures], () => {
   if (aggregation.value !== 'sum' || !selectedMeasures.value.includes(segmentChangeMetric.value)) {
@@ -1764,6 +1834,7 @@ async function handlePresentationChange(active: boolean): Promise<void> {
 .heading h1 { margin: 2px 0; font-size: 25px; letter-spacing: -0.03em; }
 .eyebrow { margin: 0 0 5px; color: var(--csv-accent); font-size: 10px; font-weight: 750; letter-spacing: 0.14em; text-transform: uppercase; }
 .save-status { margin: 0; color: var(--csv-muted); font-size: 12px; }
+.detail-export-status { margin: 0; color: var(--csv-muted); font-size: 12px; }
 .header-actions { gap: 16px; }
 .scorecards-content { display: grid; gap: 16px; max-width: 1600px; margin: auto; }
 .setup-panel,
