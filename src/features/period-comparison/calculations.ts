@@ -1,6 +1,7 @@
 import { dateValue, numericValue, type Aggregation, type CsvRecord } from '../csv-scorecards/data'
 
 export type PeriodComparisonStatus = 'comparable' | 'no-data' | 'not-comparable'
+export type PeriodComparisonGroupStatus = 'new' | 'disappeared' | 'increased' | 'decreased' | 'unchanged'
 
 export interface MetricValueComparison {
   currentValue: number | null
@@ -16,6 +17,9 @@ export interface PeriodComparisonSegment {
   currentValue: number
   previousValue: number
   change: number
+  currentPresent: boolean
+  previousPresent: boolean
+  groupStatus: PeriodComparisonGroupStatus
   changePercent: number | null
   changeStatus: 'comparable'
   changePercentStatus: PeriodComparisonStatus
@@ -72,14 +76,22 @@ export function comparePeriods(
   const totalComparison = compareMetricValues(currentTotal, previousTotal)
   const groupNames = new Set([...currentGroups.keys(), ...previousGroups.keys()])
   const groups = [...groupNames].map((value) => {
-    const currentValue = groupedValue(currentGroups.get(value), aggregation) ?? 0
-    const previousValue = groupedValue(previousGroups.get(value), aggregation) ?? 0
+    const currentGroupValues = currentGroups.get(value)
+    const previousGroupValues = previousGroups.get(value)
+    const currentValue = groupedValue(currentGroupValues, aggregation) ?? 0
+    const previousValue = groupedValue(previousGroupValues, aggregation) ?? 0
     const comparison = compareMetricValues(currentValue, previousValue)
+    const change = currentValue - previousValue
+    const currentPresent = currentGroupValues !== undefined
+    const previousPresent = previousGroupValues !== undefined
     return {
       value,
       currentValue,
       previousValue,
-      change: currentValue - previousValue,
+      change,
+      currentPresent,
+      previousPresent,
+      groupStatus: groupStatus(currentPresent, previousPresent, change),
       changePercent: comparison.changePercent,
       changeStatus: comparison.changeStatus,
       changePercentStatus: comparison.changePercentStatus
@@ -147,4 +159,12 @@ function comparisonStatus(current: number | null, previous: number | null): Peri
 function percentageStatus(status: PeriodComparisonStatus, previous: number | null): PeriodComparisonStatus {
   if (status !== 'comparable') return status
   return previous === 0 ? 'not-comparable' : 'comparable'
+}
+
+function groupStatus(currentPresent: boolean, previousPresent: boolean, change: number): PeriodComparisonGroupStatus {
+  if (currentPresent && !previousPresent) return 'new'
+  if (!currentPresent && previousPresent) return 'disappeared'
+  if (change > 0) return 'increased'
+  if (change < 0) return 'decreased'
+  return 'unchanged'
 }

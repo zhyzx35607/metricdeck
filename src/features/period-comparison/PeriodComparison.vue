@@ -62,7 +62,19 @@
         </div>
         <div class="summary-stat total-change">
           <span>绝对变化</span>
-          <strong data-testid="period-change" :class="changeClass(analysis.change)">{{ formatSigned(analysis.change, analysis.changeStatus) }}</strong>
+          <button
+            v-if="aggregation !== 'average' && dimension"
+            type="button"
+            class="change-drivers-trigger"
+            data-testid="period-change-drivers-open"
+            :disabled="analysis.changeStatus !== 'comparable'"
+            @click="openChangeDrivers"
+          >
+            <strong data-testid="period-change" :class="changeClass(analysis.change)">{{ formatSigned(analysis.change, analysis.changeStatus) }}</strong>
+            <span>查看变化来源</span>
+          </button>
+          <strong v-else data-testid="period-change" :class="changeClass(analysis.change)">{{ formatSigned(analysis.change, analysis.changeStatus) }}</strong>
+          <small v-if="aggregation === 'average'" data-testid="period-change-drivers-unavailable">均值不可直接相加，不能拆解分组贡献。</small>
         </div>
         <div class="summary-stat total-change">
           <span>变化百分比</span>
@@ -82,6 +94,91 @@
       <p v-else-if="analysis.changePercentStatus === 'not-comparable'" class="notice" data-testid="period-zero-baseline" role="status">
         对照期总值为 0，变化百分比不适用。
       </p>
+
+      <section v-if="showChangeDrivers" class="change-drivers-panel" data-testid="period-change-drivers" aria-label="指标变化来源">
+        <div v-if="selectedGroup === null">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">变化来源 · {{ dimension }}</p>
+              <h3>{{ measureColumn }} 分组变化</h3>
+              <p class="helper-note">{{ rangeLabel(previousStart, previousEnd) }} → {{ rangeLabel(currentStart, currentEnd) }}</p>
+            </div>
+            <button type="button" class="secondary-button" data-testid="period-change-drivers-close" @click="closeChangeDrivers">返回周期比较</button>
+          </div>
+
+          <div class="driver-reconciliation" data-testid="period-change-driver-reconciliation">
+            <span>分组变化合计 <strong :class="changeClass(changeDriverTotal)">{{ formatSigned(changeDriverTotal, 'comparable') }}</strong></span>
+            <span>指标总变化 <strong :class="changeClass(analysis.change)">{{ formatSigned(analysis.change, analysis.changeStatus) }}</strong></span>
+            <span v-if="changesReconcile(changeDriverTotal, analysis.change)" class="reconciliation-match">分组与总变化一致</span>
+            <span v-else class="reconciliation-warning">分组变化与指标总变化不一致，请检查分组口径</span>
+          </div>
+
+          <p v-if="!analysis.groups.length" class="empty-state" data-testid="period-change-driver-empty" role="status">所选两个区间内没有可用于拆解的分组明细。</p>
+          <template v-else>
+            <section class="driver-group" aria-labelledby="driver-increase-heading">
+              <h4 id="driver-increase-heading">推动增长</h4>
+              <div v-if="increasingGroups.length" class="driver-list">
+                <article v-for="item in increasingGroups" :key="item.value" class="driver-row" :data-testid="`change-driver-group-${item.value}`">
+                  <div><strong>{{ item.value }}</strong><span class="group-status">{{ groupStatusLabel(item) }}</span></div>
+                  <span>对照期 {{ formatValue(item.previousValue) }} → 本期 {{ formatValue(item.currentValue) }}</span>
+                  <strong class="is-positive">{{ formatSigned(item.change, 'comparable') }}</strong>
+                  <button type="button" class="secondary-button" :data-testid="`change-driver-open-${item.value}`" @click="openGroup(item.value)">查看分组明细</button>
+                </article>
+              </div>
+              <p v-else class="empty-state">没有推动增长的分组。</p>
+            </section>
+
+            <section class="driver-group" aria-labelledby="driver-decrease-heading">
+              <h4 id="driver-decrease-heading">抵消增长</h4>
+              <div v-if="decreasingGroups.length" class="driver-list">
+                <article v-for="item in decreasingGroups" :key="item.value" class="driver-row" :data-testid="`change-driver-group-${item.value}`">
+                  <div><strong>{{ item.value }}</strong><span class="group-status">{{ groupStatusLabel(item) }}</span></div>
+                  <span>对照期 {{ formatValue(item.previousValue) }} → 本期 {{ formatValue(item.currentValue) }}</span>
+                  <strong class="is-negative">{{ formatSigned(item.change, 'comparable') }}</strong>
+                  <button type="button" class="secondary-button" :data-testid="`change-driver-open-${item.value}`" @click="openGroup(item.value)">查看分组明细</button>
+                </article>
+              </div>
+              <p v-else class="empty-state">没有抵消增长的分组。</p>
+            </section>
+
+            <section class="driver-group" aria-labelledby="driver-unchanged-heading">
+              <h4 id="driver-unchanged-heading">无变化或净变化为零</h4>
+              <div v-if="unchangedGroups.length" class="driver-list">
+                <article v-for="item in unchangedGroups" :key="item.value" class="driver-row" :data-testid="`change-driver-group-${item.value}`">
+                  <div><strong>{{ item.value }}</strong><span class="group-status">{{ groupStatusLabel(item) }}</span></div>
+                  <span>对照期 {{ formatValue(item.previousValue) }} → 本期 {{ formatValue(item.currentValue) }}</span>
+                  <strong class="is-neutral">{{ formatSigned(item.change, 'comparable') }}</strong>
+                  <button type="button" class="secondary-button" :data-testid="`change-driver-open-${item.value}`" @click="openGroup(item.value)">查看分组明细</button>
+                </article>
+              </div>
+              <p v-else class="empty-state" data-testid="period-change-driver-zero">没有净变化为零的分组。</p>
+            </section>
+          </template>
+        </div>
+
+        <section v-else class="driver-detail" data-testid="period-change-driver-detail" aria-label="分组筛选明细">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">{{ dimension }} · {{ selectedGroup }}</p>
+              <h3>分组筛选明细</h3>
+              <p class="helper-note">{{ rangeLabel(previousStart, previousEnd) }} → {{ rangeLabel(currentStart, currentEnd) }}</p>
+            </div>
+            <button type="button" class="secondary-button" data-testid="period-change-driver-back" @click="selectedGroup = null">返回变化来源</button>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">所属区间</th><th v-for="header in table.headers" :key="header" scope="col">{{ header }}</th></tr></thead>
+              <tbody>
+                <tr v-for="(record, index) in selectedGroupRecords" :key="`${record.period}-${index}`" :data-testid="`period-change-driver-record-${index}`">
+                  <th scope="row">{{ record.period }}</th>
+                  <td v-for="header in table.headers" :key="header">{{ record.row[header] }}</td>
+                </tr>
+                <tr v-if="!selectedGroupRecords.length"><td :colspan="table.headers.length + 1" class="empty-state">该分组在所选区间内没有有效指标明细。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
 
       <section v-if="dimension" class="chart-panel" aria-label="本期和对照期并排柱状图">
         <div class="section-heading">
@@ -156,8 +253,8 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { dateColumns, dateValue, numericColumns, type Aggregation, type CsvRecord, type CsvTable } from '../csv-scorecards/data'
-import { comparePeriods, type PeriodComparisonStatus } from './calculations'
+import { dateColumns, dateValue, numericColumns, numericValue, type Aggregation, type CsvRecord, type CsvTable } from '../csv-scorecards/data'
+import { comparePeriods, type PeriodComparisonGroupStatus, type PeriodComparisonSegment, type PeriodComparisonStatus } from './calculations'
 import { buildPeriodComparisonHtml } from './export'
 
 const props = withDefaults(defineProps<{
@@ -186,11 +283,16 @@ const currentStart = ref('')
 const currentEnd = ref('')
 const previousStart = ref('')
 const previousEnd = ref('')
+const showChangeDrivers = ref(false)
+const selectedGroup = ref<string | null>(null)
 const aggregationLabel = computed(() => props.aggregation === 'sum' ? '求和' : props.aggregation === 'count' ? '计数' : '均值')
 
 watch(dimensionColumns, columns => {
   if (!columns.includes(dimension.value)) dimension.value = columns[0] ?? ''
 }, { immediate: true })
+watch(dimension, () => {
+  selectedGroup.value = null
+})
 watch([dateColumn, numericMeasureColumns], columns => {
   if (!columns[1].includes(measureColumn.value)) measureColumn.value = columns[1][0] ?? ''
 }, { immediate: true })
@@ -222,6 +324,23 @@ const analysis = computed(() => {
     ranges.previous,
     dimension.value || undefined
   )
+})
+const increasingGroups = computed(() => (analysis.value?.groups ?? []).filter(item => item.change > 0))
+const decreasingGroups = computed(() => (analysis.value?.groups ?? []).filter(item => item.change < 0))
+const unchangedGroups = computed(() => (analysis.value?.groups ?? []).filter(item => item.change === 0))
+const changeDriverTotal = computed(() => (analysis.value?.groups ?? []).reduce((total, item) => total + item.change, 0))
+const selectedGroupRecords = computed(() => {
+  const group = selectedGroup.value
+  const ranges = selectedRanges.value
+  if (!group || !ranges || !dateColumn.value || !measureColumn.value || !dimension.value) return []
+  return props.table.rows.flatMap(row => {
+    const date = dateValue(row[dateColumn.value] ?? '')
+    if (date === null || numericValue(row[measureColumn.value] ?? '') === null) return []
+    const matchesCurrent = date >= ranges.current[0] && date <= ranges.current[1]
+    const matchesPrevious = date >= ranges.previous[0] && date <= ranges.previous[1]
+    if ((!matchesCurrent && !matchesPrevious) || (row[dimension.value]?.trim() || '（空白）') !== group) return []
+    return [{ period: matchesCurrent ? '本期' : '对照期', row }]
+  })
 })
 const chartDomain = computed(() => {
   const values = (analysis.value?.groups ?? []).flatMap(item => [item.currentValue, item.previousValue]).filter(Number.isFinite)
@@ -281,6 +400,37 @@ function formatValue(value: number | null): string {
 function formatSigned(value: number | null, status: PeriodComparisonStatus): string {
   if (value === null) return status === 'not-comparable' ? '不可比较' : '无数据'
   return `${value > 0 ? '+' : ''}${value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`
+}
+
+function openChangeDrivers(): void {
+  if (analysis.value?.changeStatus !== 'comparable' || props.aggregation === 'average' || !dimension.value) return
+  selectedGroup.value = null
+  showChangeDrivers.value = true
+}
+
+function closeChangeDrivers(): void {
+  selectedGroup.value = null
+  showChangeDrivers.value = false
+}
+
+function openGroup(value: string): void {
+  selectedGroup.value = value
+}
+
+function groupStatusLabel(item: PeriodComparisonSegment): string {
+  const labels: Record<PeriodComparisonGroupStatus, string> = {
+    new: '新增分组',
+    disappeared: '已消失',
+    increased: '增长',
+    decreased: '下降',
+    unchanged: '无变化'
+  }
+  return labels[item.groupStatus]
+}
+
+function changesReconcile(groupChange: number, totalChange: number | null): boolean {
+  if (totalChange === null) return false
+  return Math.abs(groupChange - totalChange) <= 1e-8 * Math.max(1, Math.abs(groupChange), Math.abs(totalChange))
 }
 
 function formatPercent(value: number | null, status: PeriodComparisonStatus, baseline: number | null): string {
@@ -357,6 +507,22 @@ function safeFilename(value: string): string {
 .summary-stat > span { color: var(--csv-muted); font-size: 11px; }
 .summary-stat strong { font-size: 22px; }
 .summary-stat small { color: var(--csv-muted); font-size: 10px; }
+.change-drivers-trigger { display: flex; width: fit-content; flex-direction: column; align-items: flex-start; gap: 4px; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.change-drivers-trigger span { color: var(--csv-accent); font-size: 11px; text-decoration: underline; text-underline-offset: 3px; }
+.change-drivers-trigger:disabled { cursor: not-allowed; opacity: .55; }
+.change-drivers-panel { margin-top: 18px; padding: 18px; border: 1px solid var(--csv-border); border-radius: 12px; background: rgba(4, 12, 26, .45); }
+.driver-reconciliation { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 16px 0; padding: 14px; border: 1px solid var(--csv-border); border-radius: 10px; background: var(--csv-panel-raised); color: var(--csv-muted); font-size: 12px; }
+.driver-reconciliation strong { margin-left: 6px; font-size: 16px; }
+.reconciliation-match { color: #34d399; font-weight: 700; }
+.reconciliation-warning { color: #fbbf24; font-weight: 700; }
+.driver-group { margin-top: 18px; }
+.driver-group h4 { margin: 0 0 10px; color: var(--csv-soft); font-size: 13px; }
+.driver-list { display: grid; gap: 8px; }
+.driver-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(200px, 2fr) auto auto; align-items: center; gap: 12px; padding: 11px 12px; border: 1px solid var(--csv-border); border-radius: 9px; background: var(--csv-panel-raised); font-size: 12px; }
+.driver-row > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.driver-row > span { color: var(--csv-muted); }
+.group-status { padding: 2px 7px; border-radius: 999px; background: rgba(148,163,184,.14); color: var(--csv-soft); font-size: 10px; }
+.driver-detail { margin-top: 2px; }
 .is-positive { color: #34d399; }.is-negative { color: #fb7185; }.is-neutral { color: var(--csv-soft); }
 .notice { padding: 11px 13px; border-left: 3px solid #fbbf24; border-radius: 6px; background: rgba(251,191,36,.08); color: var(--csv-soft); font-size: 13px; }
 .chart-panel,.table-panel { margin-top: 18px; padding: 18px; border: 1px solid var(--csv-border); border-radius: 12px; background: rgba(4, 12, 26, .45); }
@@ -371,5 +537,6 @@ th,td { padding: 10px 12px; border-bottom: 1px solid var(--csv-border); white-sp
 thead th { color: var(--csv-muted); font-size: 10px; font-weight: 700; }
 .total-row { font-weight: 700; }.helper-note,.empty-state { margin: 12px 0 0; color: var(--csv-muted); font-size: 12px; }
 @media (max-width: 900px) { .controls { grid-template-columns: repeat(2, minmax(130px, 1fr)); }.summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .driver-row { grid-template-columns: 1fr auto; }.driver-row > span { grid-column: 1 / -1; }.driver-row .secondary-button { grid-column: 1 / -1; justify-self: start; } }
 @media (max-width: 560px) { .period-comparison { padding: 16px; }.panel-heading,.section-heading { align-items: start; flex-direction: column; }.controls,.summary { grid-template-columns: 1fr; }.aggregation-label { align-self: start; padding-left: 0; } }
 </style>
