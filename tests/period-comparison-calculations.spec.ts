@@ -49,11 +49,14 @@ describe('period comparison calculations', () => {
       changeStatus: 'comparable',
       changePercentStatus: 'comparable'
     })
-    expect(result.groups[0]).toMatchObject({ value: 'North', currentValue: 200, previousValue: 100, change: 100, changePercent: 100 })
+    expect(result.groups[0]).toMatchObject({ value: 'North', currentValue: 200, previousValue: 100, change: 100, currentPresent: true, previousPresent: true, groupStatus: 'increased', changePercent: 100 })
     expect(result.groups.find(({ value }) => value === '（空白）')).toMatchObject({
       currentValue: 0,
       previousValue: 50,
       change: -50,
+      currentPresent: false,
+      previousPresent: true,
+      groupStatus: 'disappeared',
       changePercent: -100,
       changeStatus: 'comparable',
       changePercentStatus: 'comparable'
@@ -62,20 +65,28 @@ describe('period comparison calculations', () => {
       currentValue: 0,
       previousValue: 50,
       change: -50,
+      currentPresent: true,
+      previousPresent: true,
+      groupStatus: 'decreased',
       changePercent: -100
     })
     expect(result.groups.find(({ value }) => value === 'West')).toMatchObject({
       currentValue: 30,
       previousValue: 0,
       change: 30,
+      currentPresent: true,
+      previousPresent: false,
+      groupStatus: 'new',
       changePercent: null,
       changePercentStatus: 'not-comparable'
     })
+    expect(result.groups.reduce((total, group) => total + group.change, 0)).toBeCloseTo(result.change!)
   })
 
   it('reuses count and average semantics and leaves zero-baseline percentages undefined', () => {
-    const count = comparePeriods(table.rows, 'date', 'revenue', 'count', currentRange, previousRange)
+    const count = comparePeriods(table.rows, 'date', 'revenue', 'count', currentRange, previousRange, 'region')
     expect(count).toMatchObject({ currentTotal: 3, previousTotal: 3, change: 0, changePercent: 0 })
+    expect(count.groups.reduce((total, group) => total + group.change, 0)).toBe(count.change)
 
     const average = comparePeriods(table.rows, 'date', 'revenue', 'average', currentRange, previousRange, 'region')
     expect(average.currentTotal).toBeCloseTo(230 / 3)
@@ -96,6 +107,71 @@ describe('period comparison calculations', () => {
       changeStatus: 'comparable',
       changePercentStatus: 'not-comparable'
     })
+  })
+
+  it('classifies new, disappeared, unchanged, increased, and decreased groups', () => {
+    const rows = parseCsv([
+      'date,region,revenue',
+      '2026-01-01,Disappeared,10',
+      '2026-01-01,Unchanged,8',
+      '2026-01-01,Increased,4',
+      '2026-01-01,Decreased,9',
+      '2026-02-01,Added,6',
+      '2026-02-01,Unchanged,8',
+      '2026-02-01,Increased,7',
+      '2026-02-01,Decreased,2'
+    ].join('\n')).rows
+    const result = comparePeriods(
+      rows,
+      'date',
+      'revenue',
+      'sum',
+      [dateValue('2026-02-01')!, dateValue('2026-02-01')!],
+      [dateValue('2026-01-01')!, dateValue('2026-01-01')!],
+      'region'
+    )
+
+    expect(Object.fromEntries(result.groups.map(({ value, groupStatus }) => [value, groupStatus]))).toEqual({
+      Added: 'new',
+      Decreased: 'decreased',
+      Disappeared: 'disappeared',
+      Increased: 'increased',
+      Unchanged: 'unchanged'
+    })
+    expect(result.groups.reduce((total, group) => total + group.change, 0)).toBe(result.change)
+  })
+
+  it('keeps group changes reconciled for zero totals and zero net change', () => {
+    const rows = parseCsv([
+      'date,region,revenue',
+      '2026-01-01,North,10',
+      '2026-01-01,South,-10',
+      '2026-02-01,North,5',
+      '2026-02-01,South,-5'
+    ].join('\n')).rows
+    const result = comparePeriods(
+      rows,
+      'date',
+      'revenue',
+      'sum',
+      [dateValue('2026-02-01')!, dateValue('2026-02-01')!],
+      [dateValue('2026-01-01')!, dateValue('2026-01-01')!],
+      'region'
+    )
+
+    expect(result).toMatchObject({
+      currentTotal: 0,
+      previousTotal: 0,
+      change: 0,
+      changePercent: null,
+      changeStatus: 'comparable',
+      changePercentStatus: 'not-comparable'
+    })
+    expect(result.groups.map(({ value, change, groupStatus }) => ({ value, change, groupStatus }))).toEqual([
+      { value: 'North', change: -5, groupStatus: 'decreased' },
+      { value: 'South', change: 5, groupStatus: 'increased' }
+    ])
+    expect(result.groups.reduce((total, group) => total + group.change, 0)).toBe(result.change)
   })
 
   it('distinguishes a range with no valid measurements from an observed zero total', () => {
