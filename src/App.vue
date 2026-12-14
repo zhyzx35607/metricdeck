@@ -333,6 +333,79 @@
             </tbody>
           </table>
         </section>
+        <section class="metric-period-comparison" aria-labelledby="metric-period-comparison-title" data-testid="metric-comparison-panel">
+          <header>
+            <div>
+              <h3 id="metric-period-comparison-title">本期与上期对比</h3>
+              <p>沿用指标原有聚合口径；数值变化本身不代表经营表现改善或恶化。</p>
+            </div>
+          </header>
+          <div class="metric-period-date-ranges">
+            <div class="metric-period-date-group">
+              <h4>本期</h4>
+              <label>开始日期
+                <input
+                  type="date"
+                  :value="activeDerivedDateRange.startDate"
+                  data-testid="comparison-current-start"
+                  @input="updateDerivedDateRange('startDate', $event)"
+                >
+              </label>
+              <label>结束日期
+                <input
+                  type="date"
+                  :value="activeDerivedDateRange.endDate"
+                  data-testid="comparison-current-end"
+                  @input="updateDerivedDateRange('endDate', $event)"
+                >
+              </label>
+              <p data-testid="comparison-current-period">
+                {{ metricPeriodComparison?.currentRange.startDate || '未设置' }} 至 {{ metricPeriodComparison?.currentRange.endDate || '未设置' }}
+              </p>
+            </div>
+            <div class="metric-period-date-group">
+              <h4>上期（等长）</h4>
+              <label>开始日期
+                <input type="date" :value="metricPeriodComparison?.previousRange?.startDate ?? ''" data-testid="comparison-previous-start" readonly>
+              </label>
+              <label>结束日期
+                <input type="date" :value="metricPeriodComparison?.previousRange?.endDate ?? ''" data-testid="comparison-previous-end" readonly>
+              </label>
+              <p data-testid="comparison-previous-period">
+                {{ metricPeriodComparison?.previousRange?.startDate || '未设置' }} 至 {{ metricPeriodComparison?.previousRange?.endDate || '未设置' }}
+              </p>
+            </div>
+          </div>
+          <div class="metric-period-results">
+            <article>
+              <h4>本期数值</h4>
+              <p data-testid="comparison-current-value">{{ formatMetricPeriodValue(metricPeriodComparison?.currentValue ?? null, selectedMetric) }}</p>
+              <small data-testid="comparison-current-period-result">{{ metricPeriodComparison?.currentRange.startDate || '未设置' }} 至 {{ metricPeriodComparison?.currentRange.endDate || '未设置' }}</small>
+            </article>
+            <article>
+              <h4>上期数值</h4>
+              <p data-testid="comparison-previous-value">{{ formatMetricPeriodValue(metricPeriodComparison?.previousValue ?? null, selectedMetric) }}</p>
+              <small data-testid="comparison-previous-period-result">{{ metricPeriodComparison?.previousRange?.startDate || '未设置' }} 至 {{ metricPeriodComparison?.previousRange?.endDate || '未设置' }}</small>
+            </article>
+            <article>
+              <h4>差额</h4>
+              <p data-testid="comparison-difference">{{ formatMetricPeriodDifference(metricPeriodComparison?.difference ?? null, selectedMetric) }}</p>
+            </article>
+            <article>
+              <h4>变化比例</h4>
+              <p data-testid="comparison-change">{{ formatMetricPeriodPercent(metricPeriodComparison?.percentChange ?? null) }}</p>
+            </article>
+          </div>
+          <p v-if="!selectedMetricHasDatedObservations" class="metric-period-status" role="status" data-testid="comparison-status">
+            该指标暂无带日期的历史观测，无法进行周期对比。
+          </p>
+          <p v-else-if="metricPeriodComparison?.unavailableReason" class="metric-period-status" role="status" data-testid="comparison-status">
+            {{ metricPeriodComparison.unavailableReason }}
+          </p>
+          <p v-if="metricPeriodComparison?.currentBaselineAssumedZero || metricPeriodComparison?.previousBaselineAssumedZero" class="metric-period-note">
+            区间前暂无有效快照，累计指标基线按 0 计算。
+          </p>
+        </section>
         <MetricGoalPanel
           :key="selectedMetric.id"
           :metric-id="selectedMetric.id"
@@ -341,7 +414,7 @@
           :current-value="selectedMetric.value"
           :aggregation="selectedMetric.aggregation"
           :cumulative="selectedMetric.cumulative ?? false"
-          :observations="selectedMetric.observations ?? []"
+          :observations="selectedMetricFullHistory?.observations ?? []"
           :as-of-date="selectedMetricAsOfDate"
           :clearable="true"
           :goals="goalsFor(selectedMetric.id)"
@@ -441,6 +514,7 @@ import CsvScorecards from './features/csv-scorecards/CsvScorecards.vue'
 import DashboardComparison from './features/dashboard-comparison/DashboardComparison.vue'
 import MetricGoalPanel from './features/metric-goals/ui/MetricGoalPanel.vue'
 import MetricGoalCard from './features/metric-goals/ui/MetricGoalCard.vue'
+import { compareMetricPeriods, type MetricPeriodComparison } from './features/period-comparison/metric-comparison'
 import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
 import DashboardPdfExport, { type DashboardPdfChart } from './features/dashboard-pdf-export/DashboardPdfExport.vue'
 import SnapshotPanel from './features/dashboard-share-snapshot/SnapshotPanel.vue'
@@ -680,6 +754,24 @@ const displayedTrend = computed<TrendSeriesConfig>(() => {
   }
 })
 const selectedMetric = computed(() => derivedDatasetForRange.value.kpis.find(metric => metric.id === selectedMetricId.value))
+const selectedMetricFullHistory = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
+const selectedMetricHasDatedObservations = computed(() => selectedMetricFullHistory.value?.observations?.some(({ date }) => isValidDateInput(date)) ?? false)
+const metricPeriodComparison = computed<MetricPeriodComparison | null>(() => {
+  const metric = selectedMetricFullHistory.value
+  if (!metric) return null
+  const { startDate, endDate } = activeDerivedDateRange.value
+  const comparison = compareMetricPeriods(
+    metric.observations ?? [],
+    metric.aggregation,
+    metric.cumulative,
+    startDate,
+    endDate
+  )
+  if (!selectedMetricHasDatedObservations.value) {
+    return { ...comparison, unavailableReason: '该指标暂无带日期的历史观测，无法进行周期对比。' }
+  }
+  return comparison
+})
 const selectedMetricAsOfDate = computed(() => {
   const latestObservationDate = selectedMetric.value?.observations
     ?.map(({ date }) => date)
@@ -1474,8 +1566,45 @@ function goalsFor(metricId: string): MetricGoal[] {
 
 async function openMetricDetail(metricId: string): Promise<void> {
   selectedMetricId.value = metricId
+  const metric = dataset.value.kpis.find(item => item.id === metricId)
+  const range = activeDerivedDateRange.value
+  if (metric && !range.startDate && !range.endDate) {
+    const latestDate = metric.observations
+      ?.map(({ date }) => date)
+      .filter(isValidDateInput)
+      .sort()
+      .at(-1)
+    if (latestDate) updateDerivedDateRangeValue(lastSevenDayRange(latestDate))
+  }
   await nextTick()
   if (metricDetailDialog.value && !metricDetailDialog.value.open) metricDetailDialog.value.showModal()
+}
+
+function lastSevenDayRange(endDate: string): DerivedDateRange {
+  const start = new Date(`${endDate}T00:00:00Z`)
+  start.setUTCDate(start.getUTCDate() - 6)
+  return { startDate: start.toISOString().slice(0, 10), endDate }
+}
+
+function formatMetricPeriodValue(value: number | null, metric: KpiMetric): string {
+  if (value === null || !Number.isFinite(value)) return '暂无数据'
+  const decimals = metric.decimals ?? 2
+  const formatted = value.toLocaleString('zh-CN', { maximumFractionDigits: decimals, minimumFractionDigits: metric.decimals ?? 0 })
+  return metric.unit ? `${formatted} ${metric.unit}` : formatted
+}
+
+function formatMetricPeriodDifference(value: number | null, metric: KpiMetric): string {
+  if (value === null || !Number.isFinite(value)) return '—'
+  const decimals = metric.decimals ?? 2
+  const sign = value > 0 ? '+' : value < 0 ? '−' : ''
+  const formatted = Math.abs(value).toLocaleString('zh-CN', { maximumFractionDigits: decimals, minimumFractionDigits: metric.decimals ?? 0 })
+  return `${sign}${formatted}${metric.unit ? ` ${metric.unit}` : ''}`
+}
+
+function formatMetricPeriodPercent(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return '—'
+  const sign = value > 0 ? '+' : value < 0 ? '−' : ''
+  return `${sign}${Math.abs(value).toLocaleString('zh-CN', { maximumFractionDigits: 2 })}%`
 }
 
 async function openAlertTrend(metricId: string): Promise<void> {
@@ -1878,6 +2007,23 @@ onBeforeUnmount(() => {
   padding: 18px;
   box-shadow: var(--shadow-panel);
 }
+.metric-period-comparison { margin-bottom:12px; padding:12px 14px; border:1px solid var(--border-panel); border-radius:10px; background:var(--bg-subtle); }
+.metric-period-comparison header h3 { margin:0; font-size:12px; }
+.metric-period-comparison header p { margin:4px 0 10px; color:var(--text-muted); font-size:10px; }
+.metric-period-date-ranges { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.metric-period-date-group { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 10px; padding:9px; border:1px solid var(--border-panel); border-radius:8px; }
+.metric-period-date-group h4 { grid-column:1/-1; margin:0; color:var(--text-primary); font-size:10px; }
+.metric-period-date-group label { display:grid; gap:3px; color:var(--text-secondary); font-size:9px; }
+.metric-period-date-group input { width:100%; min-width:0; padding:5px; border:1px solid var(--border-panel); border-radius:5px; background:var(--bg-panel); color:var(--text-primary); font:inherit; }
+.metric-period-date-group input[readonly] { opacity:.75; }
+.metric-period-date-group > p { grid-column:1/-1; margin:0; color:var(--text-muted); font-size:9px; font-variant-numeric:tabular-nums; }
+.metric-period-results { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:9px; }
+.metric-period-results article { min-width:0; padding:8px; border-radius:7px; background:var(--bg-panel); }
+.metric-period-results h4 { margin:0; color:var(--text-secondary); font-size:9px; }
+.metric-period-results p { margin:4px 0 2px; overflow-wrap:anywhere; color:var(--text-primary); font-size:15px; font-weight:800; font-variant-numeric:tabular-nums; }
+.metric-period-results small { color:var(--text-muted); font-size:8px; font-variant-numeric:tabular-nums; }
+.metric-period-status,.metric-period-note { margin:8px 0 0; color:var(--text-secondary); font-size:10px; }
+.metric-period-note { color:var(--text-muted); }
 .business-event-dialog {
   width: min(920px, calc(100vw - 32px));
   max-height: min(92vh, 900px);
