@@ -68,23 +68,19 @@ METRICDECK_TEST_PORT=5174 npm run test:e2e -- e2e/filtered-csv.spec.ts
 
 在主仪表盘的指标卡点击“查看目标”可重新打开详情，编辑并保存目标；切换到本周或本月后，可清除对应周期的目标。调整“趋势日期范围”后，目标当前值和趋势会按范围内观测重新计算；累计指标使用范围内最新快照。
 
-指标详情中的本期日期与主仪表盘的“趋势日期范围”双向同步。未设置日期范围时，本期为截至最新观测日的 7 个日历日。上期与本期的日历天数相同，结束日为本期开始日前一天。两个区间均包含首尾日期。
+### 指标详情周期对比
 
-周期对比按指标的求和、计数或均值口径计算各期的有效观测。未指定聚合口径时，使用各期最新的观测值。累计指标以各期末次有效快照减去该期开始前的末次有效快照，期初前无有效快照时基线按 0 计算。变化比例等于两期差额除以上期数值的绝对值。上期为 0 时提示“上期数值为 0，无法计算变化比例。” 上期没有数据时提示“上期暂无数据，无法计算变化比例。”
+在主仪表盘指标卡中点击“设置目标”或“查看目标”可打开指标详情，并查看本期与上期的指标对比。对比显示两期数值、差额和变化比例。本期日期与主仪表盘的“趋势日期范围”双向同步；未设置趋势日期范围时，本期默认为截至最新观测日的最近 7 个日历日。上期与本期天数相同，且紧接本期之前结束（结束日为本期开始日前一天）。两个区间均包含首尾日期。
 
-可在终端运行烟测，自动核对 CSV 导入、求和与均值、零目标、提高型与降低型目标、周/月切换、刷新恢复、目标线和离线 HTML 报告：
+对比按指标配置的求和、计数或均值口径计算各期有效观测；未指定聚合口径时，使用各期最新的观测值。累计指标以各期末次有效快照减去该期开始前的末次有效快照；若期初前没有有效快照，则基线按 0 计算。变化比例为两期差额除以上期数值的绝对值。上期为 0 时提示“上期数值为 0，无法计算变化比例。”；上期没有数据时提示“上期暂无数据，无法计算变化比例。”
 
-```bash
-npm run smoke:metric-target
-```
-
-烟测复用本机已安装的 Chromium，并使用仓库中的本地 CSV 样例；可通过 `METRICDECK_CHROMIUM_PATH` 指定浏览器路径。烟测会自动启动 Vite 开发服务器。
-
-指标详情周期对比的浏览器烟测会核对区间求和、首尾日期、上一等长周期、本期日期联动，以及上期为零或缺失时的提示。运行以下命令，测试通过后会打印截图路径。
+可在终端运行浏览器烟测，自动核对指标详情中的默认日期、日期双向联动、周期计算、目标保存与达成状态、刷新恢复，以及上期为零或缺少数据时的提示：
 
 ```bash
 node scripts/smoke_period_comparison.mjs
 ```
+
+烟测会自动启动 Vite 开发服务器；需要可用的 Playwright Chromium，可通过 `METRICDECK_CHROMIUM_PATH` 指定浏览器路径。测试通过后会打印截图和其他临时工件的保存目录。
 
 ## 运行变化拆解示例
 
@@ -100,7 +96,7 @@ node scripts/smoke_period_comparison.mjs
 
 也可在终端运行 `npm run smoke:change-drivers`，用浏览器自动导入此样例并核对变化来源、分组明细、维度切换、零变化和均值不可拆解状态；截图保存在 `$TMPDIR/metricdeck-change-drivers-smoke/`。
 
-## 运行周期对比示例
+## 运行并排周期比较示例
 
 下面的操作使用仓库内的[周期对比销售样例](./public/examples/period-comparison-sales.csv)。样例包含 2026 年 3 月 1 日至 14 日的销售记录，可用于比较两段日期区间。
 
@@ -119,13 +115,13 @@ node scripts/smoke_period_comparison.mjs
 
 要验证基准值为零时的提示，将本期改为 2026-03-01 至 2026-03-07，并点击“上一等长周期”，对照期会切换为 2026-02-22 至 2026-02-28；本期为 320、对照期为 0、差额为 +320，变化百分比显示“不适用（对照值为 0）”。
 
-也可在另一终端用浏览器自动复核上述样例、数值、切换刷新和边界提示：
+也可用 Playwright 端到端测试复核上述样例、数值、切换刷新和边界提示：
 
 ```bash
-bash scripts/smoke_period_comparison.sh
+npm run test:e2e -- e2e/period-comparison.spec.ts
 ```
 
-该脚本使用本机已安装的 Playwright Chromium，不会下载浏览器；运行前请先安装项目依赖。
+运行前请安装项目依赖，并确保 Playwright Chromium 可用；也可设置 `METRICDECK_CHROMIUM_PATH` 指向已有浏览器。
 
 ## 运行与分享
 
@@ -165,9 +161,10 @@ npm test            # 运行单元与组件测试
 npm run lint        # 检查代码风格
 npm run build       # 检查类型并构建生产版本
 npm run test:e2e    # 运行 Playwright 浏览器端到端测试
-npm run smoke:metric-target  # 验证指标目标设置、进度和离线报告
+npm run smoke:metric-targets # 验证指标目标设置、进度和离线报告
 npm run smoke:change-drivers # 验证变化来源拆解和分组明细
-bash scripts/smoke_period_comparison.sh # 验证周期比较和边界提示
+node scripts/smoke_period_comparison.mjs # 验证指标详情周期对比和日期联动
+npm run test:e2e -- e2e/period-comparison.spec.ts # 验证 CSV 并排周期比较和边界提示
 ```
 
 `npm run test:e2e` 和烟测需要可用的 Chromium。Playwright 默认使用自己的浏览器缓存；若环境中已有其他 Chromium，可设置 `METRICDECK_CHROMIUM_PATH` 指向可执行文件。端到端测试默认使用 `5173` 端口，端口已被占用时可在命令前设置 `METRICDECK_TEST_PORT`，例如 `METRICDECK_TEST_PORT=5174 npm run test:e2e -- e2e/filtered-csv.spec.ts`。
