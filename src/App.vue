@@ -322,13 +322,28 @@
           <button type="button" aria-label="关闭指标详情" data-testid="metric-detail-close" @click="closeMetricDetail">×</button>
         </header>
         <section class="metric-observations" aria-label="指标观测历史">
-          <h3>历史观测</h3>
+          <header class="metric-observations-header">
+            <h3>历史观测</h3>
+            <button
+              type="button"
+              :disabled="!selectedMetricCsvExport.csv"
+              :aria-describedby="selectedMetricCsvExport.emptyMessage ? 'metric-detail-export-empty' : undefined"
+              data-testid="metric-detail-export-csv"
+              @click="exportSelectedMetricCsv"
+            >导出时间序列 CSV</button>
+          </header>
           <p>目标设置与只读观测记录分别保存。</p>
+          <p
+            v-if="selectedMetricCsvExport.emptyMessage"
+            id="metric-detail-export-empty"
+            role="status"
+            data-testid="metric-detail-export-empty"
+          >{{ selectedMetricCsvExport.emptyMessage }}</p>
           <table>
             <thead><tr><th scope="col">日期</th><th scope="col">观测值</th></tr></thead>
             <tbody>
               <tr v-for="observation in selectedMetric.observations ?? []" :key="observation.date">
-                <td>{{ observation.date }}</td><td>{{ observation.value.toLocaleString('zh-CN') }} {{ selectedMetric.unit }}</td>
+                <td>{{ observation.date }}</td><td>{{ formatMetricPeriodValue(observation.value, selectedMetric) }}</td>
               </tr>
             </tbody>
           </table>
@@ -531,6 +546,7 @@ import CsvScorecards from './features/csv-scorecards/CsvScorecards.vue'
 import DashboardComparison from './features/dashboard-comparison/DashboardComparison.vue'
 import MetricGoalPanel from './features/metric-goals/ui/MetricGoalPanel.vue'
 import MetricGoalCard from './features/metric-goals/ui/MetricGoalCard.vue'
+import { buildMetricTimeSeriesCsv } from './features/metric-detail/export'
 import { compareMetricPeriods, type MetricPeriodComparison, type MetricPeriodRange } from './features/period-comparison/metric-comparison'
 import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
 import DashboardPdfExport, { type DashboardPdfChart } from './features/dashboard-pdf-export/DashboardPdfExport.vue'
@@ -797,6 +813,7 @@ const displayedTrend = computed<TrendSeriesConfig>(() => {
   }
 })
 const selectedMetric = computed(() => derivedDatasetForRange.value.kpis.find(metric => metric.id === selectedMetricId.value))
+const selectedMetricCsvExport = computed(() => buildMetricTimeSeriesCsv(selectedMetric.value, activeDerivedDateRange.value))
 const selectedMetricFullHistory = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
 const selectedMetricHasDatedObservations = computed(() => selectedMetricFullHistory.value?.observations?.some(({ date }) => isValidDateInput(date)) ?? false)
 const metricComparisonPreviousRanges = ref<Record<string, MetricPeriodRange>>(loadMetricComparisonPreviousRanges())
@@ -1647,6 +1664,16 @@ function goalsFor(metricId: string): MetricGoal[] {
   return metricGoals.value.filter(goal => goal.metricId === metricId)
 }
 
+function exportSelectedMetricCsv(): void {
+  const metric = selectedMetric.value
+  const csv = selectedMetricCsvExport.value.csv
+  if (!metric || !csv) return
+  const metricName = metric.label.trim().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'metric'
+  const { startDate, endDate } = activeDerivedDateRange.value
+  const filename = `metricdeck-${metricName.slice(0, 80)}-${startDate || 'all'}_${endDate || 'all'}.csv`
+  triggerFileDownload(filename, csv, 'text/csv;charset=utf-8')
+}
+
 async function openMetricDetail(metricId: string): Promise<void> {
   selectedMetricId.value = metricId
   const metric = dataset.value.kpis.find(item => item.id === metricId)
@@ -2118,6 +2145,10 @@ onBeforeUnmount(() => {
 .metric-detail-header button { border:0; background:transparent; color:var(--text-muted); font-size:24px; cursor:pointer; }
 .detail-eyebrow { margin:0; color:var(--text-muted); font:700 9px ui-monospace,monospace; letter-spacing:.1em; }
 .metric-observations { margin-bottom:12px; padding:12px 14px; border:1px solid var(--border-panel); border-radius:10px; background:var(--bg-subtle); }
+.metric-observations-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.metric-observations-header button { padding:6px 9px; border:1px solid var(--border-panel); border-radius:6px; background:var(--bg-panel); color:var(--text-primary); font:inherit; font-size:11px; cursor:pointer; }
+.metric-observations-header button:hover:enabled { border-color:var(--accent-primary); }
+.metric-observations-header button:disabled { opacity:.5; cursor:default; }
 .metric-observations h3 { margin:0; font-size:12px; }
 .metric-observations p { margin:4px 0 8px; color:var(--text-muted); font-size:10px; }
 .metric-observations table { width:100%; border-collapse:collapse; font-size:10px; font-variant-numeric:tabular-nums; }
