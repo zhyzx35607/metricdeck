@@ -86,6 +86,7 @@ try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
     return saved?.id === 'revenue-example' && Array.isArray(saved.kpis)
   }, dashboardStorageKey)).toBe(true)
+  await delay(450)
   await replaceMetricFixture(page, fixture, 'baseline')
   await page.reload()
 
@@ -106,6 +107,37 @@ try {
   await assertMetricNumber(comparison.getByTestId('comparison-previous-value'), 100)
   await assertMetricNumber(comparison.getByTestId('comparison-difference'), 20)
   await expect(comparison.getByTestId('comparison-change')).toContainText(/\+20(?:\.0+)?%/)
+
+  await setPreviousRange(comparison, '2026-12-03', '2026-12-04')
+  await assertRange(comparison, {
+    currentStart: '2026-12-08',
+    currentEnd: '2026-12-14',
+    previousStart: '2026-12-03',
+    previousEnd: '2026-12-04'
+  })
+  await assertPeriodLabels(comparison, '2026-12-08', '2026-12-14', '2026-12-03', '2026-12-04')
+  await assertMetricNumber(comparison.getByTestId('comparison-current-value'), 120)
+  await assertMetricNumber(comparison.getByTestId('comparison-previous-value'), 20)
+  await assertMetricNumber(comparison.getByTestId('comparison-difference'), 100)
+  await expect(comparison.getByTestId('comparison-change')).toContainText(/\+500(?:\.0+)?%/)
+  await page.reload()
+  await page.getByTestId('metric-detail-open-metric-revenue').click()
+  const restoredCustomComparison = page.getByTestId('metric-detail-dialog').getByTestId('metric-comparison-panel')
+  await assertRange(restoredCustomComparison, {
+    currentStart: '2026-12-08',
+    currentEnd: '2026-12-14',
+    previousStart: '2026-12-03',
+    previousEnd: '2026-12-04'
+  })
+  await assertMetricNumber(restoredCustomComparison.getByTestId('comparison-previous-value'), 20)
+  await restoredCustomComparison.getByTestId('comparison-previous-reset').click()
+  await assertRange(restoredCustomComparison, {
+    currentStart: '2026-12-08',
+    currentEnd: '2026-12-14',
+    previousStart: '2026-12-01',
+    previousEnd: '2026-12-07'
+  })
+  await assertMetricNumber(restoredCustomComparison.getByTestId('comparison-previous-value'), 100)
   await assertDerivedRange(page, '2026-12-08', '2026-12-14')
 
   await page.getByTestId('derived-date-start').fill('2026-12-07')
@@ -203,6 +235,8 @@ try {
     ],
     checks: [
       '100→120，差值 +20，变化比例 +20%',
+      '独立选择不同长度、非相邻上期并计算 100→120，差值 +100，变化比例 +500%',
+      '独立上期日期刷新后恢复，并可恢复相邻周期',
       '相邻等长上期、日期文字与边界计算',
       '比较日期与趋势日期范围双向联动',
       '缩短为单日并重新计算',
@@ -267,6 +301,11 @@ async function setCurrentRange(comparison, startDate, endDate) {
   await comparison.getByTestId('comparison-current-end').fill(endDate)
 }
 
+async function setPreviousRange(comparison, startDate, endDate) {
+  await comparison.getByTestId('comparison-previous-start').fill(startDate)
+  await comparison.getByTestId('comparison-previous-end').fill(endDate)
+}
+
 async function assertRange(comparison, { currentStart, currentEnd, previousStart, previousEnd }) {
   await expect(comparison.getByTestId('comparison-current-start')).toHaveValue(currentStart)
   await expect(comparison.getByTestId('comparison-current-end')).toHaveValue(currentEnd)
@@ -300,7 +339,10 @@ async function writeJson(path, value) {
 
 async function existingServer(url) {
   try {
-    return (await fetch(url)).ok
+    const response = await fetch(url)
+    if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) return false
+    const document = await response.text()
+    return document.includes('<title>MetricDeck · 指标工作台</title>') && document.includes('<div id="app"></div>')
   } catch {
     return false
   }

@@ -29,37 +29,45 @@ export interface MetricPeriodComparison {
 const DAY_MILLISECONDS = 86_400_000
 
 /**
- * Compares a metric across adjacent, equally sized inclusive calendar ranges.
- * Missing aggregation metadata uses the latest observation in each date
- * range. Cumulative metrics use the latest valid value in each inclusive date
- * range minus the latest observation before that range, or zero when no prior
- * observation exists.
+ * Compares a metric across inclusive calendar ranges. When no previous range
+ * is supplied, it defaults to an adjacent range with the same duration as the
+ * current range. Missing aggregation metadata uses the latest observation in
+ * each date range. Cumulative metrics use the latest valid value in each
+ * inclusive date range minus the latest observation before that range, or zero
+ * when no prior observation exists.
  */
 export function compareMetricPeriods(
   observations: readonly MetricPeriodObservation[],
   aggregation: MetricPeriodAggregation | undefined,
   cumulative: boolean | undefined,
   currentStartDate: string,
-  currentEndDate: string
+  currentEndDate: string,
+  previousRangeOverride?: MetricPeriodRange
 ): MetricPeriodComparison {
   const currentRange = { startDate: currentStartDate, endDate: currentEndDate }
   const parsedStart = parseCalendarDate(currentStartDate)
   const parsedEnd = parseCalendarDate(currentEndDate)
 
   if (parsedStart === null || parsedEnd === null || parsedStart > parsedEnd) {
-    return unavailableComparison(currentRange, null, '请填写有效的周期日期')
+    return unavailableComparison(currentRange, previousRangeOverride ?? null, '请填写有效的周期日期')
   }
 
   const dayCount = Math.floor((parsedEnd - parsedStart) / DAY_MILLISECONDS) + 1
-  const previousEnd = parsedStart - DAY_MILLISECONDS
-  const previousStart = previousEnd - (dayCount - 1) * DAY_MILLISECONDS
-  const previousRange = {
-    startDate: calendarDateString(previousStart),
-    endDate: calendarDateString(previousEnd)
+  const adjacentPreviousEnd = parsedStart - DAY_MILLISECONDS
+  const adjacentPreviousStart = adjacentPreviousEnd - (dayCount - 1) * DAY_MILLISECONDS
+  const previousRange = previousRangeOverride ?? {
+    startDate: calendarDateString(adjacentPreviousStart),
+    endDate: calendarDateString(adjacentPreviousEnd)
+  }
+  const parsedPreviousStart = parseCalendarDate(previousRange.startDate)
+  const parsedPreviousEnd = parseCalendarDate(previousRange.endDate)
+
+  if (parsedPreviousStart === null || parsedPreviousEnd === null || parsedPreviousStart > parsedPreviousEnd) {
+    return unavailableComparison(currentRange, previousRange, '请填写有效的上期周期日期')
   }
 
   const current = calculateRangeValue(observations, aggregation, cumulative ?? false, parsedStart, parsedEnd)
-  const previous = calculateRangeValue(observations, aggregation, cumulative ?? false, previousStart, previousEnd)
+  const previous = calculateRangeValue(observations, aggregation, cumulative ?? false, parsedPreviousStart, parsedPreviousEnd)
   const difference = current.value === null || previous.value === null
     ? null
     : current.value - previous.value

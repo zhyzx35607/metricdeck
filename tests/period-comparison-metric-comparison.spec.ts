@@ -23,6 +23,64 @@ describe('compareMetricPeriods', () => {
     expect(result.unavailableReason).toBeNull()
   })
 
+  it('compares an explicitly selected previous range of a different length', () => {
+    const observations: MetricPeriodObservation[] = [
+      { date: '2026-02-01', value: 4 },
+      { date: '2026-02-03', value: 6 },
+      { date: '2026-03-08', value: 10 },
+      { date: '2026-03-09', value: 20 }
+    ]
+
+    const result = compareMetricPeriods(observations, 'sum', false, '2026-03-08', '2026-03-09', {
+      startDate: '2026-02-01',
+      endDate: '2026-02-03'
+    })
+
+    expect(result.currentRange).toEqual({ startDate: '2026-03-08', endDate: '2026-03-09' })
+    expect(result.previousRange).toEqual({ startDate: '2026-02-01', endDate: '2026-02-03' })
+    expect(result.currentValue).toBe(30)
+    expect(result.previousValue).toBe(10)
+    expect(result.difference).toBe(20)
+    expect(result.percentChange).toBe(200)
+  })
+
+  it('uses the explicit previous range for cumulative snapshot baselines', () => {
+    const result = compareMetricPeriods([
+      { date: '2026-01-01', value: 10 },
+      { date: '2026-01-03', value: 15 },
+      { date: '2026-01-05', value: 25 }
+    ], 'sum', true, '2026-01-05', '2026-01-05', {
+      startDate: '2026-01-01',
+      endDate: '2026-01-03'
+    })
+
+    expect(result.currentValue).toBe(10)
+    expect(result.currentBaseline).toBe(15)
+    expect(result.previousValue).toBe(15)
+    expect(result.previousBaseline).toBe(0)
+    expect(result.difference).toBe(-5)
+  })
+
+  it('uses a custom previous range with a different duration and boundary', () => {
+    const observations: MetricPeriodObservation[] = [
+      { date: '2026-03-03', value: 10 },
+      { date: '2026-03-04', value: 10 },
+      { date: '2026-03-08', value: 10 },
+      { date: '2026-03-14', value: 20 }
+    ]
+
+    const result = compareMetricPeriods(observations, 'sum', false, '2026-03-08', '2026-03-14', {
+      startDate: '2026-03-03',
+      endDate: '2026-03-04'
+    })
+
+    expect(result.previousRange).toEqual({ startDate: '2026-03-03', endDate: '2026-03-04' })
+    expect(result.currentValue).toBe(30)
+    expect(result.previousValue).toBe(20)
+    expect(result.difference).toBe(10)
+    expect(result.percentChange).toBe(50)
+  })
+
   it('uses the latest observation in each range when aggregation is unspecified', () => {
     const observations: MetricPeriodObservation[] = [
       { date: '2026-03-14', value: 35 },
@@ -201,5 +259,21 @@ describe('compareMetricPeriods', () => {
     expect(impossibleDate.unavailableReason).toBe('请填写有效的周期日期')
     expect(reversedRange.previousRange).toBeNull()
     expect(reversedRange.unavailableReason).toBe('请填写有效的周期日期')
+  })
+
+  it('rejects an impossible or reversed explicit previous range', () => {
+    const impossibleRange = compareMetricPeriods([], 'sum', false, '2026-03-08', '2026-03-09', {
+      startDate: '2026-02-30',
+      endDate: '2026-03-01'
+    })
+    const reversedRange = compareMetricPeriods([], 'sum', false, '2026-03-08', '2026-03-09', {
+      startDate: '2026-03-02',
+      endDate: '2026-03-01'
+    })
+
+    expect(impossibleRange.previousRange).toEqual({ startDate: '2026-02-30', endDate: '2026-03-01' })
+    expect(impossibleRange.unavailableReason).toBe('请填写有效的上期周期日期')
+    expect(reversedRange.previousRange).toEqual({ startDate: '2026-03-02', endDate: '2026-03-01' })
+    expect(reversedRange.unavailableReason).toBe('请填写有效的上期周期日期')
   })
 })

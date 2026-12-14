@@ -337,7 +337,7 @@
           <header>
             <div>
               <h3 id="metric-period-comparison-title">本期与上期对比</h3>
-              <p>沿用指标原有聚合口径；数值变化本身不代表经营表现改善或恶化。</p>
+              <p>本期范围与仪表盘趋势同步，上期可独立选择；沿用指标原有聚合口径。</p>
             </div>
           </header>
           <div class="metric-period-date-ranges">
@@ -364,16 +364,27 @@
               </p>
             </div>
             <div class="metric-period-date-group">
-              <h4>上期（等长）</h4>
+              <h4>上期</h4>
               <label>开始日期
-                <input type="date" :value="metricPeriodComparison?.previousRange?.startDate ?? ''" data-testid="comparison-previous-start" readonly>
+                <input
+                  type="date"
+                  :value="metricPeriodComparison?.previousRange?.startDate ?? ''"
+                  data-testid="comparison-previous-start"
+                  @input="updateMetricComparisonPreviousDateRange('startDate', $event)"
+                >
               </label>
               <label>结束日期
-                <input type="date" :value="metricPeriodComparison?.previousRange?.endDate ?? ''" data-testid="comparison-previous-end" readonly>
+                <input
+                  type="date"
+                  :value="metricPeriodComparison?.previousRange?.endDate ?? ''"
+                  data-testid="comparison-previous-end"
+                  @input="updateMetricComparisonPreviousDateRange('endDate', $event)"
+                >
               </label>
               <p data-testid="comparison-previous-period">
                 {{ metricPeriodComparison?.previousRange?.startDate || '未设置' }} 至 {{ metricPeriodComparison?.previousRange?.endDate || '未设置' }}
               </p>
+              <button type="button" data-testid="comparison-previous-reset" @click="resetMetricComparisonPreviousDateRange">恢复相邻周期</button>
             </div>
           </div>
           <div class="metric-period-results">
@@ -520,7 +531,7 @@ import CsvScorecards from './features/csv-scorecards/CsvScorecards.vue'
 import DashboardComparison from './features/dashboard-comparison/DashboardComparison.vue'
 import MetricGoalPanel from './features/metric-goals/ui/MetricGoalPanel.vue'
 import MetricGoalCard from './features/metric-goals/ui/MetricGoalCard.vue'
-import { compareMetricPeriods, type MetricPeriodComparison } from './features/period-comparison/metric-comparison'
+import { compareMetricPeriods, type MetricPeriodComparison, type MetricPeriodRange } from './features/period-comparison/metric-comparison'
 import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
 import DashboardPdfExport, { type DashboardPdfChart } from './features/dashboard-pdf-export/DashboardPdfExport.vue'
 import SnapshotPanel from './features/dashboard-share-snapshot/SnapshotPanel.vue'
@@ -566,6 +577,7 @@ import {
 const appBaseUrl = import.meta.env.BASE_URL
 const derivedMetricStorageKey = 'metricdeck.derived-metrics.v1'
 const derivedDateRangeStorageKey = 'metricdeck.derived-date-ranges.v1'
+const metricComparisonPreviousRangesStorageKey = 'metricdeck.metric-comparison-previous-ranges.v1'
 const businessEventStorageKey = 'metricdeck.business-events.v1'
 const businessEventDashboardStorageKey = 'metricdeck.business-event-dashboard.v1'
 interface DerivedDateRange {
@@ -597,6 +609,24 @@ function loadDerivedDateRanges(): Record<string, DerivedDateRange> {
       if (!range || typeof range !== 'object' || Array.isArray(range)) return []
       const candidate = range as Partial<DerivedDateRange>
       return [[scenarioId, {
+        startDate: isValidDateInput(candidate.startDate) ? candidate.startDate : '',
+        endDate: isValidDateInput(candidate.endDate) ? candidate.endDate : ''
+      }]]
+    }))
+  } catch {
+    return {}
+  }
+}
+
+function loadMetricComparisonPreviousRanges(): Record<string, MetricPeriodRange> {
+  if (typeof localStorage === 'undefined') return {}
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(metricComparisonPreviousRangesStorageKey) ?? '{}')
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
+    return Object.fromEntries(Object.entries(saved).flatMap(([key, range]) => {
+      if (!range || typeof range !== 'object' || Array.isArray(range)) return []
+      const candidate = range as Partial<MetricPeriodRange>
+      return [[key, {
         startDate: isValidDateInput(candidate.startDate) ? candidate.startDate : '',
         endDate: isValidDateInput(candidate.endDate) ? candidate.endDate : ''
       }]]
@@ -769,18 +799,22 @@ const displayedTrend = computed<TrendSeriesConfig>(() => {
 const selectedMetric = computed(() => derivedDatasetForRange.value.kpis.find(metric => metric.id === selectedMetricId.value))
 const selectedMetricFullHistory = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
 const selectedMetricHasDatedObservations = computed(() => selectedMetricFullHistory.value?.observations?.some(({ date }) => isValidDateInput(date)) ?? false)
+const metricComparisonPreviousRanges = ref<Record<string, MetricPeriodRange>>(loadMetricComparisonPreviousRanges())
+const activeMetricComparisonPreviousRange = computed(() => metricComparisonPreviousRanges.value[metricComparisonRangeKey(String(dataset.value.id), selectedMetricId.value)])
 const metricPeriodComparison = computed<MetricPeriodComparison | null>(() => {
   const metric = selectedMetricFullHistory.value
   if (!metric) return null
   const { startDate, endDate } = activeDerivedDateRange.value
+  const previousRange = activeMetricComparisonPreviousRange.value
   const comparison = compareMetricPeriods(
     metric.observations ?? [],
     metric.aggregation,
     metric.cumulative,
     startDate,
-    endDate
+    endDate,
+    previousRange
   )
-  if (!selectedMetricHasDatedObservations.value) {
+  if (!selectedMetricHasDatedObservations.value && hasValidMetricPeriodRange(comparison.currentRange) && hasValidMetricPeriodRange(comparison.previousRange)) {
     return { ...comparison, unavailableReason: '该指标暂无带日期的历史观测，无法进行周期对比。' }
   }
   return comparison
@@ -1001,6 +1035,42 @@ function updateDerivedDateRange(field: keyof DerivedDateRange, event: Event): vo
     localStorage.setItem(derivedDateRangeStorageKey, JSON.stringify(derivedDateRanges.value))
   } catch {
     // The in-memory filter remains usable if browser storage is unavailable.
+  }
+}
+
+function metricComparisonRangeKey(datasetId: string, metricId: string): string {
+  return `${datasetId}:${metricId}`
+}
+
+function hasValidMetricPeriodRange(range: MetricPeriodRange | null): boolean {
+  return Boolean(
+    range &&
+    isValidDateInput(range.startDate) &&
+    isValidDateInput(range.endDate) &&
+    range.startDate <= range.endDate
+  )
+}
+
+function updateMetricComparisonPreviousDateRange(field: keyof MetricPeriodRange, event: Event): void {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement) || !selectedMetricId.value) return
+  const key = metricComparisonRangeKey(String(dataset.value.id), selectedMetricId.value)
+  const currentRange = metricPeriodComparison.value?.previousRange ?? emptyDerivedDateRange
+  const nextRange = { ...currentRange, [field]: isValidDateInput(input.value) ? input.value : '' }
+  metricComparisonPreviousRanges.value = { ...metricComparisonPreviousRanges.value, [key]: nextRange }
+  try {
+    localStorage.setItem(metricComparisonPreviousRangesStorageKey, JSON.stringify(metricComparisonPreviousRanges.value))
+  } catch {
+  }
+}
+
+function resetMetricComparisonPreviousDateRange(): void {
+  if (!selectedMetricId.value) return
+  const { [metricComparisonRangeKey(String(dataset.value.id), selectedMetricId.value)]: _removed, ...remainingRanges } = metricComparisonPreviousRanges.value
+  metricComparisonPreviousRanges.value = remainingRanges
+  try {
+    localStorage.setItem(metricComparisonPreviousRangesStorageKey, JSON.stringify(remainingRanges))
+  } catch {
   }
 }
 
@@ -2028,7 +2098,6 @@ onBeforeUnmount(() => {
 .metric-period-date-group h4 { grid-column:1/-1; margin:0; color:var(--text-primary); font-size:10px; }
 .metric-period-date-group label { display:grid; gap:3px; color:var(--text-secondary); font-size:9px; }
 .metric-period-date-group input { width:100%; min-width:0; padding:5px; border:1px solid var(--border-panel); border-radius:5px; background:var(--bg-panel); color:var(--text-primary); font:inherit; }
-.metric-period-date-group input[readonly] { opacity:.75; }
 .metric-period-date-group > p { grid-column:1/-1; margin:0; color:var(--text-muted); font-size:9px; font-variant-numeric:tabular-nums; }
 .metric-period-results { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:9px; }
 .metric-period-results article { min-width:0; padding:8px; border-radius:7px; background:var(--bg-panel); }
