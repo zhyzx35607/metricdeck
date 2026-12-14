@@ -257,6 +257,7 @@
           v-if="periodComparisonOpen && table"
           :key="`period-${fileName}`"
           :table="scorecardData!"
+          :business-filter="businessFilterLabel"
           :source-name="fileName"
           :initial-date-column="dateColumn"
           :initial-measure-column="selectedMeasures[0] ?? measureColumns[0] ?? ''"
@@ -655,6 +656,9 @@ const scorecardData = computed<CsvTable | null>(() => {
       : table.value.rows
   }
 })
+const businessFilterLabel = computed(() => businessDimension.value
+  ? `${businessDimension.value}：${businessValue.value || '全部'}`
+  : '全部业务数据')
 const filteredDetails = computed(() => {
   const source = scorecardData.value
   const dateRange = monthlyDateWindow.value

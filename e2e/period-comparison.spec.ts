@@ -1,24 +1,28 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
-const browserIssues = new WeakMap<Page, string[]>()
+const browserIssues = new WeakMap<BrowserContext, string[]>()
 
-test.beforeEach(({ page }) => {
+test.beforeEach(({ context, page }) => {
   const issues: string[] = []
-  browserIssues.set(page, issues)
-  page.on('console', (message) => {
-    if (message.type() === 'error') issues.push(`console.error: ${message.text()}`)
-  })
-  page.on('pageerror', (error) => issues.push(`pageerror: ${error.message}`))
-  page.on('response', (response) => {
-    if (response.status() >= 500) issues.push(`HTTP ${response.status()}: ${response.url()}`)
-  })
+  browserIssues.set(context, issues)
+  const observePage = (observedPage: Page) => {
+    observedPage.on('console', (message) => {
+      if (message.type() === 'error') issues.push(`console.error: ${message.text()}`)
+    })
+    observedPage.on('pageerror', (error) => issues.push(`pageerror: ${error.message}`))
+    observedPage.on('response', (response) => {
+      if (response.status() >= 500) issues.push(`HTTP ${response.status()}: ${response.url()}`)
+    })
+  }
+  observePage(page)
+  context.on('page', observePage)
 })
 
-test.afterEach(({ page }) => {
-  expect(browserIssues.get(page)).toEqual([])
+test.afterEach(({ context }) => {
+  expect(browserIssues.get(context)).toEqual([])
 })
 
 function sumCsvRange(csv: string, startDate: string, endDate: string): number | null {
@@ -296,5 +300,52 @@ test('周期比较继承已选业务筛选', async ({ page }) => {
     await expect(record.locator('td').nth(0)).toHaveText(date)
     await expect(record.locator('td').nth(1)).toHaveText('线上商城')
     await expect(record.locator('td').nth(2)).toHaveText('华东')
+  }
+})
+
+test('跨月周期比较沿用业务筛选并只钻取筛选后的记录', async ({ page }) => {
+  test.setTimeout(90_000)
+  const csvPath = resolve(process.cwd(), 'e2e/fixtures/period-comparison-month-boundary.csv')
+  await page.goto('/')
+  await page.getByTestId('csv-scorecards-open').click()
+  await page.getByTestId('csv-file-input').setInputFiles(csvPath)
+  await page.getByTestId('csv-date-column').selectOption('日期')
+  await page.getByTestId('csv-measure-销售额').check()
+  await page.getByTestId('csv-aggregation').selectOption('sum')
+  await page.getByTestId('monthly-target-dimension').selectOption('地区')
+  await page.getByTestId('monthly-target-region').selectOption('华东')
+  await page.getByTestId('period-comparison-open').click()
+
+  await page.getByTestId('period-current-start').fill('2026-02-28')
+  await page.getByTestId('period-current-end').fill('2026-03-02')
+  await page.getByTestId('period-previous-start').fill('2026-02-25')
+  await page.getByTestId('period-previous-end').fill('2026-02-27')
+  await page.getByTestId('period-dimension').selectOption('渠道')
+
+  await expect(page.getByTestId('period-current-total')).toHaveText('49')
+  await expect(page.getByTestId('period-previous-total')).toHaveText('23')
+  await expect(page.getByTestId('period-change')).toHaveText('+26')
+  await expect(page.locator('[data-testid^="period-group-"]')).toHaveCount(1)
+  await expect(page.getByTestId('period-group-线上商城').locator('td')).toHaveText(['49', '23', '+26', '+113%'])
+
+  await page.getByTestId('period-change-drivers-open').click()
+  await expect(page.getByTestId('period-change-driver-reconciliation')).toContainText('分组变化合计 +26')
+  await expect(page.locator('[data-testid^="change-driver-group-"]')).toHaveCount(1)
+  await page.getByTestId('change-driver-open-线上商城').click()
+
+  const records = page.getByTestId('period-change-driver-detail').locator('[data-testid^="period-change-driver-record-"]')
+  const expectedRecords = [
+    ['对照期', '2026-02-25', '线上商城', '华东', '5'],
+    ['对照期', '2026-02-26', '线上商城', '华东', '7'],
+    ['对照期', '2026-02-27', '线上商城', '华东', '11'],
+    ['本期', '2026-02-28', '线上商城', '华东', '13'],
+    ['本期', '2026-03-01', '线上商城', '华东', '17'],
+    ['本期', '2026-03-02', '线上商城', '华东', '19']
+  ]
+  await expect(records).toHaveCount(expectedRecords.length)
+  for (const [index, expected] of expectedRecords.entries()) {
+    const record = records.nth(index)
+    await expect(record.locator('th')).toHaveText(expected[0])
+    await expect(record.locator('td')).toHaveText(expected.slice(1))
   }
 })

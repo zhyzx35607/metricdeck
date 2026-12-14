@@ -263,6 +263,7 @@ import { buildPeriodComparisonHtml } from './export'
 const props = withDefaults(defineProps<{
   table: CsvTable
   sourceName: string
+  businessFilter?: string
   initialDateColumn?: string
   initialMeasureColumn?: string
   aggregation: Aggregation
@@ -270,6 +271,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   initialDateColumn: '',
   initialMeasureColumn: '',
+  businessFilter: '全部业务数据',
   defaultPeriod: 30
 })
 const emit = defineEmits<{ close: [] }>()
@@ -475,6 +477,9 @@ function downloadHtml(): void {
     changePercent: result.changePercent,
     changeStatus: result.changeStatus,
     changePercentStatus: result.changePercentStatus,
+    currentCoverage: result.currentCoverage,
+    previousCoverage: result.previousCoverage,
+    businessFilter: props.businessFilter,
     groups: result.groups
   })
   const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
