@@ -256,7 +256,7 @@
         <PeriodComparison
           v-if="periodComparisonOpen && table"
           :key="`period-${fileName}`"
-          :table="table"
+          :table="scorecardData!"
           :source-name="fileName"
           :initial-date-column="dateColumn"
           :initial-measure-column="selectedMeasures[0] ?? measureColumns[0] ?? ''"

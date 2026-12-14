@@ -48,7 +48,10 @@
     <p v-if="!availableDateColumns.length" class="notice" role="status">没有识别到日期字段，请检查导入的数据。</p>
     <p v-else-if="!numericMeasureColumns.length" class="notice" role="status">没有可用的数值指标；求和、计数和均值均需选择一个数值字段。</p>
     <p v-else-if="!validRanges" class="notice" role="status">请为两期分别选择有效的开始和结束日期。</p>
-    <template v-else-if="analysis">
+    <p v-if="validRanges && !rangesHaveEqualLength" class="notice" data-testid="period-unequal-length-warning" role="status">
+      两期时长不同（本期 {{ rangeDays(currentStart, currentEnd) }} 天、对照期 {{ rangeDays(previousStart, previousEnd) }} 天），结果按各自日期范围计算，请谨慎比较；可点击“上一等长周期”统一时长。
+    </p>
+    <template v-if="analysis">
       <section class="summary" aria-label="两期指标比较">
         <div class="summary-stat">
           <span>本期{{ aggregation === 'average' ? '均值' : '总值' }}</span>
@@ -312,6 +315,7 @@ const selectedRanges = computed(() => {
   }
 })
 const validRanges = computed(() => selectedRanges.value !== null)
+const rangesHaveEqualLength = computed(() => rangeDays(currentStart.value, currentEnd.value) === rangeDays(previousStart.value, previousEnd.value))
 const analysis = computed(() => {
   const ranges = selectedRanges.value
   if (!ranges || !dateColumn.value || !measureColumn.value) return null
@@ -339,7 +343,10 @@ const selectedGroupRecords = computed(() => {
     const matchesCurrent = date >= ranges.current[0] && date <= ranges.current[1]
     const matchesPrevious = date >= ranges.previous[0] && date <= ranges.previous[1]
     if ((!matchesCurrent && !matchesPrevious) || (row[dimension.value]?.trim() || '（空白）') !== group) return []
-    return [{ period: matchesCurrent ? '本期' : '对照期', row }]
+    return [
+      ...(matchesPrevious ? [{ period: '对照期' as const, row }] : []),
+      ...(matchesCurrent ? [{ period: '本期' as const, row }] : [])
+    ]
   })
 })
 const chartDomain = computed(() => {

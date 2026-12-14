@@ -1,7 +1,25 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+const browserIssues = new WeakMap<Page, string[]>()
+
+test.beforeEach(({ page }) => {
+  const issues: string[] = []
+  browserIssues.set(page, issues)
+  page.on('console', (message) => {
+    if (message.type() === 'error') issues.push(`console.error: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => issues.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.status() >= 500) issues.push(`HTTP ${response.status()}: ${response.url()}`)
+  })
+})
+
+test.afterEach(({ page }) => {
+  expect(browserIssues.get(page)).toEqual([])
+})
 
 function sumCsvRange(csv: string, startDate: string, endDate: string): number | null {
   const [headerLine, ...dataLines] = csv.trim().split(/\r?\n/)
@@ -99,6 +117,11 @@ test('导入原创销售 CSV，比较两个周期、地区贡献及离线报告'
   await page.getByTestId('period-previous-equal-length').click()
   await expect(page.getByTestId('period-previous-start')).toHaveValue('2026-02-22')
   await expect(page.getByTestId('period-previous-end')).toHaveValue('2026-02-28')
+  await expect(panel.locator('.period-fields').nth(0).locator('legend')).toHaveText('本期 · 7 天')
+  await expect(panel.locator('.period-fields').nth(1).locator('legend')).toHaveText('对照期 · 7 天')
+  await page.getByTestId('period-previous-end').fill('2026-02-27')
+  await expect(panel.locator('.period-fields').nth(1).locator('legend')).toHaveText('对照期 · 6 天')
+  await expect(page.getByTestId('period-unequal-length-warning')).toBeVisible()
   const refreshedCurrentTotal = sumCsvRange(csv, '2026-03-01', '2026-03-07')
   const zeroBaseline = sumCsvRange(csv, '2026-02-22', '2026-02-28')
   expect(refreshedCurrentTotal).toBe(320)
@@ -112,6 +135,18 @@ test('导入原创销售 CSV，比较两个周期、地区贡献及离线报告'
   await expect(page.getByTestId('period-zero-baseline')).toContainText('对照期总值为 0')
   await expect(page.getByTestId('period-group-华东').locator('td').nth(3)).toContainText('对照值为 0')
   console.info(`[周期对比冒烟] 即时刷新 2026-03-01..07=${refreshedCurrentTotal}, 2026-02-22..28=${zeroBaseline}, 差值=+${refreshedChange}, 基准为零时百分比不适用`)
+
+  await page.getByTestId('period-current-start').fill('2026-03-01')
+  await page.getByTestId('period-current-end').fill('2026-03-07')
+  await page.getByTestId('period-previous-start').fill('2026-02-15')
+  await page.getByTestId('period-previous-end').fill('2026-02-21')
+  expect(sumCsvRange(csv, '2026-03-01', '2026-03-07')).toBe(320)
+  expect(sumCsvRange(csv, '2026-02-15', '2026-02-21')).toBeNull()
+  await expect(page.getByTestId('period-current-total')).toHaveText('320')
+  await expect(page.getByTestId('period-previous-total')).toHaveText('无数据')
+  await expect(page.getByTestId('period-change')).toHaveText('不可比较')
+  await expect(page.getByTestId('period-change-percent')).toHaveText('不可比较')
+  await expect(page.getByTestId('period-previous-no-data')).toHaveText('对照期没有可计算的指标值，无法比较两期变化。')
 
   await page.getByTestId('period-current-start').fill('2026-03-15')
   await page.getByTestId('period-current-end').fill('2026-03-21')
@@ -163,7 +198,29 @@ test('周期比较拆解变化来源、钻取分组明细并保留选择', async
   const detail = page.getByTestId('period-change-driver-detail')
   await expect(detail).toBeVisible()
   await expect(detail).toContainText('渠道 · 线上商城')
-  await expect(detail.locator('[data-testid^="period-change-driver-record-"]')).toHaveCount(14)
+  const detailRecords = detail.locator('[data-testid^="period-change-driver-record-"]')
+  await expect(detailRecords).toHaveCount(14)
+  const expectedDetails = [
+    ['对照期', '2026-03-01', '线上商城', '华东', '40'],
+    ['对照期', '2026-03-02', '线上商城', '华东', '42'],
+    ['对照期', '2026-03-03', '线上商城', '华东', '43'],
+    ['对照期', '2026-03-04', '线上商城', '华东', '41'],
+    ['对照期', '2026-03-05', '线上商城', '华东', '44'],
+    ['对照期', '2026-03-06', '线上商城', '华东', '45'],
+    ['对照期', '2026-03-07', '线上商城', '华东', '45'],
+    ['本期', '2026-03-08', '线上商城', '华东', '60'],
+    ['本期', '2026-03-09', '线上商城', '华东', '57'],
+    ['本期', '2026-03-10', '线上商城', '华东', '62'],
+    ['本期', '2026-03-11', '线上商城', '华东', '58'],
+    ['本期', '2026-03-12', '线上商城', '华东', '61'],
+    ['本期', '2026-03-13', '线上商城', '华东', '59'],
+    ['本期', '2026-03-14', '线上商城', '华东', '63']
+  ]
+  for (const [index, expected] of expectedDetails.entries()) {
+    const record = detailRecords.nth(index)
+    await expect(record.locator('th')).toHaveText(expected[0])
+    await expect(record.locator('td')).toHaveText(expected.slice(1))
+  }
   await page.getByTestId('period-change-driver-back').click()
   await expect(drivers).toBeVisible()
   await expect(page.getByTestId('period-current-start')).toHaveValue('2026-03-08')
@@ -195,4 +252,49 @@ test('周期比较拆解变化来源、钻取分组明细并保留选择', async
   await page.getByTestId('period-previous-end').fill('2026-03-07')
   await expect(page.getByTestId('period-change-drivers-unavailable')).toBeVisible()
   await expect(page.getByTestId('period-change-drivers-open')).toHaveCount(0)
+})
+
+test('周期比较继承已选业务筛选', async ({ page }) => {
+  test.setTimeout(90_000)
+  const csvPath = resolve(process.cwd(), 'public/examples/change-drivers-sales.csv')
+  await page.goto('/')
+  await page.getByTestId('csv-scorecards-open').click()
+  await page.getByTestId('csv-file-input').setInputFiles(csvPath)
+  await page.getByTestId('csv-date-column').selectOption('日期')
+  await page.getByTestId('csv-measure-销售额').check()
+  await page.getByTestId('csv-aggregation').selectOption('sum')
+  await page.getByTestId('monthly-target-dimension').selectOption('地区')
+  await page.getByTestId('monthly-target-region').selectOption('华东')
+  await page.getByTestId('period-comparison-open').click()
+
+  await page.getByTestId('period-current-start').fill('2026-03-08')
+  await page.getByTestId('period-current-end').fill('2026-03-14')
+  await page.getByTestId('period-previous-start').fill('2026-03-01')
+  await page.getByTestId('period-previous-end').fill('2026-03-07')
+  await page.getByTestId('period-dimension').selectOption('渠道')
+
+  await expect(page.getByTestId('period-current-total')).toHaveText('420')
+  await expect(page.getByTestId('period-previous-total')).toHaveText('300')
+  await expect(page.getByTestId('period-change')).toHaveText('+120')
+  await expect(page.locator('[data-testid^="period-group-"]')).toHaveCount(1)
+  await expect(page.getByTestId('period-group-线上商城').locator('td')).toHaveText(['420', '300', '+120', '+40%'])
+
+  await page.getByTestId('period-change-drivers-open').click()
+  await expect(page.getByTestId('period-change-driver-reconciliation')).toContainText('分组变化合计 +120')
+  await expect(page.locator('[data-testid^="change-driver-group-"]')).toHaveCount(1)
+  await page.getByTestId('change-driver-open-线上商城').click()
+
+  const filteredDetails = page.getByTestId('period-change-driver-detail').locator('[data-testid^="period-change-driver-record-"]')
+  await expect(filteredDetails).toHaveCount(14)
+  const expectedDates = [
+    '2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07',
+    '2026-03-08', '2026-03-09', '2026-03-10', '2026-03-11', '2026-03-12', '2026-03-13', '2026-03-14'
+  ]
+  for (const [index, date] of expectedDates.entries()) {
+    const record = filteredDetails.nth(index)
+    await expect(record.locator('th')).toHaveText(index < 7 ? '对照期' : '本期')
+    await expect(record.locator('td').nth(0)).toHaveText(date)
+    await expect(record.locator('td').nth(1)).toHaveText('线上商城')
+    await expect(record.locator('td').nth(2)).toHaveText('华东')
+  }
 })
