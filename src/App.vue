@@ -414,7 +414,7 @@
           :current-value="selectedMetric.value"
           :aggregation="selectedMetric.aggregation"
           :cumulative="selectedMetric.cumulative ?? false"
-          :observations="selectedMetric.observations ?? []"
+          :observations="selectedMetricFullHistory?.observations ?? []"
           :as-of-date="selectedMetricAsOfDate"
           :clearable="true"
           :goals="goalsFor(selectedMetric.id)"
