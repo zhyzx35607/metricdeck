@@ -222,4 +222,44 @@ describe('period comparison calculations', () => {
 
     expect(result).toMatchObject({ currentTotal: 80, previousTotal: -20, change: 100, changePercent: 500 })
   })
+
+  it('按包含首尾的闰日区间和独立日期统计覆盖，并逐行计数无效指标', () => {
+    const rows = parseCsv([
+      'date,revenue',
+      '2024-02-28,0',
+      '2024-02-29,',
+      '2024-02-29,not-a-number',
+      '2024-02-29,5',
+      '2024-03-01,',
+      '2024-03-03,100',
+      'invalid-date,200'
+    ].join('\n')).rows
+    const result = comparePeriods(
+      rows,
+      'date',
+      'revenue',
+      'sum',
+      [dateValue('2024-02-28')!, dateValue('2024-03-01')!],
+      [dateValue('2024-02-27')!, dateValue('2024-02-29')!]
+    )
+
+    expect(result.currentCoverage).toEqual({ calendarDays: 3, recordedDays: 3, validDays: 2, missingValues: 3 })
+    expect(result.previousCoverage).toEqual({ calendarDays: 3, recordedDays: 2, validDays: 2, missingValues: 2 })
+    expect(result.currentTotal).toBe(5)
+    expect(result.previousTotal).toBe(5)
+  })
+
+  it('空区间仍保留日历天数，且没有记录时覆盖计数为零', () => {
+    const result = comparePeriods(
+      parseCsv('date,revenue\n2026-03-01,12').rows,
+      'date',
+      'revenue',
+      'sum',
+      [dateValue('2026-02-27')!, dateValue('2026-03-01')!],
+      [dateValue('2026-02-24')!, dateValue('2026-02-25')!]
+    )
+
+    expect(result.currentCoverage).toEqual({ calendarDays: 3, recordedDays: 1, validDays: 1, missingValues: 0 })
+    expect(result.previousCoverage).toEqual({ calendarDays: 2, recordedDays: 0, validDays: 0, missingValues: 0 })
+  })
 })

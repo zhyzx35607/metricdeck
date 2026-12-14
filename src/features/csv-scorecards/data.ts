@@ -106,9 +106,11 @@ export function numericValue(raw: string): number | null {
 export function dateValue(raw: string): number | null {
   const value = raw.trim()
   if (!value || /^[-+]?\d+(\.\d+)?$/.test(value)) return null
+  const isIsoDate = /^\d{4}-\d{2}-\d{2}$/.test(value)
   const parsed = Date.parse(value)
   if (!Number.isFinite(parsed)) return null
   const date = new Date(parsed)
+  if (isIsoDate && date.toISOString().slice(0, 10) !== value) return null
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
 }
 

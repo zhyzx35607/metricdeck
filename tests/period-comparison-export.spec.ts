@@ -83,4 +83,38 @@ describe('周期比较离线报告状态', () => {
     expect(html).toContain('<td class="positive">+10</td>')
     expect(html).toContain('<td>不适用（对照值为 0）</td>')
   })
+
+  it('报告展示两期数据覆盖和业务筛选口径', () => {
+    const html = buildPeriodComparisonHtml({
+      ...comparableReport,
+      currentCoverage: { calendarDays: 7, recordedDays: 5, validDays: 4, missingValues: 2 },
+      previousCoverage: { calendarDays: 7, recordedDays: 7, validDays: 7, missingValues: 0 },
+      businessFilter: '渠道：直营'
+    })
+
+    expect(html).toContain('数据覆盖情况')
+    expect(html).toContain('日历 7 天 · 有记录 5 天 · 有效值 4 天 · 缺失指标值 2 条')
+    expect(html).toContain('日历 7 天 · 有记录 7 天 · 有效值 7 天 · 缺失指标值 0 条')
+    expect(html).toContain('业务筛选：渠道：直营')
+    expect(html).toContain('统计仅使用已有且指标值有效的记录；未记录日期或缺失指标值不补零、不折算。即使没有业务筛选，日期范围内也可能没有记录。')
+  })
+
+  it('对业务筛选口径进行 HTML 转义', () => {
+    const html = buildPeriodComparisonHtml({
+      ...comparableReport,
+      businessFilter: '<img src=x onerror="alert(1)">'
+    })
+
+    expect(html).toContain('业务筛选：&lt;img src=x onerror=&quot;alert(1)&quot;&gt;')
+    expect(html).not.toContain('<img src=x')
+  })
+
+  it('兼容不含覆盖数据和业务筛选口径的旧版导出数据', () => {
+    const html = buildPeriodComparisonHtml(comparableReport)
+
+    expect(html).toContain('销售额 · 周期比较报告')
+    expect(html).not.toContain('aria-label="数据覆盖情况"')
+    expect(html).not.toContain('业务筛选：')
+    expect(html).toContain('即使没有业务筛选，日期范围内也可能没有记录。')
+  })
 })

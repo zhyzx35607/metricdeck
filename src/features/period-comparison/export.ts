@@ -1,4 +1,5 @@
-import type { PeriodComparisonStatus } from './calculations'
+import type { PeriodComparisonStatus, PeriodDataCoverage } from './calculations'
+export type { PeriodDataCoverage } from './calculations'
 
 export interface PeriodComparisonExportGroup {
   value: string
@@ -24,6 +25,9 @@ export interface PeriodComparisonExportData {
   changeStatus: PeriodComparisonStatus
   changePercentStatus: PeriodComparisonStatus
   groups: PeriodComparisonExportGroup[]
+  currentCoverage?: PeriodDataCoverage
+  previousCoverage?: PeriodDataCoverage
+  businessFilter?: string
 }
 
 const numberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
@@ -70,6 +74,20 @@ function statusNote(data: PeriodComparisonExportData): string {
     return '<p class="notice">对照期总值为 0，变化百分比不适用。</p>'
   }
   return ''
+}
+
+function coverageMarkup(data: PeriodComparisonExportData): string {
+  if (!data.currentCoverage && !data.previousCoverage) return ''
+
+  const coverageCard = (label: string, coverage: PeriodDataCoverage | undefined) => {
+    if (!coverage) return `<article class="period"><span>${label}</span><strong>未提供覆盖数据</strong></article>`
+    return `<article class="period"><span>${label}</span><strong>日历 ${coverage.calendarDays} 天 · 有记录 ${coverage.recordedDays} 天 · 有效值 ${coverage.validDays} 天 · 缺失指标值 ${coverage.missingValues} 条</strong></article>`
+  }
+
+  return `<section class="panel" aria-label="数据覆盖情况">
+      <div class="panel-head"><div><h2>数据覆盖情况</h2><p>有记录天数指至少存在一条记录的日期；有效值天数指至少存在一条有效指标值的日期。</p></div></div>
+      <div class="periods">${coverageCard('本期', data.currentCoverage)}${coverageCard('对照期', data.previousCoverage)}</div>
+    </section>`
 }
 
 function chartMarkup(data: PeriodComparisonExportData): string {
@@ -142,6 +160,9 @@ export function buildPeriodComparisonHtml(data: PeriodComparisonExportData): str
   const dimension = escapeHtml(data.dimension)
   const currentPercent = formatPercent(data.changePercent, data.changePercentStatus, data.previousTotal)
   const note = statusNote(data)
+  const businessFilter = data.businessFilter === undefined
+    ? ''
+    : `<p class="meta">业务筛选：${escapeHtml(data.businessFilter)}</p>`
   const groupSummary = data.groups.length
     ? `按${dimension}展开 ${data.groups.length} 个分组；仅一期间有值的分组仍保留在表格和图表中，另一期间显示为 0。`
     : '所选日期范围内没有可展示的分组数据。'
@@ -168,10 +189,13 @@ export function buildPeriodComparisonHtml(data: PeriodComparisonExportData): str
     <p class="eyebrow">METRICDECK · 周期比较</p>
     <h1>${title}</h1>
     <p class="meta">指标：${metricLabel} · 聚合方式：${aggregationLabel}</p>
+    ${businessFilter}
     <section class="periods" aria-label="比较的日期范围">
       <article class="period"><span>本期</span><strong>${escapeHtml(data.currentRange)}</strong></article>
       <article class="period"><span>对照期</span><strong>${escapeHtml(data.previousRange)}</strong></article>
     </section>
+    ${coverageMarkup(data)}
+    <p class="notice">统计仅使用已有且指标值有效的记录；未记录日期或缺失指标值不补零、不折算。即使没有业务筛选，日期范围内也可能没有记录。</p>
     <section class="summary" aria-label="指标汇总">
       <article class="stat"><span>本期值</span><strong>${escapeHtml(formatValue(data.currentTotal))}</strong></article>
       <article class="stat"><span>对照期值</span><strong>${escapeHtml(formatValue(data.previousTotal))}</strong></article>

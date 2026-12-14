@@ -1,9 +1,17 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import CsvScorecards from '../src/features/csv-scorecards/CsvScorecards.vue'
-import { parseCsv, summarizeMetric, type CsvTable } from '../src/features/csv-scorecards/data'
+import { dateValue, parseCsv, summarizeMetric, type CsvTable } from '../src/features/csv-scorecards/data'
 
 describe('CSV scorecard calculations', () => {
+  it('严格校验 ISO 日历日期并保留时间戳的 UTC 日期归一化', () => {
+    expect(dateValue('2024-02-29')).toBe(Date.UTC(2024, 1, 29))
+    expect(dateValue('2026-02-29')).toBeNull()
+    expect(dateValue('2026-04-31')).toBeNull()
+    expect(dateValue('2026-04-01T00:30:00+02:00')).toBe(Date.UTC(2026, 2, 31))
+    expect(dateValue('Mar 31, 2026')).toBe(Date.UTC(2026, 2, 31))
+  })
+
   it('parses quoted CSV fields and sums selected measures', () => {
     const table = parseCsv('date,revenue,region\n2025-01-01,1200,"North, West"\n2025-01-02,800,South')
     const summary = summarizeMetric(table, 'date', 'revenue', 'sum', 30)

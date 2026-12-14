@@ -12,6 +12,13 @@ export interface MetricValueComparison {
   changePercentStatus: PeriodComparisonStatus
 }
 
+export interface PeriodDataCoverage {
+  calendarDays: number
+  recordedDays: number
+  validDays: number
+  missingValues: number
+}
+
 export interface PeriodComparisonSegment {
   value: string
   currentValue: number
@@ -32,8 +39,12 @@ export interface PeriodComparison {
   changePercent: number | null
   changeStatus: PeriodComparisonStatus
   changePercentStatus: PeriodComparisonStatus
+  currentCoverage: PeriodDataCoverage
+  previousCoverage: PeriodDataCoverage
   groups: PeriodComparisonSegment[]
 }
+
+const DAY_MILLISECONDS = 86_400_000
 
 /**
  * Compares two inclusive date ranges using the same sum, count, or average
@@ -53,19 +64,39 @@ export function comparePeriods(
   const previousValues: number[] = []
   const currentGroups = new Map<string, number[]>()
   const previousGroups = new Map<string, number[]>()
+  const currentRecordedDates = new Set<number>()
+  const previousRecordedDates = new Set<number>()
+  const currentValidDates = new Set<number>()
+  const previousValidDates = new Set<number>()
+  let currentMissingValues = 0
+  let previousMissingValues = 0
 
   for (const row of rows) {
     const date = dateValue(row[dateColumn] ?? '')
     if (date === null) continue
-    const measureValue = numericValue(row[measureColumn] ?? '')
-    if (measureValue === null) continue
-    const value = aggregation === 'count' ? 1 : measureValue
+    const inCurrentRange = date >= currentRange[0] && date <= currentRange[1]
+    const inPreviousRange = date >= previousRange[0] && date <= previousRange[1]
+    if (!inCurrentRange && !inPreviousRange) continue
 
-    if (date >= currentRange[0] && date <= currentRange[1]) {
+    const measureValue = numericValue(row[measureColumn] ?? '')
+    if (inCurrentRange) {
+      currentRecordedDates.add(date)
+      if (measureValue === null) currentMissingValues += 1
+      else currentValidDates.add(date)
+    }
+    if (inPreviousRange) {
+      previousRecordedDates.add(date)
+      if (measureValue === null) previousMissingValues += 1
+      else previousValidDates.add(date)
+    }
+    if (measureValue === null) continue
+
+    const value = aggregation === 'count' ? 1 : measureValue
+    if (inCurrentRange) {
       currentValues.push(value)
       addToGroup(currentGroups, row, dimension, value)
     }
-    if (date >= previousRange[0] && date <= previousRange[1]) {
+    if (inPreviousRange) {
       previousValues.push(value)
       addToGroup(previousGroups, row, dimension, value)
     }
@@ -105,6 +136,18 @@ export function comparePeriods(
     changePercent: totalComparison.changePercent,
     changeStatus: totalComparison.changeStatus,
     changePercentStatus: totalComparison.changePercentStatus,
+    currentCoverage: {
+      calendarDays: rangeCalendarDays(currentRange),
+      recordedDays: currentRecordedDates.size,
+      validDays: currentValidDates.size,
+      missingValues: currentMissingValues
+    },
+    previousCoverage: {
+      calendarDays: rangeCalendarDays(previousRange),
+      recordedDays: previousRecordedDates.size,
+      validDays: previousValidDates.size,
+      missingValues: previousMissingValues
+    },
     groups
   }
 }
@@ -167,4 +210,8 @@ function groupStatus(currentPresent: boolean, previousPresent: boolean, change: 
   if (change > 0) return 'increased'
   if (change < 0) return 'decreased'
   return 'unchanged'
+}
+
+function rangeCalendarDays(range: [number, number]): number {
+  return Math.max(0, Math.floor((range[1] - range[0]) / DAY_MILLISECONDS) + 1)
 }
