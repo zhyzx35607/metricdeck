@@ -10,7 +10,8 @@ const commands = [
   ['npm run test:e2e:business-events', '验证促销标记、事件操作、仪表盘保存与离线 HTML 导出'],
   ['npm run test:e2e:dashboard-business-events', '验证主趋势图事件标注及仪表盘保存重开'],
   ['npm run test:e2e -- e2e/monthly-targets.spec.ts', '验证月度目标、筛选、保存与离线导出'],
-  ['npm run smoke:metric-target', '验证指标目标设置、进度及重启恢复']
+  ['npm run smoke:metric-target', '验证指标目标设置、进度及重启恢复'],
+  ['npm run smoke:business-events', '验证从指标详情创建业务事件并在本地持久保存']
 ]
 
 const commandWidth = Math.max(...commands.map(([command]) => command.length)) + 2
@@ -28,10 +29,12 @@ console.log([
   '',
   '业务事件操作示例',
   '  启动后打开“CSV 指标分析”，导入 public/examples/business-events-sales.csv。',
+  '  可从指标详情创建业务事件；事件保存在本地，重启后仍可查看。',
   '  在趋势图中添加“三天促销”，选择日期 2026-12-03 至 2026-12-05、标记颜色、简短说明，并关联销售额。',
   '  添加“版本发布”，起止日期均选择 2026-12-08，并关联订单数。点击标记可查看说明。',
   '  事件列表支持编辑、删除、隐藏全部事件，以及按事件定位日期。',
   '  保存仪表盘后可重开，导出 HTML 可断网查看标记及说明。销售额合计应保持 15,700。',
+  '  运行 npm run smoke:business-events 验证从指标详情创建事件及本地持久化。',
   '  运行 npm run test:e2e:business-events 验证真实浏览器交互与离线报告。',
   '',
   '仪表盘只读分享操作示例',

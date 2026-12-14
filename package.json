@@ -33,6 +33,7 @@
     "test:e2e:dashboard-notes": "playwright test e2e/dashboard-notes.spec.ts",
     "test:e2e:business-events": "playwright test e2e/business-events.spec.ts",
     "test:e2e:dashboard-business-events": "playwright test e2e/dashboard-business-events.spec.ts",
+    "smoke:business-events": "node scripts/smoke-business-events.mjs",
     "smoke:metric-target": "node scripts/smoke-metric-targets.mjs",
     "smoke:metric-targets": "npm run smoke:metric-target",
     "smoke:change-drivers": "node scripts/smoke-change-drivers.mjs"
