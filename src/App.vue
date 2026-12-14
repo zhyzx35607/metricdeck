@@ -342,8 +342,11 @@
           :aggregation="selectedMetric.aggregation"
           :cumulative="selectedMetric.cumulative ?? false"
           :observations="selectedMetric.observations ?? []"
+          :as-of-date="selectedMetricAsOfDate"
+          :clearable="true"
           :goals="goalsFor(selectedMetric.id)"
           @save="handleSaveGoal"
+          @remove="handleRemoveGoal"
           @close="closeMetricDetail"
         />
       </template>
@@ -459,7 +462,7 @@ import { businessEventTrendCoversRange, businessEventTrendWindow } from './featu
 import { evaluateFormula, type FormulaEvaluation } from './features/formula-builder/formula'
 import { toFormulaMetrics, withDerivedMetrics, withoutDerivedMetrics, type DerivedMetricDefinition, type DerivedMetricFormat } from './features/derived-metrics/metrics'
 import type { SnapshotMetric } from './features/csv-scorecards/snapshot'
-import { loadMetricGoals, saveMetricGoal, type MetricGoal } from './features/metric-goals/data/goal'
+import { loadMetricGoals, removeMetricGoal, saveMetricGoal, type GoalPeriod, type MetricGoal } from './features/metric-goals/data/goal'
 import { validateDashboardJson } from './utils/validator'
 import { themes, paletteTokens, type Palette } from './utils/themes'
 import { cloneScenarioDataset, SCENARIO_PRESETS } from './data/presets'
@@ -676,7 +679,15 @@ const displayedTrend = computed<TrendSeriesConfig>(() => {
       : values.map((value, index) => ({ timestamp: `第 ${index + 1} 期`, primary: value, secondary: 0 }))
   }
 })
-const selectedMetric = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
+const selectedMetric = computed(() => derivedDatasetForRange.value.kpis.find(metric => metric.id === selectedMetricId.value))
+const selectedMetricAsOfDate = computed(() => {
+  const latestObservationDate = selectedMetric.value?.observations
+    ?.map(({ date }) => date)
+    .filter(isValidDateInput)
+    .sort()
+    .at(-1)
+  return latestObservationDate ?? (activeDerivedDateRange.value.endDate || undefined)
+})
 const activeGoalsOnDataset = computed(() => metricGoals.value.filter(goal => dataset.value.kpis.some(metric => metric.id === goal.metricId)))
 const unfilteredScenarioDerivedMetrics = computed(() => {
   const ids = new Set(derivedMetricDefinitions.value.filter(item => item.scenarioId === dataset.value.id).map(item => item.id))
@@ -1480,6 +1491,12 @@ function closeMetricDetail(): void {
 
 function handleSaveGoal(goal: MetricGoal): void {
   saveMetricGoal(goal)
+  metricGoals.value = loadMetricGoals()
+}
+
+function handleRemoveGoal(period: GoalPeriod): void {
+  if (!selectedMetric.value) return
+  removeMetricGoal(selectedMetric.value.id, period)
   metricGoals.value = loadMetricGoals()
 }
 

@@ -29,4 +29,23 @@ describe('指标目标设置面板', () => {
     await panel.get<HTMLSelectElement>('[data-testid="metric-goal-direction"]').setValue('decrease')
     expect(target.element.value).toBe('90')
   })
+
+  it('显示达成状态，并清除选中周期的目标', async () => {
+    const panel = mount(MetricGoalPanel, {
+      props: {
+        metricId: 'revenue',
+        metricLabel: '收入',
+        unit: '$',
+        currentValue: 120,
+        observations: [],
+        asOfDate: '2026-12-12',
+        clearable: true,
+        goals: [{ metricId: 'revenue', period: 'month', target: 100, direction: 'increase' }]
+      }
+    })
+
+    expect(panel.get('[data-testid="metric-goal-status"]').text()).toBe('已达成目标')
+    await panel.get('[data-testid="metric-goal-clear"]').trigger('click')
+    expect(panel.emitted('remove')).toEqual([['month']])
+  })
 })

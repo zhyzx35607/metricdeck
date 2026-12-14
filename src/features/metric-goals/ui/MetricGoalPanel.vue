@@ -37,6 +37,13 @@
       <button class="goal-save" type="submit" data-testid="metric-goal-save" :disabled="!canSave">
         {{ goal ? '保存目标' : '设置目标' }}
       </button>
+      <button
+        v-if="clearable && goal"
+        class="goal-clear"
+        type="button"
+        data-testid="metric-goal-clear"
+        @click="$emit('remove', period)"
+      >清除{{ period === 'week' ? '本周' : '本月' }}目标</button>
     </form>
 
     <div class="goal-content">
@@ -62,6 +69,9 @@
       <p class="goal-gap" data-testid="metric-goal-gap" :data-reached="progress.reached">
         {{ gapDescription }}
       </p>
+      <p class="goal-status" data-testid="metric-goal-status" :data-reached="progress.reached" aria-live="polite">
+        {{ progress.current === null ? '暂无数据，无法判断目标状态' : progress.reached ? '已达成目标' : '进行中' }}
+      </p>
       <p class="goal-period-note">{{ period === 'week' ? '本周' : '本月' }}：{{ progress.periodStart }} 至 {{ progress.periodEnd }}</p>
       <p class="goal-method-note">统计口径：{{ calculationLabel }}</p>
     </div>
@@ -84,11 +94,13 @@ const props = defineProps<{
   aggregationOptions?: MetricAggregation[]
   periodValues?: Record<GoalPeriod, number | null>
   asOfDate?: string
+  clearable?: boolean
   goals: MetricGoal[]
 }>()
 
 const emit = defineEmits<{
   (event: 'save', goal: MetricGoal): void
+  (event: 'remove', period: GoalPeriod): void
   (event: 'aggregation-change', aggregation: MetricAggregation): void
   (event: 'close'): void
 }>()
@@ -182,6 +194,7 @@ function saveGoal(): void {
 .goal-setup input, .goal-setup select { width: 100%; min-width: 0; height: 34px; border: 1px solid var(--border-panel); border-radius: 6px; padding: 6px 8px; background: var(--bg-subtle); color: var(--text-primary); font-size: 12px; }
 .goal-save { height: 34px; border: 1px solid var(--border-strong); border-radius: 6px; padding: 0 12px; background: color-mix(in srgb, var(--accent-primary) 15%, var(--bg-subtle)); color: var(--text-primary); font-size: 11px; font-weight: 700; cursor: pointer; }
 .goal-save:disabled { opacity: .45; cursor: not-allowed; }
+.goal-clear { height: 34px; border: 1px solid var(--border-panel); border-radius: 6px; padding: 0 10px; background: var(--bg-subtle); color: var(--text-secondary); font-size: 11px; font-weight: 600; cursor: pointer; }
 .goal-content { display: grid; gap: 10px; }
 .goal-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; }
 .goal-summary > div { display: grid; gap: 4px; color: var(--text-muted); font-size: 10px; }
@@ -191,6 +204,8 @@ function saveGoal(): void {
 .goal-progress-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary)); }
 .goal-gap { margin: 0; padding: 9px 11px; border-radius: 7px; background: var(--bg-subtle); color: var(--text-secondary); font-size: 11px; }
 .goal-gap[data-reached="true"] { color: var(--accent-success); }
+.goal-status { margin: -4px 0 0; color: var(--text-secondary); font-size: 11px; font-weight: 700; }
+.goal-status[data-reached="true"] { color: var(--accent-success); }
 .goal-period-note, .goal-method-note { margin: 0; color: var(--text-muted); font-size: 9px; }
 @media (max-width: 760px) {
   .goal-setup { grid-template-columns: repeat(2, minmax(0, 1fr)); }
