@@ -36,6 +36,7 @@
     "smoke:business-events": "node scripts/smoke-business-events.mjs",
     "smoke:metric-target": "node scripts/smoke-metric-targets.mjs",
     "smoke:metric-targets": "npm run smoke:metric-target",
+    "smoke:metric-detail-csv": "node scripts/smoke-metric-detail-csv.mjs",
     "smoke:change-drivers": "node scripts/smoke-change-drivers.mjs"
   },
   "dependencies": {
