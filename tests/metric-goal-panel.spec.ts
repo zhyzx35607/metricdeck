@@ -48,4 +48,33 @@ describe('指标目标设置面板', () => {
     await panel.get('[data-testid="metric-goal-clear"]').trigger('click')
     expect(panel.emitted('remove')).toEqual([['month']])
   })
+
+  it('拒绝空值和非有限目标值', async () => {
+    const panel = mount(MetricGoalPanel, {
+      props: {
+        metricId: 'revenue',
+        metricLabel: '收入',
+        unit: '$',
+        currentValue: 120,
+        observations: [],
+        goals: []
+      }
+    })
+    const target = panel.get<HTMLInputElement>('[data-testid="metric-goal-target"]')
+    const save = panel.get<HTMLButtonElement>('[data-testid="metric-goal-save"]')
+
+    await target.setValue('')
+    expect(panel.get('[data-testid="metric-goal-target-error"]').text()).toBe('目标值必须是有效数字。')
+    expect(save.element.disabled).toBe(true)
+    await panel.get('form').trigger('submit')
+    expect(panel.emitted('save')).toBeUndefined()
+
+    await panel.setProps({
+      goals: [{ metricId: 'revenue', period: 'month', target: Number.POSITIVE_INFINITY, direction: 'increase' }]
+    })
+    expect(panel.get('[data-testid="metric-goal-target-error"]').text()).toBe('目标值必须是有效数字。')
+    expect(save.element.disabled).toBe(true)
+    await panel.get('form').trigger('submit')
+    expect(panel.emitted('save')).toBeUndefined()
+  })
 })

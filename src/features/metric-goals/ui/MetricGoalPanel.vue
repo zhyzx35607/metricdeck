@@ -19,7 +19,8 @@
       </label>
       <label>
         目标值<span v-if="unit">（{{ unit }}）</span>
-        <input v-model.number="target" data-testid="metric-goal-target" type="number" step="any" required>
+        <input v-model.number="target" data-testid="metric-goal-target" type="number" step="any" required :aria-invalid="!canSave" aria-describedby="metric-goal-target-error">
+        <span v-if="!canSave" id="metric-goal-target-error" class="goal-target-error" data-testid="metric-goal-target-error" role="alert">目标值必须是有效数字。</span>
       </label>
       <label>
         改善方向
@@ -107,7 +108,7 @@ const emit = defineEmits<{
 
 const period = ref<GoalPeriod>(props.goals.some(goal => goal.period === 'week') && !props.goals.some(goal => goal.period === 'month') ? 'week' : 'month')
 const direction = ref<ImprovementDirection>('increase')
-const target = ref(0)
+const target = ref<number | string>(0)
 
 const goal = computed(() => props.goals.find(item => item.period === period.value))
 const draft = computed<MetricGoal>(() => ({
@@ -127,7 +128,7 @@ watch(direction, value => {
   if (!goal.value) target.value = suggestedTarget(progress.value.current, value)
 })
 
-const canSave = computed(() => Number.isFinite(target.value))
+const canSave = computed(() => typeof target.value === 'number' && Number.isFinite(target.value))
 const periodLabel = computed(() => `${period.value === 'week' ? '本周' : '本月'}目标`)
 const calculationLabel = computed(() => {
   const method = props.aggregation ? aggregationName(props.aggregation) : ''
@@ -192,6 +193,7 @@ function saveGoal(): void {
 .goal-setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)) auto; gap: 9px; align-items: end; padding-bottom: 13px; border-bottom: 1px solid var(--grid-line); }
 .goal-setup label { display: grid; gap: 5px; color: var(--text-muted); font-size: 10px; font-weight: 600; }
 .goal-setup input, .goal-setup select { width: 100%; min-width: 0; height: 34px; border: 1px solid var(--border-panel); border-radius: 6px; padding: 6px 8px; background: var(--bg-subtle); color: var(--text-primary); font-size: 12px; }
+.goal-target-error { color: var(--accent-danger, #c2410c); font-size: 10px; }
 .goal-save { height: 34px; border: 1px solid var(--border-strong); border-radius: 6px; padding: 0 12px; background: color-mix(in srgb, var(--accent-primary) 15%, var(--bg-subtle)); color: var(--text-primary); font-size: 11px; font-weight: 700; cursor: pointer; }
 .goal-save:disabled { opacity: .45; cursor: not-allowed; }
 .goal-clear { height: 34px; border: 1px solid var(--border-panel); border-radius: 6px; padding: 0 10px; background: var(--bg-subtle); color: var(--text-secondary); font-size: 11px; font-weight: 600; cursor: pointer; }
