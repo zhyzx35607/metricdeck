@@ -125,7 +125,9 @@ bash scripts/smoke_period_comparison.sh
 npm start
 ```
 
-开发时使用 `npm run dev` 也可以创建和访问分享链接。接收者需要能够访问运行中的服务。GitHub Pages 等纯静态托管不包含分享 API，无法创建或读取分享链接。
+`npm start` 会执行 `npm run build`，再用 `vite preview --host 0.0.0.0` 启动预览服务。默认端口为 `4173`，适合在局域网或部署环境中验证生产构建和分享 API。开发时使用 `npm run dev` 也可以创建和访问分享链接，默认端口为 `5173`。接收者需要能够访问运行中的服务。GitHub Pages 等纯静态托管不包含分享 API，无法创建或读取分享链接。
+
+只想查看已经构建好的静态产物时，可先运行 `npm run build`，再运行 `npm run preview`。`npm run preview` 不会重新构建应用，也不会提供分享 API。
 
 ### 创建只读快照
 
@@ -153,7 +155,12 @@ npm test            # 运行单元与组件测试
 npm run lint        # 检查代码风格
 npm run build       # 检查类型并构建生产版本
 npm run test:e2e    # 运行 Playwright 浏览器端到端测试
+npm run smoke:metric-target  # 验证指标目标设置、进度和离线报告
+npm run smoke:change-drivers # 验证变化来源拆解和分组明细
+bash scripts/smoke_period_comparison.sh # 验证周期比较和边界提示
 ```
+
+`npm run test:e2e` 和烟测需要可用的 Chromium。Playwright 默认使用自己的浏览器缓存；若环境中已有其他 Chromium，可设置 `METRICDECK_CHROMIUM_PATH` 指向可执行文件。端到端测试默认使用 `5173` 端口，端口已被占用时可在命令前设置 `METRICDECK_TEST_PORT`，例如 `METRICDECK_TEST_PORT=5174 npm run test:e2e -- e2e/filtered-csv.spec.ts`。
 
 ## 许可证
 
