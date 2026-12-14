@@ -10,7 +10,7 @@ const commands = [
   ['npm run test:e2e:business-events', '验证促销标记、事件操作、仪表盘保存与离线 HTML 导出'],
   ['npm run test:e2e:dashboard-business-events', '验证主趋势图事件标注及仪表盘保存重开'],
   ['npm run test:e2e -- e2e/monthly-targets.spec.ts', '验证月度目标、筛选、保存与离线导出'],
-  ['npm run smoke:metric-targets', '验证指标目标设置、进度与离线报告']
+  ['npm run smoke:metric-target', '验证指标目标设置、进度及重启恢复']
 ]
 
 const commandWidth = Math.max(...commands.map(([command]) => command.length)) + 2
