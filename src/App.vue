@@ -422,6 +422,12 @@
           @remove="handleRemoveGoal"
           @close="closeMetricDetail"
         />
+        <BusinessEventEditor
+          v-model="businessEvents"
+          :metrics="dashboardKpiEventMetrics"
+          :metric-id="selectedMetric.id"
+          :default-date="selectedMetricAsOfDate"
+        />
       </template>
     </dialog>
     <dialog ref="businessEventDialog" class="business-event-dialog" aria-labelledby="business-event-dialog-title" data-testid="business-event-dialog">
@@ -717,6 +723,13 @@ const businessEventMetrics = computed(() => [
   { label: dataset.value.trend.primaryLabel, unit: dataset.value.trend.primaryUnit, fallbackId: 'trend-primary' },
   { label: dataset.value.trend.secondaryLabel, unit: dataset.value.trend.secondaryUnit, fallbackId: 'trend-secondary' }
 ].map(series => ({ id: dataset.value.kpis.find(metric => metric.label === series.label && metric.unit === series.unit)?.id ?? series.fallbackId, label: series.label })))
+const dashboardKpiEventMetrics = computed(() => {
+  const metrics = [
+    ...dataset.value.kpis.map(({ id, label }) => ({ id, label })),
+    ...businessEventMetrics.value
+  ]
+  return metrics.filter((metric, index) => metrics.findIndex(candidate => candidate.id === metric.id) === index)
+})
 const kpiTrendGoals = computed(() => Object.fromEntries(dataset.value.kpis.map(metric => [
   metric.id, getMetricTrendGoal(dataset.value.trend, metric)
 ])))

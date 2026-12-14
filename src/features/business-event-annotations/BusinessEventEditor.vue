@@ -1,9 +1,9 @@
 <template>
   <section class="business-event-editor" data-testid="business-event-editor" aria-label="业务事件">
     <header class="event-header">
-      <h3>业务事件</h3>
+      <h3>{{ metricId ? '指标业务事件' : '业务事件' }}</h3>
       <div class="event-actions">
-        <label v-if="modelValue.events.length" class="event-visibility">
+        <label v-if="!metricId && modelValue.events.length" class="event-visibility">
           <input :checked="modelValue.hidden" type="checkbox" data-testid="event-hidden" @change="toggleHidden">
           隐藏全部事件
         </label>
@@ -32,7 +32,7 @@
         简短说明
         <textarea v-model="draft.description" data-testid="event-description" rows="2" placeholder="记录活动内容、停业原因或版本变化" />
       </label>
-      <fieldset v-if="metrics.length" class="event-metrics">
+      <fieldset v-if="!metricId && metrics.length" class="event-metrics">
         <legend>关联指标</legend>
         <label v-for="metric in metrics" :key="metric.id">
           <input v-model="draft.metricIds" type="checkbox" :value="metric.id">
@@ -47,7 +47,7 @@
       </div>
     </form>
 
-    <ul v-if="modelValue.events.length" class="event-list">
+    <ul v-if="visibleEvents.length" class="event-list">
       <li v-for="event in sortedEvents" :key="event.id" data-testid="business-event-item" :data-event-id="event.id">
         <span class="event-color" :style="{ backgroundColor: event.color }" aria-hidden="true" />
         <div class="event-content">
@@ -63,7 +63,7 @@
         </div>
       </li>
     </ul>
-    <p v-else-if="!editing" class="event-empty">添加促销、停业或发布事件，复盘同期指标变化。</p>
+    <p v-else-if="!editing" class="event-empty">{{ metricId ? '为此指标添加促销、停业或发布事件，复盘同期变化。' : '添加促销、停业或发布事件，复盘同期指标变化。' }}</p>
     <p v-if="status" class="event-status" role="status">{{ status }}</p>
   </section>
 </template>
@@ -75,6 +75,7 @@ import { validateBusinessEvent, type BusinessEvent, type BusinessEventState } fr
 const props = defineProps<{
   modelValue: BusinessEventState
   metrics: { id: string; label: string }[]
+  metricId?: string
   defaultDate?: string
 }>()
 
@@ -89,7 +90,10 @@ const status = ref('')
 const titleInput = ref<HTMLInputElement | null>(null)
 const draft = reactive<BusinessEvent>({ id: '', title: '', startDate: '', endDate: '', color: '#f59e0b', description: '', metricIds: [] })
 const previousStartDate = ref('')
-const sortedEvents = computed(() => [...props.modelValue.events].sort((a, b) => a.startDate.localeCompare(b.startDate)))
+const visibleEvents = computed(() => props.metricId
+  ? props.modelValue.events.filter(event => event.metricIds.length === 0 || event.metricIds.includes(props.metricId!))
+  : props.modelValue.events)
+const sortedEvents = computed(() => [...visibleEvents.value].sort((a, b) => a.startDate.localeCompare(b.startDate)))
 
 function focusTitle() {
   void nextTick(() => titleInput.value?.focus())
@@ -97,7 +101,7 @@ function focusTitle() {
 
 function addEvent() {
   const date = props.defaultDate || new Date().toISOString().slice(0, 10)
-  Object.assign(draft, { id: '', title: '', startDate: date, endDate: date, color: '#f59e0b', description: '', metricIds: [] })
+  Object.assign(draft, { id: '', title: '', startDate: date, endDate: date, color: '#f59e0b', description: '', metricIds: props.metricId ? [props.metricId] : [] })
   previousStartDate.value = date
   error.value = ''
   status.value = ''
@@ -122,12 +126,15 @@ function updateStartDate() {
 function saveEvent() {
   error.value = validateBusinessEvent(draft)
   if (error.value) return
+  const existingEvent = draft.id ? props.modelValue.events.find(item => item.id === draft.id) : undefined
   const event: BusinessEvent = {
     ...draft,
     id: draft.id || globalThis.crypto.randomUUID(),
     title: draft.title.trim(),
     description: draft.description.trim(),
-    metricIds: [...draft.metricIds]
+    metricIds: props.metricId
+      ? [...(existingEvent?.metricIds ?? [props.metricId])]
+      : [...draft.metricIds]
   }
   const events = props.modelValue.events.filter(item => item.id !== event.id)
   emit('update:modelValue', { ...props.modelValue, events: [...events, event] })
@@ -136,6 +143,26 @@ function saveEvent() {
 }
 
 function removeEvent(id: string) {
+  const target = props.modelValue.events.find(event => event.id === id)
+  if (!target) return
+
+  if (props.metricId) {
+    const metricIds = target.metricIds.length
+      ? target.metricIds.filter(metricId => metricId !== props.metricId)
+      : [...new Set([
+          ...props.metrics.map(metric => metric.id),
+          ...props.modelValue.events.flatMap(event => event.metricIds),
+          props.metricId
+        ])].filter(metricId => metricId !== props.metricId)
+    const events = metricIds.length
+      ? props.modelValue.events.map(event => event.id === id ? { ...event, metricIds } : event)
+      : props.modelValue.events.filter(event => event.id !== id)
+    emit('update:modelValue', { ...props.modelValue, events })
+    if (draft.id === id) editing.value = false
+    status.value = metricIds.length ? '事件已从此指标移除。' : '事件已删除。'
+    return
+  }
+
   emit('update:modelValue', { ...props.modelValue, events: props.modelValue.events.filter(event => event.id !== id) })
   if (draft.id === id) editing.value = false
   status.value = '事件已删除。'
