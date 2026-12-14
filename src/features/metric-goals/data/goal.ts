@@ -28,6 +28,18 @@ export interface GoalProgress {
 const STORAGE_KEY = 'metricdeck.metric-goals.v1'
 const DAY_MS = 24 * 60 * 60 * 1000
 
+function isGoalPeriod(value: unknown): value is GoalPeriod {
+  return value === 'week' || value === 'month'
+}
+
+function isImprovementDirection(value: unknown): value is ImprovementDirection {
+  return value === 'increase' || value === 'decrease'
+}
+
+function isMetricAggregation(value: unknown): value is MetricAggregation {
+  return value === 'sum' || value === 'count' || value === 'average'
+}
+
 function dateString(date: Date): string {
   return date.toISOString().slice(0, 10)
 }
@@ -94,18 +106,17 @@ export function loadMetricGoals(): MetricGoal[] {
     if (!Array.isArray(saved)) return []
     return saved.flatMap((item): MetricGoal[] => {
       if (typeof item !== 'object' || item === null) return []
-      const value = item as { metricId?: unknown; target?: unknown; period?: unknown; direction?: unknown; aggregation?: unknown }
-      if (typeof value.metricId !== 'string' || typeof value.target !== 'number' || !Number.isFinite(value.target)) return []
+      const value = item as Record<string, unknown>
+      if (typeof value.metricId !== 'string') return []
+      if (typeof value.target !== 'number' || !Number.isFinite(value.target)) return []
       const period: GoalPeriod = value.period === 'week' ? 'week' : 'month'
-      const aggregation = value.aggregation === 'sum' || value.aggregation === 'count' || value.aggregation === 'average'
-        ? value.aggregation
-        : undefined
+      const direction: ImprovementDirection = value.direction === 'decrease' ? 'decrease' : 'increase'
       return [{
         metricId: value.metricId,
         period,
         target: value.target,
-        direction: value.direction === 'decrease' ? 'decrease' : 'increase',
-        ...(aggregation ? { aggregation } : {})
+        direction,
+        ...(isMetricAggregation(value.aggregation) ? { aggregation: value.aggregation } : {})
       }]
     })
   } catch {
@@ -114,11 +125,28 @@ export function loadMetricGoals(): MetricGoal[] {
 }
 
 export function saveMetricGoal(goal: MetricGoal): void {
+  if (typeof localStorage === 'undefined') return
+  if (typeof goal.metricId !== 'string' || !goal.metricId.trim()) return
+  if (!isGoalPeriod(goal.period) || !isImprovementDirection(goal.direction)) return
+  if (typeof goal.target !== 'number' || !Number.isFinite(goal.target)) return
+  if (goal.aggregation !== undefined && !isMetricAggregation(goal.aggregation)) return
+
   const goals = loadMetricGoals().filter(item => item.metricId !== goal.metricId || item.period !== goal.period)
-  localStorage.setItem(STORAGE_KEY, JSON.stringify([...goals, goal]))
+  writeMetricGoals([...goals, goal])
 }
 
-export function removeMetricGoal(metricId: string): void {
-  const goals = loadMetricGoals().filter(item => item.metricId !== metricId)
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(goals))
+export function removeMetricGoal(metricId: string, period?: GoalPeriod): void {
+  if (typeof localStorage === 'undefined' || typeof metricId !== 'string' || !metricId.trim()) return
+  if (period !== undefined && !isGoalPeriod(period)) return
+
+  const goals = loadMetricGoals().filter(item => item.metricId !== metricId || (period !== undefined && item.period !== period))
+  writeMetricGoals(goals)
+}
+
+function writeMetricGoals(goals: MetricGoal[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(goals))
+  } catch {
+    // Storage can be unavailable or full, so persistence must not break dashboard interactions.
+  }
 }

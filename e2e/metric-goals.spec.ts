@@ -59,7 +59,7 @@ test('保存收入增长与成本降低周/月目标并显示在仪表盘卡片'
 
   await page.getByTestId('edit-mode-toggle').click()
   await page.locator('[aria-label="替换图表"]').first().selectOption('goal')
-  const goalCard = page.getByTestId('metric-goal-card')
+  const goalCard = page.getByTestId('metric-goal-card').first()
   await expect(goalCard).toBeVisible()
   await expect(goalCard).toContainText('每单成本')
   await expect(goalCard).toContainText('超过上限 2')

@@ -1,5 +1,18 @@
-import { describe, expect, it } from 'vitest'
-import { calculateGoalProgress, type MetricGoal } from '../src/features/metric-goals/data/goal'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  calculateGoalProgress,
+  loadMetricGoals,
+  removeMetricGoal,
+  saveMetricGoal,
+  type MetricGoal
+} from '../src/features/metric-goals/data/goal'
+
+const metricGoalStorageKey = 'metricdeck.metric-goals.v1'
+
+afterEach(() => {
+  localStorage.clear()
+  vi.restoreAllMocks()
+})
 
 describe('指标目标进度', () => {
   it('按周一到周日计算周目标，并在指标值缺失时采用本期最新观测', () => {
@@ -98,5 +111,78 @@ describe('指标目标进度', () => {
     const progress = calculateGoalProgress(goal, 2.5, [], '2026-12-08')
 
     expect(progress).toMatchObject({ current: 2.5, gap: 2.5, reached: false, completionPercent: null })
+  })
+
+  it('缺少有效观测时保留无数据状态，并忽略截止日期之后的值', () => {
+    const goal: MetricGoal = { metricId: 'income', period: 'week', target: 100, direction: 'increase' }
+    const noData = calculateGoalProgress(goal, null, [{ date: '2026-12-08', value: Number.NaN }], '2026-12-08')
+    const asOfDateOnly = calculateGoalProgress(
+      goal,
+      null,
+      [{ date: '2026-12-08', value: 80 }, { date: '2026-12-09', value: 110 }],
+      '2026-12-08'
+    )
+
+    expect(noData).toMatchObject({ current: null, reached: false, completionPercent: null })
+    expect(asOfDateOnly).toMatchObject({ current: 80, reached: false, gap: 20 })
+  })
+})
+
+describe('指标目标持久化', () => {
+  it('分别保存同一指标的周/月目标，更新单个周期并支持按周期或指标清除', () => {
+    const monthlyGoal: MetricGoal = {
+      metricId: 'income', period: 'month', target: 900, direction: 'increase', aggregation: 'sum'
+    }
+    const weeklyGoal: MetricGoal = {
+      metricId: 'income', period: 'week', target: 200, direction: 'increase', aggregation: 'sum'
+    }
+    const otherMetricGoal: MetricGoal = {
+      metricId: 'defect-rate', period: 'month', target: 2, direction: 'decrease', aggregation: 'average'
+    }
+
+    saveMetricGoal(monthlyGoal)
+    saveMetricGoal(weeklyGoal)
+    saveMetricGoal({ ...weeklyGoal, target: 250 })
+
+    expect(loadMetricGoals()).toEqual([monthlyGoal, { ...weeklyGoal, target: 250 }])
+
+    removeMetricGoal('income', 'month')
+    expect(loadMetricGoals()).toEqual([{ ...weeklyGoal, target: 250 }])
+
+    saveMetricGoal(monthlyGoal)
+    saveMetricGoal(otherMetricGoal)
+    removeMetricGoal('income')
+
+    expect(loadMetricGoals()).toEqual([otherMetricGoal])
+  })
+
+  it('为旧目标补全周期和方向默认值，并忽略无效记录', () => {
+    localStorage.setItem(metricGoalStorageKey, JSON.stringify([
+      { metricId: 'income', target: 100 },
+      { metricId: 'invalid-enums', period: 'quarter', target: 200, direction: 'sideways', aggregation: 'invalid' },
+      { metricId: 'invalid-target', period: 'month', target: '200', direction: 'increase' },
+      null
+    ]))
+
+    expect(loadMetricGoals()).toEqual([
+      { metricId: 'income', period: 'month', target: 100, direction: 'increase' },
+      { metricId: 'invalid-enums', period: 'month', target: 200, direction: 'increase' }
+    ])
+
+    localStorage.setItem(metricGoalStorageKey, '{invalid JSON')
+    expect(loadMetricGoals()).toEqual([])
+  })
+
+  it('忽略无效目标并在浏览器存储写入失败时维持页面可用', () => {
+    const validGoal: MetricGoal = { metricId: 'income', period: 'week', target: 200, direction: 'increase' }
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage unavailable')
+    })
+
+    expect(() => saveMetricGoal({ ...validGoal, target: Number.NaN })).not.toThrow()
+    expect(() => saveMetricGoal({ ...validGoal, aggregation: 'invalid' as MetricGoal['aggregation'] })).not.toThrow()
+    expect(setItem).not.toHaveBeenCalled()
+    expect(() => saveMetricGoal(validGoal)).not.toThrow()
+    expect(setItem).toHaveBeenCalledOnce()
   })
 })

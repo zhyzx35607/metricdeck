@@ -55,6 +55,27 @@ npm run dev
 METRICDECK_TEST_PORT=5174 npm run test:e2e -- e2e/filtered-csv.spec.ts
 ```
 
+## 运行指标目标示例
+
+下面的操作使用仓库中的[指标目标销售与缺陷率样例](./public/examples/metric-targets-sales-defects.csv)。样例包含 2026-12-01 至 2026-12-08 的销售额和缺陷率记录，可同时演示求和、均值、提高型目标和降低型目标。
+
+1. 启动应用后，点击仪表盘顶部的“CSV 指标分析”，再点击“选择 CSV 文件”，选择 `public/examples/metric-targets-sales-defects.csv`。
+2. 在指标设置中将“日期列”设为“日期”，将“记分卡日期范围”设为“最近 7 天”，将“指标算法”设为“求和”，并勾选“销售额”。销售额记分卡的最近 7 天合计应为 960,000。
+3. 在销售额指标卡中点击“配置目标”，将周期设为“本周”、目标值设为 400,000、改善方向设为“越高越好”、目标统计口径设为“求和”，然后保存目标。本周（2026-12-07 至 2026-12-13）当前值为 310,000，完成率为 78%，还差 90,000。
+4. 在同一面板将周期切换为“本月”，目标值改为 900,000 后保存。本月当前值为 1,040,000，完成率为 116%，超额 140,000。周目标和月目标会分别保存，切换周期或刷新页面可查看已保存的目标。
+5. 勾选“缺陷率”，将“指标算法”切换为“均值”，在缺陷率指标卡中点击“配置目标”。将周期设为“本月”、改善方向设为“越低越好”、目标值设为 2.5，目标统计口径设为“平均值”，保存后当前值为 3.13，提示“超过上限 0.63”。将目标改为 4 时，提示会变为“已低于上限 0.88”。
+6. 目标保存后，页面会显示目标进度卡、当前值与目标线，并在趋势图中保留目标线。点击顶部的“导出 HTML 报告”可下载离线报告，报告会保留指标目标、周/月周期、统计口径和当前差额。
+
+在主仪表盘的指标卡点击“查看目标”可重新打开详情，编辑并保存目标；切换到本周或本月后，可清除对应周期的目标。调整“趋势日期范围”后，目标当前值和趋势会按范围内观测重新计算；累计指标使用范围内最新快照。
+
+可在终端运行烟测，自动核对 CSV 导入、求和与均值、零目标、提高型与降低型目标、周/月切换、刷新恢复、目标线和离线 HTML 报告：
+
+```bash
+npm run smoke:metric-target
+```
+
+烟测复用本机已安装的 Chromium，并使用仓库中的本地 CSV 样例；可通过 `METRICDECK_CHROMIUM_PATH` 指定浏览器路径。烟测会自动启动 Vite 开发服务器。
+
 ## 运行变化拆解示例
 
 下面的操作使用仓库中的[变化拆解销售样例](./public/examples/change-drivers-sales.csv)。样例数据经过脱敏处理，包含 2026 年 3 月 1 日至 14 日的销售额，可按渠道或地区比较两个相邻的 7 天区间。
@@ -104,7 +125,9 @@ bash scripts/smoke_period_comparison.sh
 npm start
 ```
 
-开发时使用 `npm run dev` 也可以创建和访问分享链接。接收者需要能够访问运行中的服务。GitHub Pages 等纯静态托管不包含分享 API，无法创建或读取分享链接。
+`npm start` 会执行 `npm run build`，再用 `vite preview --host 0.0.0.0` 启动预览服务。默认端口为 `4173`，适合在局域网或部署环境中验证生产构建和分享 API。开发时使用 `npm run dev` 也可以创建和访问分享链接，默认端口为 `5173`。接收者需要能够访问运行中的服务。GitHub Pages 等纯静态托管不包含分享 API，无法创建或读取分享链接。
+
+只想查看已经构建好的静态产物时，可先运行 `npm run build`，再运行 `npm run preview`。`npm run preview` 不会重新构建应用，也不会提供分享 API。
 
 ### 创建只读快照
 
@@ -121,7 +144,7 @@ npm start
 
 ## 示例数据
 
-`public/examples/` 中提供可在 CSV 指标分析中导入的样例文件，涵盖订阅指标、月度销售目标、业务事件、移动平均、趋势分析、区间对比和变化拆解。上面的示例分别使用 `period-comparison-sales.csv` 和 `change-drivers-sales.csv`。
+`public/examples/` 中提供可在 CSV 指标分析中导入的样例文件，涵盖订阅指标、月度销售目标、指标目标、业务事件、移动平均、趋势分析、区间对比和变化拆解。上面的示例分别使用 `period-comparison-sales.csv`、`change-drivers-sales.csv` 和 `metric-targets-sales-defects.csv`。
 
 ## 常用命令
 
@@ -132,7 +155,12 @@ npm test            # 运行单元与组件测试
 npm run lint        # 检查代码风格
 npm run build       # 检查类型并构建生产版本
 npm run test:e2e    # 运行 Playwright 浏览器端到端测试
+npm run smoke:metric-target  # 验证指标目标设置、进度和离线报告
+npm run smoke:change-drivers # 验证变化来源拆解和分组明细
+bash scripts/smoke_period_comparison.sh # 验证周期比较和边界提示
 ```
+
+`npm run test:e2e` 和烟测需要可用的 Chromium。Playwright 默认使用自己的浏览器缓存；若环境中已有其他 Chromium，可设置 `METRICDECK_CHROMIUM_PATH` 指向可执行文件。端到端测试默认使用 `5173` 端口，端口已被占用时可在命令前设置 `METRICDECK_TEST_PORT`，例如 `METRICDECK_TEST_PORT=5174 npm run test:e2e -- e2e/filtered-csv.spec.ts`。
 
 ## 许可证
 
