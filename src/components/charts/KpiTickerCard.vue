@@ -83,6 +83,9 @@
         {{ goalSummary.gap }}<strong v-if="goalSummary.completionPercent !== null"> · 完成 {{ Math.round(goalSummary.completionPercent) }}%</strong>
       </p>
     </section>
+    <p v-else class="kpi-goal-progress kpi-goal-unset" data-testid="kpi-goal-unset-summary" role="status">
+      尚未设置本周或本月目标，请点击“设置目标”配置。
+    </p>
 
     <div class="kpi-footer">
       <span class="footer-hint">{{ metric.cumulative ? '累计指标' : '当前指标值' }}</span>
@@ -222,7 +225,7 @@ const goalSummary = computed(() => {
   )
   const amount = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: props.metric.decimals ?? 2 })
   let gap: string
-  if (progress.current === null) gap = '暂无本期数据'
+  if (progress.current === null) gap = '暂无本期数据，暂时无法判断目标状态或计算差距'
   else if (goal.direction === 'decrease') {
     gap = progress.gap > 0
       ? `超过上限 ${amount(progress.gap)}`

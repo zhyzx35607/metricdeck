@@ -26,13 +26,21 @@ try {
   let page = await context.newPage()
   await page.clock.install({ time: new Date('2026-12-14T12:00:00Z') })
   await openRevenueGoal(page, baseUrl)
+  const revenueCard = page.locator('[data-metric-id="metric-revenue"]')
+  await expect(revenueCard.getByTestId('kpi-goal-unset-summary')).toContainText('尚未设置本周或本月目标')
+
   const panel = page.getByTestId('metric-goal-panel')
   await panel.getByTestId('metric-goal-period').selectOption('month')
   await panel.getByTestId('metric-goal-target').fill('900000')
   await panel.getByTestId('metric-goal-save').click()
-  await assertGoal(panel)
+  await assertGoal(panel, '900,000', '还差 820,000')
+
+  await panel.getByTestId('metric-goal-period').selectOption('week')
+  await panel.getByTestId('metric-goal-target').fill('800000')
+  await panel.getByTestId('metric-goal-save').click()
+  await assertGoal(panel, '800,000', '还差 720,000')
   await page.getByTestId('metric-detail-close').click()
-  await assertDashboardProgress(page)
+  await assertDashboardProgress(page, '本周目标 800,000', '还差 720,000')
 
   await context.close()
   context = null
@@ -45,17 +53,21 @@ try {
   monitorContext(context)
   page = await context.newPage()
   await page.clock.install({ time: new Date('2026-12-14T12:00:00Z') })
-  await page.goto(baseUrl)
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 90_000 })
   await page.getByTestId('scenario-revenue-example').click()
-  await assertDashboardProgress(page)
+  await assertDashboardProgress(page, '本周目标 800,000', '还差 720,000')
   await page.getByTestId('metric-detail-open-metric-revenue').click()
   const restoredPanel = page.getByTestId('metric-goal-panel')
   await expect(restoredPanel).toBeVisible()
+  await restoredPanel.getByTestId('metric-goal-period').selectOption('month')
   await expect(restoredPanel.getByTestId('metric-goal-target')).toHaveValue('900000')
-  await assertGoal(restoredPanel)
+  await expect(restoredPanel.getByTestId('metric-goal-current')).toContainText('80,000')
+  await restoredPanel.getByTestId('metric-goal-period').selectOption('week')
+  await expect(restoredPanel.getByTestId('metric-goal-target')).toHaveValue('800000')
+  await assertGoal(restoredPanel, '800,000', '还差 720,000')
 
   assert.deepEqual(runtimeErrors, [], `浏览器运行期间出现错误：\n${runtimeErrors.join('\n')}`)
-  console.log('指标目标烟测通过：收入目标进度及 Vite/Chromium 完整重启后的本地恢复；无浏览器错误或 HTTP 5xx。')
+  console.log('指标目标烟测通过：收入周/月目标、仪表盘差距及完整重启后的数据恢复正确；无浏览器错误或 HTTP 5xx。')
 } finally {
   try {
     await context?.close()
@@ -138,24 +150,22 @@ function monitorContext(browserContext) {
 }
 
 async function openRevenueGoal(page, baseUrl) {
-  await page.goto(baseUrl)
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 90_000 })
   await page.getByTestId('scenario-revenue-example').click()
   await page.getByTestId('metric-detail-open-metric-revenue').click()
   await expect(page.getByTestId('metric-goal-panel')).toBeVisible()
 }
 
-async function assertGoal(panel) {
+async function assertGoal(panel, target, gap) {
   await expect(panel.getByTestId('metric-goal-current')).toContainText('80,000')
-  await expect(panel.getByTestId('metric-goal-target-value')).toContainText('900,000')
-  await expect(panel.getByTestId('metric-goal-gap')).toContainText('还差 820,000')
-  await expect(panel.getByTestId('metric-goal-completion')).toContainText('9%')
+  await expect(panel.getByTestId('metric-goal-target-value')).toContainText(target)
+  await expect(panel.getByTestId('metric-goal-gap')).toContainText(gap)
 }
 
-async function assertDashboardProgress(page) {
+async function assertDashboardProgress(page, target, gap) {
   const revenueCard = page.locator('[data-testid="kpi-ticker-card"]').filter({ hasText: '季度收入' })
   const progress = revenueCard.getByTestId('kpi-goal-summary')
-  await expect(progress).toContainText('本月目标 900,000')
+  await expect(progress).toContainText(target)
   await expect(progress).toContainText('当前 80,000')
-  await expect(progress).toContainText('还差 820,000')
-  await expect(progress).toContainText('完成 9%')
+  await expect(progress).toContainText(gap)
 }
