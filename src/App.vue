@@ -358,12 +358,23 @@
           <div class="metric-period-date-ranges">
             <div class="metric-period-date-group">
               <h4>本期</h4>
+              <label class="metric-period-preset-label">周期
+                <select
+                  v-model="metricComparisonPeriodPreset"
+                  data-testid="comparison-current-preset"
+                  @change="applyMetricComparisonPeriodPreset"
+                >
+                  <option value="custom">自选日期范围</option>
+                  <option value="week">本周</option>
+                  <option value="month">本月</option>
+                </select>
+              </label>
               <label>开始日期
                 <input
                   type="date"
                   :value="activeDerivedDateRange.startDate"
                   data-testid="comparison-current-start"
-                  @input="updateDerivedDateRange('startDate', $event)"
+                  @input="updateMetricComparisonCurrentDateRange('startDate', $event)"
                 >
               </label>
               <label>结束日期
@@ -371,11 +382,18 @@
                   type="date"
                   :value="activeDerivedDateRange.endDate"
                   data-testid="comparison-current-end"
-                  @input="updateDerivedDateRange('endDate', $event)"
+                  @input="updateMetricComparisonCurrentDateRange('endDate', $event)"
                 >
               </label>
               <p data-testid="comparison-current-period">
                 {{ metricPeriodComparison?.currentRange.startDate || '未设置' }} 至 {{ metricPeriodComparison?.currentRange.endDate || '未设置' }}
+              </p>
+              <p
+                v-if="metricComparisonPeriodPreset !== 'custom' && metricPeriodComparison"
+                class="metric-period-cutoff"
+                data-testid="comparison-current-cutoff"
+              >
+                {{ metricComparisonPeriodStatus }}，日期范围 {{ metricPeriodComparison.currentRange.startDate }} 至 {{ metricPeriodComparison.currentRange.endDate }}
               </p>
             </div>
             <div class="metric-period-date-group">
@@ -399,7 +417,9 @@
               <p data-testid="comparison-previous-period">
                 {{ metricPeriodComparison?.previousRange?.startDate || '未设置' }} 至 {{ metricPeriodComparison?.previousRange?.endDate || '未设置' }}
               </p>
-              <button type="button" data-testid="comparison-previous-reset" @click="resetMetricComparisonPreviousDateRange">恢复相邻周期</button>
+              <button type="button" data-testid="comparison-previous-reset" @click="resetMetricComparisonPreviousDateRange">
+                {{ metricComparisonPeriodPreset === 'custom' ? '恢复相邻周期' : '恢复前一完整周期' }}
+              </button>
             </div>
           </div>
           <div class="metric-period-results">
@@ -410,7 +430,7 @@
             </article>
             <article>
               <h4>上期数值</h4>
-              <p data-testid="comparison-previous-value">{{ formatMetricPeriodValue(metricPeriodComparison?.previousValue ?? null, selectedMetric) }}</p>
+              <p data-testid="comparison-previous-value">{{ formatMetricPeriodValue(metricPeriodComparison?.previousValue ?? null, selectedMetric, '暂无上期数据') }}</p>
               <small data-testid="comparison-previous-period-result">{{ metricPeriodComparison?.previousRange?.startDate || '未设置' }} 至 {{ metricPeriodComparison?.previousRange?.endDate || '未设置' }}</small>
             </article>
             <article>
@@ -782,6 +802,7 @@ const {
   toggleAutoplay: togglePresentationCardsAutoplay
 } = useDashboardPresentMode(cockpitDomRef, cardPresentationMode)
 const metricGoals = ref<MetricGoal[]>(loadMetricGoals())
+const metricComparisonPeriodPreset = ref<'custom' | 'week' | 'month'>('custom')
 const businessEvents = computed<BusinessEventState>({
   get: () => normalizeBusinessEventState(dataset.value.businessEvents),
   set: value => { dataset.value = { ...dataset.value, businessEvents: normalizeBusinessEventState(value) } }
@@ -838,6 +859,11 @@ const displayedTrend = computed<TrendSeriesConfig>(() => {
 const selectedMetric = computed(() => derivedDatasetForRange.value.kpis.find(metric => metric.id === selectedMetricId.value))
 const selectedMetricCsvExport = computed(() => buildMetricTimeSeriesCsv(selectedMetric.value, activeDerivedDateRange.value))
 const selectedMetricFullHistory = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
+const selectedMetricLatestObservationDate = computed(() => selectedMetricFullHistory.value?.observations
+  ?.map(({ date }) => date)
+  .filter(isValidDateInput)
+  .sort()
+  .at(-1) ?? '')
 const selectedMetricHasDatedObservations = computed(() => selectedMetricFullHistory.value?.observations?.some(({ date }) => isValidDateInput(date)) ?? false)
 const metricComparisonPreviousRanges = ref<Record<string, MetricPeriodRange>>(loadMetricComparisonPreviousRanges())
 const activeMetricComparisonPreviousRange = computed(() => metricComparisonPreviousRanges.value[metricComparisonRangeKey(String(dataset.value.id), selectedMetricId.value)])
@@ -858,6 +884,13 @@ const metricPeriodComparison = computed<MetricPeriodComparison | null>(() => {
     return { ...comparison, unavailableReason: '该指标暂无带日期的历史观测，无法进行周期对比。' }
   }
   return comparison
+})
+const metricComparisonPeriodStatus = computed(() => {
+  const endDate = metricPeriodComparison.value?.currentRange.endDate
+  if (!endDate || metricComparisonPeriodPreset.value === 'custom') return ''
+  const periodRange = getMetricComparisonPeriodRange(metricComparisonPeriodPreset.value, endDate)
+  const label = metricComparisonPeriodPreset.value === 'week' ? '本周' : '本月'
+  return periodRange.incomplete ? `${label}未结束，截至 ${endDate}` : `${label}完整周期，截至 ${endDate}`
 })
 const selectedMetricAsOfDate = computed(() => {
   const latestObservationDate = selectedMetric.value?.observations
@@ -1078,6 +1111,59 @@ function updateDerivedDateRange(field: keyof DerivedDateRange, event: Event): vo
   }
 }
 
+function updateMetricComparisonCurrentDateRange(field: keyof DerivedDateRange, event: Event): void {
+  metricComparisonPeriodPreset.value = 'custom'
+  updateDerivedDateRange(field, event)
+}
+
+function applyMetricComparisonPeriodPreset(): void {
+  const preset = metricComparisonPeriodPreset.value
+  if (preset === 'custom') return
+  const asOfDate = selectedMetricLatestObservationDate.value || activeDerivedDateRange.value.endDate || new Date().toISOString().slice(0, 10)
+  const range = getMetricComparisonPeriodRange(preset, asOfDate)
+  updateDerivedDateRangeValue({ startDate: range.startDate, endDate: asOfDate })
+  saveMetricComparisonPreviousDateRange(range.previousRange)
+}
+
+function getMetricComparisonPeriodRange(period: 'week' | 'month', asOfDate: string): {
+  startDate: string
+  periodEndDate: string
+  incomplete: boolean
+  previousRange: MetricPeriodRange
+} {
+  const asOf = new Date(`${asOfDate}T00:00:00Z`)
+  if (period === 'month') {
+    const start = new Date(Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth(), 1))
+    const end = new Date(Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth() + 1, 0))
+    const previousStart = new Date(Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth() - 1, 1))
+    const previousEnd = new Date(Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth(), 0))
+    return {
+      startDate: start.toISOString().slice(0, 10),
+      periodEndDate: end.toISOString().slice(0, 10),
+      incomplete: asOfDate < end.toISOString().slice(0, 10),
+      previousRange: {
+        startDate: previousStart.toISOString().slice(0, 10),
+        endDate: previousEnd.toISOString().slice(0, 10)
+      }
+    }
+  }
+
+  const daysSinceMonday = (asOf.getUTCDay() + 6) % 7
+  const start = new Date(asOf.getTime() - daysSinceMonday * 86_400_000)
+  const end = new Date(start.getTime() + 6 * 86_400_000)
+  const previousEnd = new Date(start.getTime() - 86_400_000)
+  const previousStart = new Date(previousEnd.getTime() - 6 * 86_400_000)
+  return {
+    startDate: start.toISOString().slice(0, 10),
+    periodEndDate: end.toISOString().slice(0, 10),
+    incomplete: asOfDate < end.toISOString().slice(0, 10),
+    previousRange: {
+      startDate: previousStart.toISOString().slice(0, 10),
+      endDate: previousEnd.toISOString().slice(0, 10)
+    }
+  }
+}
+
 function metricComparisonRangeKey(datasetId: string, metricId: string): string {
   return `${datasetId}:${metricId}`
 }
@@ -1094,24 +1180,33 @@ function hasValidMetricPeriodRange(range: MetricPeriodRange | null): boolean {
 function updateMetricComparisonPreviousDateRange(field: keyof MetricPeriodRange, event: Event): void {
   const input = event.target
   if (!(input instanceof HTMLInputElement) || !selectedMetricId.value) return
-  const key = metricComparisonRangeKey(String(dataset.value.id), selectedMetricId.value)
   const currentRange = metricPeriodComparison.value?.previousRange ?? emptyDerivedDateRange
   const nextRange = { ...currentRange, [field]: isValidDateInput(input.value) ? input.value : '' }
-  metricComparisonPreviousRanges.value = { ...metricComparisonPreviousRanges.value, [key]: nextRange }
+  saveMetricComparisonPreviousDateRange(nextRange)
+}
+
+function saveMetricComparisonPreviousDateRange(range: MetricPeriodRange | null): void {
+  if (!selectedMetricId.value) return
+  const key = metricComparisonRangeKey(String(dataset.value.id), selectedMetricId.value)
+  const updatedRanges = { ...metricComparisonPreviousRanges.value }
+  if (range) updatedRanges[key] = range
+  else delete updatedRanges[key]
+  metricComparisonPreviousRanges.value = updatedRanges
   try {
-    localStorage.setItem(metricComparisonPreviousRangesStorageKey, JSON.stringify(metricComparisonPreviousRanges.value))
+    localStorage.setItem(metricComparisonPreviousRangesStorageKey, JSON.stringify(updatedRanges))
   } catch {
   }
 }
 
 function resetMetricComparisonPreviousDateRange(): void {
   if (!selectedMetricId.value) return
-  const { [metricComparisonRangeKey(String(dataset.value.id), selectedMetricId.value)]: _removed, ...remainingRanges } = metricComparisonPreviousRanges.value
-  metricComparisonPreviousRanges.value = remainingRanges
-  try {
-    localStorage.setItem(metricComparisonPreviousRangesStorageKey, JSON.stringify(remainingRanges))
-  } catch {
+  const preset = metricComparisonPeriodPreset.value
+  const endDate = metricPeriodComparison.value?.currentRange.endDate
+  if (preset !== 'custom' && endDate) {
+    saveMetricComparisonPreviousDateRange(getMetricComparisonPeriodRange(preset, endDate).previousRange)
+    return
   }
+  saveMetricComparisonPreviousDateRange(null)
 }
 
 function clearDerivedDateRange(): void {
@@ -1719,8 +1814,8 @@ function lastSevenDayRange(endDate: string): DerivedDateRange {
   return { startDate: start.toISOString().slice(0, 10), endDate }
 }
 
-function formatMetricPeriodValue(value: number | null, metric: KpiMetric): string {
-  if (value === null || !Number.isFinite(value)) return '暂无数据'
+function formatMetricPeriodValue(value: number | null, metric: KpiMetric, emptyLabel = '暂无数据'): string {
+  if (value === null || !Number.isFinite(value)) return emptyLabel
   const decimals = metric.decimals ?? 2
   const formatted = value.toLocaleString('zh-CN', { maximumFractionDigits: decimals, minimumFractionDigits: metric.decimals ?? 0 })
   return metric.unit ? `${formatted} ${metric.unit}` : formatted

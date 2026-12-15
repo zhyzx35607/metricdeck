@@ -294,13 +294,10 @@ test('周期比较继承已选业务筛选', async ({ page }) => {
     '2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07',
     '2026-03-08', '2026-03-09', '2026-03-10', '2026-03-11', '2026-03-12', '2026-03-13', '2026-03-14'
   ]
-  for (const [index, date] of expectedDates.entries()) {
-    const record = filteredDetails.nth(index)
-    await expect(record.locator('th')).toHaveText(index < 7 ? '对照期' : '本期')
-    await expect(record.locator('td').nth(0)).toHaveText(date)
-    await expect(record.locator('td').nth(1)).toHaveText('线上商城')
-    await expect(record.locator('td').nth(2)).toHaveText('华东')
-  }
+  await expect(filteredDetails.locator('th')).toHaveText(expectedDates.map((_, index) => index < 7 ? '对照期' : '本期'))
+  await expect(filteredDetails.locator('td:nth-of-type(1)')).toHaveText(expectedDates)
+  await expect(filteredDetails.locator('td:nth-of-type(2)')).toHaveText(expectedDates.map(() => '线上商城'))
+  await expect(filteredDetails.locator('td:nth-of-type(3)')).toHaveText(expectedDates.map(() => '华东'))
 })
 
 test('跨月周期比较沿用业务筛选并只钻取筛选后的记录', async ({ page }) => {

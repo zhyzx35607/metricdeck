@@ -1,34 +1,18 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { createWriteStream } from 'node:fs'
 import { mkdtemp, writeFile } from 'node:fs/promises'
-import { once } from 'node:events'
 import { resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium, expect } from '@playwright/test'
+import { preview } from 'vite'
 
 const workspace = process.cwd()
-const baseUrl = process.env.METRICDECK_BASE_URL ?? 'http://127.0.0.1:5191'
+const externalBaseUrl = process.env.METRICDECK_BASE_URL
 const artifactDirectory = await mkdtemp(resolve(tmpdir(), 'metricdeck-period-comparison-'))
 const fixturePath = resolve(artifactDirectory, 'fixture.json')
 const browserLogPath = resolve(artifactDirectory, 'browser-errors.json')
 const resultPath = resolve(artifactDirectory, 'result.json')
-const dashboardStorageKey = 'metricdeck.business-event-dashboard.v1'
-const derivedDateRangeStorageKey = 'metricdeck.derived-date-ranges.v1'
-const derivedMetricStorageKey = 'metricdeck.derived-metrics.v1'
-const goalStorageKey = 'metricdeck.metric-goals.v1'
 const fixture = {
-  dashboardStorageKey,
-  derivedDateRangeStorageKey,
-  derivedMetricStorageKey,
-  derivedMetricDefinitions: [{
-    id: 'smoke-revenue-copy',
-    label: '烟测收入筛选',
-    formula: '{metric-revenue}',
-    format: 'currency',
-    scenarioId: 'revenue-example'
-  }],
   cases: {
     baseline: {
       previousValues: [10, 10, 10, 10, 10, 10, 40],
@@ -45,19 +29,10 @@ const fixture = {
   }
 }
 await writeFile(fixturePath, `${JSON.stringify(fixture, null, 2)}\n`)
+expect.setTimeout(10_000)
 
-const port = new URL(baseUrl).port || '5191'
-const serverAlreadyRunning = await existingServer(baseUrl)
-const server = serverAlreadyRunning ? null : spawn(
-  process.execPath,
-  ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', port, '--strictPort'],
-  { cwd: workspace, stdio: ['ignore', 'pipe', 'pipe'] }
-)
-const viteLogStream = createWriteStream(resolve(artifactDirectory, 'vite.log'))
-if (!server) viteLogStream.write(`Using existing server at ${baseUrl}\n`)
-server?.stdout.pipe(viteLogStream, { end: false })
-server?.stderr.pipe(viteLogStream, { end: false })
-
+let baseUrl = externalBaseUrl ?? ''
+let server
 let browser
 let context
 let page
@@ -65,13 +40,20 @@ let testFailure
 const browserErrors = { console: [], page: [], http5xx: [] }
 
 try {
-  await waitForServer(baseUrl, server)
+  if (!externalBaseUrl) {
+    server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } })
+    baseUrl = server.resolvedUrls?.local?.[0] ?? ''
+  }
+  assert.ok(baseUrl, 'Vite preview 没有返回可访问的本地地址。')
+  await waitForServer(baseUrl)
   const launchOptions = { headless: true }
   if (process.env.METRICDECK_CHROMIUM_PATH) launchOptions.executablePath = process.env.METRICDECK_CHROMIUM_PATH
   browser = await chromium.launch(launchOptions)
   context = await browser.newContext({ viewport: { width: 1920, height: 1080 } })
   page = await context.newPage()
-  await page.clock.install({ time: new Date('2026-12-14T12:00:00Z') })
+  page.setDefaultTimeout(10_000)
+  page.setDefaultNavigationTimeout(15_000)
+  await page.clock.setFixedTime(new Date('2026-12-14T12:00:00Z'))
   page.on('console', message => {
     if (message.type() === 'error') browserErrors.console.push(message.text())
   })
@@ -82,12 +64,13 @@ try {
 
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' })
   await page.getByTestId('scenario-revenue-example').click()
-  await expect.poll(async () => page.evaluate(key => {
-    const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
-    return saved?.id === 'revenue-example' && Array.isArray(saved.kpis)
-  }, dashboardStorageKey)).toBe(true)
-  await delay(450)
   await replaceMetricFixture(page, fixture, 'baseline')
+  await page.getByTestId('formula-builder-open').click()
+  await page.getByTestId('formula-label').fill('收入筛选烟测')
+  await page.getByTestId('formula-expression').fill('{metric-revenue}')
+  await page.getByTestId('formula-format').selectOption('currency')
+  await page.getByTestId('formula-save').click()
+  await expect(page.getByTestId('derived-date-filter')).toBeVisible()
   await page.reload()
 
   await page.getByTestId('metric-detail-open-metric-revenue').click()
@@ -111,6 +94,31 @@ try {
   await expect(comparison.getByTestId('comparison-current-coverage-values')).toHaveText('有效值 7 条 · 缺失值 0 条')
   await expect(comparison.getByTestId('comparison-previous-coverage-days')).toHaveText('已记录 7 / 7 天')
   await expect(comparison.getByTestId('comparison-previous-coverage-values')).toHaveText('有效值 7 条 · 缺失值 0 条')
+
+  const comparisonPreset = comparison.getByTestId('comparison-current-preset')
+  await comparisonPreset.selectOption('week')
+  await assertRange(comparison, {
+    currentStart: '2026-12-14',
+    currentEnd: '2026-12-14',
+    previousStart: '2026-12-07',
+    previousEnd: '2026-12-13'
+  })
+  await expect(comparison.getByTestId('comparison-current-cutoff')).toHaveText('本周未结束，截至 2026-12-14，日期范围 2026-12-14 至 2026-12-14')
+  await comparisonPreset.selectOption('month')
+  await assertRange(comparison, {
+    currentStart: '2026-12-01',
+    currentEnd: '2026-12-14',
+    previousStart: '2026-11-01',
+    previousEnd: '2026-11-30'
+  })
+  await expect(comparison.getByTestId('comparison-current-cutoff')).toHaveText('本月未结束，截至 2026-12-14，日期范围 2026-12-01 至 2026-12-14')
+  await expect(comparison.getByTestId('comparison-previous-reset')).toHaveText('恢复前一完整周期')
+  await setPreviousRange(comparison, '2026-11-20', '2026-11-21')
+  await comparison.getByTestId('comparison-previous-reset').click()
+  await expect(comparison.getByTestId('comparison-previous-start')).toHaveValue('2026-11-01')
+  await expect(comparison.getByTestId('comparison-previous-end')).toHaveValue('2026-11-30')
+  await comparisonPreset.selectOption('custom')
+  await setCurrentRange(comparison, '2026-12-08', '2026-12-14')
 
   await setPreviousRange(comparison, '2026-12-03', '2026-12-04')
   await assertRange(comparison, {
@@ -223,11 +231,45 @@ try {
   const missingComparison = page.getByTestId('metric-detail-dialog').getByTestId('metric-comparison-panel')
   await setCurrentRange(missingComparison, '2026-12-08', '2026-12-14')
   await assertMetricNumber(missingComparison.getByTestId('comparison-current-value'), 70)
-  await expect(missingComparison.getByTestId('comparison-previous-value')).toHaveText('暂无数据')
+  await expect(missingComparison.getByTestId('comparison-previous-value')).toHaveText('暂无上期数据')
   await expect(missingComparison).toContainText('上期暂无数据，无法计算变化比例。')
   await expect(missingComparison.getByTestId('comparison-previous-coverage-days')).toHaveText('已记录 7 / 7 天')
   await expect(missingComparison.getByTestId('comparison-previous-coverage-values')).toHaveText('有效值 0 条 · 缺失值 7 条')
   await page.screenshot({ path: resolve(artifactDirectory, 'comparison-missing-previous.png'), fullPage: true })
+
+  await page.reload()
+  await page.getByTestId('csv-scorecards-open').click()
+  await page.getByTestId('csv-file-input').setInputFiles(csvFixturePath)
+  await expect(page.getByTestId('csv-file-name')).toContainText('period-comparison-monthly-targets.csv')
+  await page.getByTestId('csv-date-column').selectOption('日期')
+  await page.getByTestId('csv-measure-销售额').check()
+  await page.getByTestId('csv-aggregation').selectOption('sum')
+
+  const csvComparisonOpen = page.getByTestId('period-comparison-open')
+  await expect(csvComparisonOpen).toBeEnabled()
+  await csvComparisonOpen.click()
+  const csvComparison = page.getByTestId('period-comparison')
+  await expect(csvComparison).toBeVisible()
+  await expect(page.getByTestId('period-date-column')).toHaveValue('日期')
+  await expect(page.getByTestId('period-measure-column')).toHaveValue('销售额')
+  await page.getByTestId('period-current-start').fill('2026-12-08')
+  await page.getByTestId('period-current-end').fill('2026-12-14')
+  await page.getByTestId('period-previous-start').fill('2026-12-01')
+  await page.getByTestId('period-previous-end').fill('2026-12-07')
+  await expect(page.getByTestId('period-current-total')).toHaveText('140')
+  await expect(page.getByTestId('period-previous-total')).toHaveText('70')
+  await expect(page.getByTestId('period-change')).toHaveText('+70')
+  await expect(page.getByTestId('period-change-percent')).toHaveText('+100%')
+
+  const monthlyTarget = page.getByTestId('monthly-target-panel')
+  await monthlyTarget.getByTestId('monthly-target-metric').selectOption('销售额')
+  await monthlyTarget.getByTestId('monthly-target-month').fill('2026-12')
+  await monthlyTarget.getByTestId('monthly-target-value').fill('150')
+  await monthlyTarget.getByTestId('monthly-target-save').click()
+  await expect(monthlyTarget.getByTestId('monthly-target-actual')).toHaveText('210')
+  await expect(monthlyTarget.getByTestId('monthly-target-completion')).toHaveText('140.0%')
+  await expect(monthlyTarget.getByTestId('monthly-target-exceeded')).toHaveText('超出 60')
+  await page.screenshot({ path: resolve(artifactDirectory, 'csv-comparison-monthly-target.png'), fullPage: true })
 
   assert.deepEqual(browserErrors, { console: [], page: [], http5xx: [] }, `浏览器错误日志：${JSON.stringify(browserErrors, null, 2)}`)
   await writeJson(browserLogPath, browserErrors)
@@ -239,10 +281,12 @@ try {
     screenshots: [
       resolve(artifactDirectory, 'comparison-100-to-120.png'),
       resolve(artifactDirectory, 'comparison-zero-baseline.png'),
-      resolve(artifactDirectory, 'comparison-missing-previous.png')
+      resolve(artifactDirectory, 'comparison-missing-previous.png'),
+      resolve(artifactDirectory, 'csv-comparison-monthly-target.png')
     ],
     checks: [
       '100→120，差值 +20，变化比例 +20%',
+      '本周和本月截至日期、预设区间及前一完整自然周期',
       '独立选择不同长度、非相邻上期并计算 100→120，差值 +100，变化比例 +500%',
       '独立上期日期刷新后恢复，并可恢复相邻周期',
       '相邻等长上期、日期文字与边界计算',
@@ -250,6 +294,9 @@ try {
       '缩短为单日并重新计算',
       '目标设置、已达成状态和重载恢复',
       '两期覆盖统计、上期缺失值记录及上期为零/无有效值提示',
+      '通过 CSV 上传入口导入临时月度数据，选择日期列和销售额列',
+      'CSV 周期比较 70→140，差值 +70，变化比例 +100%',
+      '月度目标实际值 210，目标 150，超出 60',
       '浏览器 console.error、pageerror 与 HTTP 5xx'
     ],
     browserErrors

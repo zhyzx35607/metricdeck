@@ -100,6 +100,7 @@ describe('指标目标设置面板', () => {
     const target = panel.get<HTMLInputElement>('[data-testid="metric-goal-target"]')
 
     expect(target.element.value).toBe('110')
+    expect(panel.get('[data-testid="metric-goal-cutoff"]').text()).toBe('当前值统计截至：2026-12-12')
     await panel.get<HTMLSelectElement>('[data-testid="metric-goal-period"]').setValue('week')
     expect(target.element.value).toBe('110')
     await panel.get<HTMLSelectElement>('[data-testid="metric-goal-direction"]').setValue('decrease')

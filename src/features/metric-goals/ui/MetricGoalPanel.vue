@@ -79,6 +79,7 @@
         {{ statusDescription }}
       </p>
       <p class="goal-period-note">{{ period === 'week' ? '本周' : '本月' }}：{{ progress.periodStart }} 至 {{ progress.periodEnd }}</p>
+      <p v-if="asOfDate" class="goal-period-note" data-testid="metric-goal-cutoff">当前值统计截至：{{ asOfDate }}</p>
       <p class="goal-method-note">统计口径：{{ calculationLabel }}</p>
     </div>
   </section>
