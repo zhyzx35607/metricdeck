@@ -47,31 +47,36 @@
       >清除{{ period === 'week' ? '本周' : '本月' }}目标</button>
     </form>
 
+    <p v-if="saveFeedback" class="goal-save-feedback" data-testid="metric-goal-save-feedback" role="status">{{ saveFeedback }}</p>
+
     <div class="goal-content">
+      <p v-if="isPreview" class="goal-preview-note" data-testid="metric-goal-preview">
+        {{ goal ? '修改尚未保存，以下为目标预览。' : `尚未设置${periodLabel}，以下为目标预览。` }}
+      </p>
       <div class="goal-summary">
         <div class="goal-current">
           <span>本期当前值</span>
           <strong data-testid="metric-goal-current">{{ progress.current === null ? '暂无数据' : formatWithUnit(progress.current) }}</strong>
         </div>
         <div class="goal-target">
-          <span>目标值</span>
-          <strong data-testid="metric-goal-target-value">{{ formatWithUnit(progress.target) }}</strong>
+          <span>{{ isPreview ? '目标值预览' : '目标值' }}</span>
+          <strong data-testid="metric-goal-target-value">{{ canSave ? formatWithUnit(progress.target) : '请输入有效目标值' }}</strong>
         </div>
-        <div v-if="progress.completionPercent !== null" class="goal-completion" data-testid="metric-goal-completion">
-          <span>完成进度</span>
+        <div v-if="canSave && progress.completionPercent !== null" class="goal-completion" data-testid="metric-goal-completion">
+          <span>{{ isPreview ? '预计完成进度' : '完成进度' }}</span>
           <strong>{{ Math.round(progress.completionPercent) }}%</strong>
         </div>
       </div>
 
-      <div v-if="progress.completionPercent !== null" class="goal-progress-track" role="progressbar" :aria-valuenow="Math.round(clampPercent(progress.completionPercent))" aria-valuemin="0" aria-valuemax="100" :aria-label="`${metricLabel} 目标完成进度`">
+      <div v-if="canSave && progress.completionPercent !== null" class="goal-progress-track" role="progressbar" :aria-valuenow="Math.round(clampPercent(progress.completionPercent))" aria-valuemin="0" aria-valuemax="100" :aria-label="`${metricLabel} ${isPreview ? '目标预览完成进度' : '目标完成进度'}`">
         <span :style="{ width: `${clampPercent(progress.completionPercent)}%` }" />
       </div>
 
-      <p class="goal-gap" data-testid="metric-goal-gap" :data-reached="progress.reached">
+      <p class="goal-gap" data-testid="metric-goal-gap" :data-reached="isPreview ? undefined : progress.reached">
         {{ gapDescription }}
       </p>
-      <p class="goal-status" data-testid="metric-goal-status" :data-reached="progress.reached" aria-live="polite">
-        {{ progress.current === null ? '暂无数据，无法判断目标状态' : progress.reached ? '已达成目标' : '进行中' }}
+      <p class="goal-status" data-testid="metric-goal-status" :data-reached="isPreview ? undefined : progress.reached" aria-live="polite">
+        {{ statusDescription }}
       </p>
       <p class="goal-period-note">{{ period === 'week' ? '本周' : '本月' }}：{{ progress.periodStart }} 至 {{ progress.periodEnd }}</p>
       <p class="goal-method-note">统计口径：{{ calculationLabel }}</p>
@@ -109,8 +114,12 @@ const emit = defineEmits<{
 const period = ref<GoalPeriod>(props.goals.some(goal => goal.period === 'week') && !props.goals.some(goal => goal.period === 'month') ? 'week' : 'month')
 const direction = ref<ImprovementDirection>('increase')
 const target = ref<number | string>(0)
+const pendingSave = ref<MetricGoal | null>(null)
+const saveFeedback = ref('')
 
 const goal = computed(() => props.goals.find(item => item.period === period.value))
+const canSave = computed(() => typeof target.value === 'number' && Number.isFinite(target.value))
+const isPreview = computed(() => !goal.value || !canSave.value || goal.value.target !== target.value || goal.value.direction !== direction.value)
 const draft = computed<MetricGoal>(() => ({
   metricId: props.metricId,
   period: period.value,
@@ -123,13 +132,29 @@ const progress = computed(() => calculateGoalProgress(draft.value, currentValueF
 watch([period, () => props.goals], () => {
   direction.value = goal.value?.direction ?? 'increase'
   target.value = goal.value?.target ?? suggestedTarget(progress.value.current, direction.value)
+  if (pendingSave.value) {
+    const saved = goal.value
+    const submitted = pendingSave.value
+    if (saved?.metricId === submitted.metricId && saved.period === submitted.period && saved.target === submitted.target && saved.direction === submitted.direction) {
+      saveFeedback.value = `${period.value === 'week' ? '本周' : '本月'}目标已保存。`
+    }
+    pendingSave.value = null
+  }
 }, { immediate: true })
+watch([period, target, direction], () => {
+  saveFeedback.value = ''
+}, { flush: 'sync' })
 watch(direction, value => {
   if (!goal.value) target.value = suggestedTarget(progress.value.current, value)
 })
 
-const canSave = computed(() => typeof target.value === 'number' && Number.isFinite(target.value))
 const periodLabel = computed(() => `${period.value === 'week' ? '本周' : '本月'}目标`)
+const statusDescription = computed(() => {
+  if (!goal.value) return `尚未设置${periodLabel.value}`
+  if (isPreview.value) return '目标预览，保存后生效'
+  if (progress.value.current === null) return '暂无数据，无法判断目标状态'
+  return progress.value.reached ? '已达成目标' : '进行中'
+})
 const calculationLabel = computed(() => {
   const method = props.aggregation ? aggregationName(props.aggregation) : ''
   if (method && props.cumulative) return `${method}，按本期累计值差计算`
@@ -148,6 +173,7 @@ function changeAggregation(event: Event): void {
   if (value === 'sum' || value === 'count' || value === 'average') emit('aggregation-change', value)
 }
 const gapDescription = computed(() => {
+  if (!canSave.value) return '请输入有效目标值后查看预览。'
   if (progress.value.current === null) return '暂无本期数据，暂时无法计算与目标的差距。'
   const gap = progress.value.gap
   if (direction.value === 'decrease') {
@@ -179,7 +205,10 @@ function clampPercent(value: number): number {
 }
 
 function saveGoal(): void {
-  if (canSave.value) emit('save', { ...draft.value, target: Number(target.value) })
+  if (!canSave.value) return
+  saveFeedback.value = ''
+  pendingSave.value = { ...draft.value, target: Number(target.value) }
+  emit('save', pendingSave.value)
 }
 </script>
 
@@ -198,6 +227,8 @@ function saveGoal(): void {
 .goal-save:disabled { opacity: .45; cursor: not-allowed; }
 .goal-clear { height: 34px; border: 1px solid var(--border-panel); border-radius: 6px; padding: 0 10px; background: var(--bg-subtle); color: var(--text-secondary); font-size: 11px; font-weight: 600; cursor: pointer; }
 .goal-content { display: grid; gap: 10px; }
+.goal-preview-note, .goal-save-feedback { margin: 0; color: var(--text-secondary); font-size: 11px; }
+.goal-save-feedback { color: var(--accent-success); }
 .goal-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; }
 .goal-summary > div { display: grid; gap: 4px; color: var(--text-muted); font-size: 10px; }
 .goal-summary strong { color: var(--text-primary); font-size: 16px; font-variant-numeric: tabular-nums; }

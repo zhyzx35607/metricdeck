@@ -60,28 +60,39 @@
       <p v-if="trendGoal?.config.value === 0" class="kpi-goal-gap">目标为 0，按差额判断达标，不计算完成百分比。</p>
     </section>
 
-    <section v-if="goalSummary" class="kpi-goal-progress" data-testid="kpi-goal-summary">
-      <div class="kpi-goal-heading">
-        <span>{{ goalSummary.label }}目标 {{ goalSummary.target }} {{ metric.unit }}</span>
-        <strong v-if="goalSummary.completionPercent !== null">{{ Math.round(goalSummary.completionPercent) }}%</strong>
-      </div>
+    <section v-if="goalSummaries.length" class="kpi-goal-progress" data-testid="kpi-goal-summary">
       <div
-        v-if="goalSummary.current !== null"
-        class="kpi-goal-ruler"
-        role="img"
-        :aria-label="`${goalSummary.label}当前值 ${goalSummary.current} ${metric.unit}，目标线 ${goalSummary.target} ${metric.unit}`"
+        v-for="summary in goalSummaries"
+        :key="summary.period"
+        class="kpi-period-goal"
+        data-testid="kpi-goal-period-summary"
+        :data-period="summary.period"
+        :data-status="summary.status"
       >
-        <span class="kpi-goal-ruler-track" />
-        <span class="kpi-goal-target-line" :style="{ left: `${goalSummary.targetPosition}%` }" />
-        <span class="kpi-goal-current-marker" :style="{ left: `${goalSummary.currentPosition}%` }" />
+        <div class="kpi-goal-heading">
+          <span>{{ summary.label }}目标 {{ summary.target }} {{ metric.unit }}<small v-if="summary.direction === 'decrease'"> · 越低越好</small></span>
+          <strong v-if="summary.completionPercent !== null">{{ Math.round(summary.completionPercent) }}%</strong>
+          <strong v-else>{{ summary.statusLabel }}</strong>
+        </div>
+        <div
+          v-if="summary.current !== null"
+          class="kpi-goal-ruler"
+          role="img"
+          :aria-label="`${summary.label}当前值 ${summary.current} ${metric.unit}，目标线 ${summary.target} ${metric.unit}`"
+        >
+          <span class="kpi-goal-ruler-track" />
+          <span class="kpi-goal-target-line" :style="{ left: `${summary.targetPosition}%` }" />
+          <span class="kpi-goal-current-marker" :style="{ left: `${summary.currentPosition}%` }" />
+        </div>
+        <div class="kpi-goal-legend">
+          <span>当前 {{ summary.current === null ? '暂无数据' : `${summary.current} ${metric.unit}` }}</span>
+          <span>目标线 {{ summary.target }} {{ metric.unit }}</span>
+        </div>
+        <p class="kpi-goal-gap" :data-reached="summary.reached">
+          {{ summary.gap }}<strong v-if="summary.completionPercent !== null"> · 完成 {{ Math.round(summary.completionPercent) }}%</strong>
+        </p>
+        <p v-if="summary.zeroTarget" class="kpi-goal-gap">目标为 0，按差额判断达标，不计算完成百分比。</p>
       </div>
-      <div v-if="goalSummary.current !== null" class="kpi-goal-legend">
-        <span>当前 {{ goalSummary.current }} {{ metric.unit }}</span>
-        <span>目标线 {{ goalSummary.target }} {{ metric.unit }}</span>
-      </div>
-      <p class="kpi-goal-gap" :data-reached="goalSummary.reached">
-        {{ goalSummary.gap }}<strong v-if="goalSummary.completionPercent !== null"> · 完成 {{ Math.round(goalSummary.completionPercent) }}%</strong>
-      </p>
     </section>
     <p v-else class="kpi-goal-progress kpi-goal-unset" data-testid="kpi-goal-unset-summary" role="status">
       尚未设置本周或本月目标，请点击“设置目标”配置。
@@ -124,6 +135,9 @@ const props = withDefaults(
     alertReason?: string
     goalActive?: boolean
     goals?: MetricGoal[]
+    goalCurrentValue?: number | null
+    goalObservations?: KpiMetric['observations']
+    goalAsOfDate?: string
     trendGoal?: MetricTrendGoal | null
   }>(),
   {
@@ -213,42 +227,47 @@ const trendGoalSummary = computed(() => {
   }
 })
 
-const goalSummary = computed(() => {
-  const goal = props.goals.find(item => item.period === 'week') ?? props.goals[0]
-  if (!goal) return null
-  const progress = calculateGoalProgress(
-    goal,
-    props.metric.value,
-    props.metric.observations ?? [],
-    undefined,
-    props.metric.cumulative ?? false
-  )
-  const amount = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: props.metric.decimals ?? 2 })
-  let gap: string
-  if (progress.current === null) gap = '暂无本期数据，暂时无法判断目标状态或计算差距'
-  else if (goal.direction === 'decrease') {
-    gap = progress.gap > 0
-      ? `超过上限 ${amount(progress.gap)}`
-      : progress.gap < 0 ? `已低于上限 ${amount(Math.abs(progress.gap))}` : '已达标'
-  } else {
-    gap = progress.gap > 0
-      ? `还差 ${amount(progress.gap)}`
-      : progress.gap < 0 ? `已超目标 ${amount(Math.abs(progress.gap))}` : '已达标'
-  }
-  const periodLabel = goal.period === 'week' ? '本周' : '本月'
-  const targetPosition = progress.current === null ? 50 : rulerPosition(progress.target, progress.current)
-  const currentPosition = progress.current === null ? 50 : rulerPosition(progress.current, progress.target)
-  return {
-    label: periodLabel,
-    target: amount(goal.target),
-    gap,
-    current: progress.current === null ? null : amount(progress.current),
-    completionPercent: progress.completionPercent,
-    targetPosition,
-    currentPosition,
-    reached: progress.reached
-  }
-})
+const goalSummaries = computed(() => [...props.goals]
+  .sort((left, right) => Number(left.period === 'month') - Number(right.period === 'month'))
+  .map(goal => {
+    const progress = calculateGoalProgress(
+      goal,
+      props.goalCurrentValue === undefined ? props.metric.value : props.goalCurrentValue,
+      props.goalObservations ?? props.metric.observations ?? [],
+      props.goalAsOfDate,
+      props.metric.cumulative ?? false
+    )
+    const amount = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: props.metric.decimals ?? 2 })
+    let gap: string
+    if (progress.current === null) gap = '暂无本期数据，暂时无法判断目标状态或计算差距'
+    else if (goal.direction === 'decrease') {
+      gap = progress.gap > 0
+        ? `超过上限 ${amount(progress.gap)}`
+        : progress.gap < 0 ? `已低于上限 ${amount(Math.abs(progress.gap))}` : '已达标'
+    } else {
+      gap = progress.gap > 0
+        ? `还差 ${amount(progress.gap)}`
+        : progress.gap < 0 ? `已超目标 ${amount(Math.abs(progress.gap))}` : '已达标'
+    }
+    const periodLabel = goal.period === 'week' ? '本周' : '本月'
+    const targetPosition = progress.current === null ? 50 : rulerPosition(progress.target, progress.current)
+    const currentPosition = progress.current === null ? 50 : rulerPosition(progress.current, progress.target)
+    return {
+      period: goal.period,
+      label: periodLabel,
+      direction: goal.direction,
+      zeroTarget: goal.target === 0,
+      target: amount(goal.target),
+      gap,
+      current: progress.current === null ? null : amount(progress.current),
+      completionPercent: progress.completionPercent,
+      targetPosition,
+      currentPosition,
+      reached: progress.reached,
+      status: progress.current === null ? 'unavailable' : progress.reached ? 'met' : 'missed',
+      statusLabel: progress.current === null ? '暂无数据' : progress.reached ? '已达标' : '未达标'
+    }
+  }))
 
 function rulerPosition(value: number, otherValue: number): number {
   const lower = Math.min(value, otherValue)
@@ -398,6 +417,8 @@ const maxSpark = computed(() => {
 }
 
 .kpi-goal-progress { display: grid; gap: 3px; padding: 5px 8px; border-radius: 7px; background: var(--bg-subtle); color: var(--text-secondary); font-size: 9px; }
+.kpi-period-goal { display: grid; gap: 3px; }
+.kpi-period-goal + .kpi-period-goal { margin-top: 4px; padding-top: 7px; border-top: 1px solid var(--grid-line); }
 .kpi-goal-heading, .kpi-goal-legend { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .kpi-goal-heading { color: var(--text-primary); font-weight: 650; }
 .kpi-goal-heading strong { color: var(--accent-primary); font-variant-numeric: tabular-nums; }
