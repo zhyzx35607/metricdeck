@@ -122,10 +122,10 @@ jobs:
         run: npm run test:e2e:dashboard-business-events
 
       - name: 验证指标上下限与异常趋势
-        run: npm run test:e2e -- e2e/metric-alerts.spec.ts
+        run: npm run test:e2e -- e2e/metric-alerts.spec.ts --workers=1
 
       - name: 验证目标线设置、真实 CSV、保存恢复与图片导出
-        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/chart-goal-lines.spec.ts e2e/csv-metric-targets.spec.ts
+        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/chart-goal-lines.spec.ts e2e/csv-metric-targets.spec.ts --workers=1
 
       - name: 验证周/月指标目标保存、恢复与仪表盘展示
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-goals.spec.ts

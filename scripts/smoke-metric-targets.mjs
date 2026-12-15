@@ -65,9 +65,22 @@ try {
   await restoredPanel.getByTestId('metric-goal-period').selectOption('week')
   await expect(restoredPanel.getByTestId('metric-goal-target')).toHaveValue('800000')
   await assertGoal(restoredPanel, '800,000', '还差 720,000')
+  await page.getByTestId('metric-detail-close').click()
+
+  const weeklyProgress = page.locator('[data-metric-id="metric-revenue"] [data-period="week"]')
+  const beforeRefreshCurrent = await weeklyProgress.locator('.kpi-goal-legend span').first().innerText()
+  const beforeRefreshGap = await weeklyProgress.locator('.kpi-goal-gap').innerText()
+  await page.getByTestId('open-studio-btn').click()
+  await page.getByLabel('遥测接口地址').fill('')
+  await page.getByTestId('live-stream-toggle').click()
+  await expect(page.getByTestId('live-stream-toggle')).toContainText('停止遥测')
+  await page.getByTestId('drawer-close-btn').click()
+  await page.clock.runFor(2_400)
+  await expect.poll(() => weeklyProgress.locator('.kpi-goal-legend span').first().innerText()).not.toBe(beforeRefreshCurrent)
+  await expect.poll(() => weeklyProgress.locator('.kpi-goal-gap').innerText()).not.toBe(beforeRefreshGap)
 
   assert.deepEqual(runtimeErrors, [], `浏览器运行期间出现错误：\n${runtimeErrors.join('\n')}`)
-  console.log('指标目标烟测通过：收入周/月目标、仪表盘差距及完整重启后的数据恢复正确；无浏览器错误或 HTTP 5xx。')
+  console.log('指标目标烟测通过：收入周/月目标、仪表盘差距、完整重启后的数据恢复及模拟遥测刷新后的差距更新正确；无浏览器错误或 HTTP 5xx。')
 } finally {
   try {
     await context?.close()
