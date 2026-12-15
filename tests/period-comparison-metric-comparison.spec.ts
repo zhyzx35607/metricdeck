@@ -135,6 +135,25 @@ describe('compareMetricPeriods', () => {
     expect(result.previousValue).toBe(5)
   })
 
+  it('keeps adjacent seven-day ranges inclusive across a Sunday and month boundary', () => {
+    const observations: MetricPeriodObservation[] = [
+      { date: '2026-02-22', value: 1000 },
+      { date: '2026-02-23', value: 2 },
+      { date: '2026-03-01', value: 3 },
+      { date: '2026-03-02', value: 5 },
+      { date: '2026-03-08', value: 7 },
+      { date: '2026-03-09', value: 1000 }
+    ]
+
+    const result = compareMetricPeriods(observations, 'sum', false, '2026-03-02', '2026-03-08')
+
+    expect(result.previousRange).toEqual({ startDate: '2026-02-23', endDate: '2026-03-01' })
+    expect(result.currentValue).toBe(12)
+    expect(result.previousValue).toBe(5)
+    expect(result.currentCoverage?.calendarDays).toBe(7)
+    expect(result.previousCoverage?.calendarDays).toBe(7)
+  })
+
   it('reports inclusive range coverage by unique recorded day and observation', () => {
     const observations: MetricPeriodObservation[] = [
       { date: '2026-06-04', value: 100 },
