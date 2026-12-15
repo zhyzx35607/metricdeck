@@ -12,9 +12,18 @@ export interface MetricPeriodRange {
   endDate: string
 }
 
+export interface MetricPeriodCoverage {
+  calendarDays: number
+  recordedDays: number
+  validValues: number
+  missingValues: number
+}
+
 export interface MetricPeriodComparison {
   currentRange: MetricPeriodRange
   previousRange: MetricPeriodRange | null
+  currentCoverage: MetricPeriodCoverage | null
+  previousCoverage: MetricPeriodCoverage | null
   currentValue: number | null
   previousValue: number | null
   currentBaseline: number | null
@@ -86,6 +95,8 @@ export function compareMetricPeriods(
   return {
     currentRange,
     previousRange,
+    currentCoverage: current.coverage,
+    previousCoverage: previous.coverage,
     currentValue: current.value,
     previousValue: previous.value,
     currentBaseline: current.baseline,
@@ -104,7 +115,7 @@ function calculateRangeValue(
   cumulative: boolean,
   rangeStart: number,
   rangeEnd: number
-): { value: number | null; baseline: number | null; baselineAssumedZero: boolean } {
+): { value: number | null; baseline: number | null; baselineAssumedZero: boolean; coverage: MetricPeriodCoverage } {
   const datedObservations = observations.flatMap((observation, index) => {
     const date = parseCalendarDate(observation.date)
     if (date === null) return []
@@ -115,10 +126,16 @@ function calculateRangeValue(
   const periodValues = datedObservations.filter(observation =>
     observation.date >= rangeStart && observation.date <= rangeEnd
   )
+  const coverage: MetricPeriodCoverage = {
+    calendarDays: Math.floor((rangeEnd - rangeStart) / DAY_MILLISECONDS) + 1,
+    recordedDays: new Set(periodValues.map(observation => observation.date)).size,
+    validValues: periodValues.filter(observation => observation.value !== null).length,
+    missingValues: periodValues.filter(observation => observation.value === null).length
+  }
 
   if (!cumulative) {
     const values = periodValues.map(observation => observation.value)
-    return { value: aggregate(values, aggregation), baseline: null, baselineAssumedZero: false }
+    return { value: aggregate(values, aggregation), baseline: null, baselineAssumedZero: false, coverage }
   }
 
   const priorValues = datedObservations.filter(observation => observation.date < rangeStart && observation.value !== null)
@@ -129,7 +146,8 @@ function calculateRangeValue(
   return {
     value: latestPeriodValue === undefined ? null : latestPeriodValue - baseline,
     baseline,
-    baselineAssumedZero: priorValues.length === 0
+    baselineAssumedZero: priorValues.length === 0,
+    coverage
   }
 }
 
@@ -161,6 +179,8 @@ function unavailableComparison(
   return {
     currentRange,
     previousRange,
+    currentCoverage: null,
+    previousCoverage: null,
     currentValue: null,
     previousValue: null,
     currentBaseline: null,

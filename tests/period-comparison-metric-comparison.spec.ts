@@ -135,6 +135,37 @@ describe('compareMetricPeriods', () => {
     expect(result.previousValue).toBe(5)
   })
 
+  it('reports inclusive range coverage by unique recorded day and observation', () => {
+    const observations: MetricPeriodObservation[] = [
+      { date: '2026-06-04', value: 100 },
+      { date: '2026-06-05', value: null },
+      { date: '2026-06-07', value: 2 },
+      { date: '2026-06-07', value: 3 },
+      { date: '2026-06-08', value: 4 },
+      { date: '2026-06-08', value: null },
+      { date: '2026-06-10', value: Number.POSITIVE_INFINITY },
+      { date: '2026-06-11', value: 100 },
+      { date: '2026-06-31', value: 100 }
+    ]
+
+    const result = compareMetricPeriods(observations, 'sum', false, '2026-06-08', '2026-06-10')
+
+    expect(result.currentCoverage).toEqual({
+      calendarDays: 3,
+      recordedDays: 2,
+      validValues: 1,
+      missingValues: 2
+    })
+    expect(result.previousCoverage).toEqual({
+      calendarDays: 3,
+      recordedDays: 2,
+      validValues: 2,
+      missingValues: 1
+    })
+    expect(result.currentValue).toBe(4)
+    expect(result.previousValue).toBe(5)
+  })
+
   it('supports count and average aggregation while ignoring missing values', () => {
     const observations: MetricPeriodObservation[] = [
       { date: '2026-02-25', value: 2 },
@@ -256,8 +287,12 @@ describe('compareMetricPeriods', () => {
     const reversedRange = compareMetricPeriods([], 'sum', false, '2026-03-02', '2026-03-01')
 
     expect(impossibleDate.previousRange).toBeNull()
+    expect(impossibleDate.currentCoverage).toBeNull()
+    expect(impossibleDate.previousCoverage).toBeNull()
     expect(impossibleDate.unavailableReason).toBe('请填写有效的周期日期')
     expect(reversedRange.previousRange).toBeNull()
+    expect(reversedRange.currentCoverage).toBeNull()
+    expect(reversedRange.previousCoverage).toBeNull()
     expect(reversedRange.unavailableReason).toBe('请填写有效的周期日期')
   })
 
@@ -272,8 +307,12 @@ describe('compareMetricPeriods', () => {
     })
 
     expect(impossibleRange.previousRange).toEqual({ startDate: '2026-02-30', endDate: '2026-03-01' })
+    expect(impossibleRange.currentCoverage).toBeNull()
+    expect(impossibleRange.previousCoverage).toBeNull()
     expect(impossibleRange.unavailableReason).toBe('请填写有效的上期周期日期')
     expect(reversedRange.previousRange).toEqual({ startDate: '2026-03-02', endDate: '2026-03-01' })
+    expect(reversedRange.currentCoverage).toBeNull()
+    expect(reversedRange.previousCoverage).toBeNull()
     expect(reversedRange.unavailableReason).toBe('请填写有效的上期周期日期')
   })
 })

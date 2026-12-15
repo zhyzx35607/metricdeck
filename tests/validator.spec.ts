@@ -19,6 +19,20 @@ describe('Dashboard JSON Schema validator & presets', () => {
     expect(result.errors[0]).toContain('JSON Parse Error')
   })
 
+  it('preserves explicitly missing metric observations when restoring saved JSON', () => {
+    const data = cloneScenarioDataset('revenue-example')
+    data.kpis[0]!.observations = Array.from({ length: 7 }, (_, index) => ({
+      date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+      value: null
+    }))
+
+    const restored = validateDashboardJson(JSON.stringify(data))
+
+    expect(restored.valid).toBe(true)
+    expect(restored.errors).toEqual([])
+    expect(restored.data?.kpis[0]?.observations).toEqual(data.kpis[0]?.observations)
+  })
+
   it('preserves threshold bounds and legacy alert rules when restoring saved JSON', () => {
     const data = cloneScenarioDataset('revenue-example')
     const metricId = data.kpis[0]!.id
