@@ -39,7 +39,7 @@ const fixture = {
       currentValues: [10, 10, 10, 10, 10, 10, 10]
     },
     missingPrevious: {
-      previousValues: [],
+      previousValues: [null, null, null, null, null, null, null],
       currentValues: [10, 10, 10, 10, 10, 10, 10]
     }
   }
@@ -50,7 +50,7 @@ const port = new URL(baseUrl).port || '5191'
 const serverAlreadyRunning = await existingServer(baseUrl)
 const server = serverAlreadyRunning ? null : spawn(
   process.execPath,
-  ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', port, '--strictPort'],
+  ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', port, '--strictPort'],
   { cwd: workspace, stdio: ['ignore', 'pipe', 'pipe'] }
 )
 const viteLogStream = createWriteStream(resolve(artifactDirectory, 'vite.log'))
@@ -80,7 +80,7 @@ try {
     if (response.status() >= 500) browserErrors.http5xx.push({ status: response.status(), url: response.url() })
   })
 
-  await page.goto(baseUrl)
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded' })
   await page.getByTestId('scenario-revenue-example').click()
   await expect.poll(async () => page.evaluate(key => {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
@@ -107,6 +107,10 @@ try {
   await assertMetricNumber(comparison.getByTestId('comparison-previous-value'), 100)
   await assertMetricNumber(comparison.getByTestId('comparison-difference'), 20)
   await expect(comparison.getByTestId('comparison-change')).toContainText(/\+20(?:\.0+)?%/)
+  await expect(comparison.getByTestId('comparison-current-coverage-days')).toHaveText('已记录 7 / 7 天')
+  await expect(comparison.getByTestId('comparison-current-coverage-values')).toHaveText('有效值 7 条 · 缺失值 0 条')
+  await expect(comparison.getByTestId('comparison-previous-coverage-days')).toHaveText('已记录 7 / 7 天')
+  await expect(comparison.getByTestId('comparison-previous-coverage-values')).toHaveText('有效值 7 条 · 缺失值 0 条')
 
   await setPreviousRange(comparison, '2026-12-03', '2026-12-04')
   await assertRange(comparison, {
@@ -210,6 +214,7 @@ try {
   await assertMetricNumber(zeroComparison.getByTestId('comparison-previous-value'), 0)
   await assertMetricNumber(zeroComparison.getByTestId('comparison-difference'), 70)
   await expect(zeroComparison).toContainText('上期数值为 0，无法计算变化比例。')
+  await expect(zeroComparison.getByTestId('comparison-previous-coverage-values')).toHaveText('有效值 7 条 · 缺失值 0 条')
   await page.screenshot({ path: resolve(artifactDirectory, 'comparison-zero-baseline.png'), fullPage: true })
 
   await replaceMetricFixture(page, fixture, 'missingPrevious')
@@ -218,7 +223,10 @@ try {
   const missingComparison = page.getByTestId('metric-detail-dialog').getByTestId('metric-comparison-panel')
   await setCurrentRange(missingComparison, '2026-12-08', '2026-12-14')
   await assertMetricNumber(missingComparison.getByTestId('comparison-current-value'), 70)
+  await expect(missingComparison.getByTestId('comparison-previous-value')).toHaveText('暂无数据')
   await expect(missingComparison).toContainText('上期暂无数据，无法计算变化比例。')
+  await expect(missingComparison.getByTestId('comparison-previous-coverage-days')).toHaveText('已记录 7 / 7 天')
+  await expect(missingComparison.getByTestId('comparison-previous-coverage-values')).toHaveText('有效值 0 条 · 缺失值 7 条')
   await page.screenshot({ path: resolve(artifactDirectory, 'comparison-missing-previous.png'), fullPage: true })
 
   assert.deepEqual(browserErrors, { console: [], page: [], http5xx: [] }, `浏览器错误日志：${JSON.stringify(browserErrors, null, 2)}`)
@@ -241,7 +249,7 @@ try {
       '比较日期与趋势日期范围双向联动',
       '缩短为单日并重新计算',
       '目标设置、已达成状态和重载恢复',
-      '上期为零与上期无数据提示',
+      '两期覆盖统计、上期缺失值记录及上期为零/无有效值提示',
       '浏览器 console.error、pageerror 与 HTTP 5xx'
     ],
     browserErrors

@@ -83,7 +83,8 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
             const observationPath = `${fieldPath}[${index}]`
             if (!isRecord(observation) || typeof observation.date !== 'string' ||
                 !/^\d{4}-\d{2}-\d{2}$/.test(observation.date) ||
-                typeof observation.value !== 'number' || !Number.isFinite(observation.value)) {
+                (observation.value !== null &&
+                  (typeof observation.value !== 'number' || !Number.isFinite(observation.value)))) {
               recordChange(observationPath, 'Removed an invalid metric observation')
               return []
             }

@@ -422,6 +422,29 @@
               <p data-testid="comparison-change">{{ formatMetricPeriodPercent(metricPeriodComparison?.percentChange ?? null) }}</p>
             </article>
           </div>
+          <div class="metric-period-coverage" role="group" aria-label="周期数据覆盖" data-testid="comparison-coverage">
+            <article>
+              <h4>本期覆盖</h4>
+              <p data-testid="comparison-current-coverage-days">
+                {{ metricPeriodComparison?.currentCoverage ? `已记录 ${metricPeriodComparison.currentCoverage.recordedDays} / ${metricPeriodComparison.currentCoverage.calendarDays} 天` : '暂无覆盖数据' }}
+              </p>
+              <small data-testid="comparison-current-coverage-values">
+                {{ metricPeriodComparison?.currentCoverage ? `有效值 ${metricPeriodComparison.currentCoverage.validValues} 条 · 缺失值 ${metricPeriodComparison.currentCoverage.missingValues} 条` : '暂无覆盖数据' }}
+              </small>
+            </article>
+            <article>
+              <h4>上期覆盖</h4>
+              <p data-testid="comparison-previous-coverage-days">
+                {{ metricPeriodComparison?.previousCoverage ? `已记录 ${metricPeriodComparison.previousCoverage.recordedDays} / ${metricPeriodComparison.previousCoverage.calendarDays} 天` : '暂无覆盖数据' }}
+              </p>
+              <small data-testid="comparison-previous-coverage-values">
+                {{ metricPeriodComparison?.previousCoverage ? `有效值 ${metricPeriodComparison.previousCoverage.validValues} 条 · 缺失值 ${metricPeriodComparison.previousCoverage.missingValues} 条` : '暂无覆盖数据' }}
+              </small>
+            </article>
+            <p class="metric-period-coverage-note" data-testid="comparison-coverage-note">
+              已记录天数按日期去重；未记录日期不计为缺失值。
+            </p>
+          </div>
           <p v-if="!selectedMetricHasDatedObservations" class="metric-period-status" role="status" data-testid="comparison-status">
             该指标暂无带日期的历史观测，无法进行周期对比。
           </p>
@@ -2131,6 +2154,12 @@ onBeforeUnmount(() => {
 .metric-period-results h4 { margin:0; color:var(--text-secondary); font-size:9px; }
 .metric-period-results p { margin:4px 0 2px; overflow-wrap:anywhere; color:var(--text-primary); font-size:15px; font-weight:800; font-variant-numeric:tabular-nums; }
 .metric-period-results small { color:var(--text-muted); font-size:8px; font-variant-numeric:tabular-nums; }
+.metric-period-coverage { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:8px; }
+.metric-period-coverage article { min-width:0; padding:8px; border:1px solid var(--border-panel); border-radius:7px; background:var(--bg-panel); }
+.metric-period-coverage h4 { margin:0; color:var(--text-secondary); font-size:9px; }
+.metric-period-coverage p { margin:4px 0 2px; color:var(--text-primary); font-size:10px; font-weight:700; font-variant-numeric:tabular-nums; }
+.metric-period-coverage small,.metric-period-coverage-note { color:var(--text-muted); font-size:9px; }
+.metric-period-coverage-note { grid-column:1/-1; margin:0; }
 .metric-period-status,.metric-period-note { margin:8px 0 0; color:var(--text-secondary); font-size:10px; }
 .metric-period-note { color:var(--text-muted); }
 .business-event-dialog {
