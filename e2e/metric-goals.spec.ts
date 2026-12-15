@@ -4,6 +4,8 @@ test('保存收入增长与成本降低周/月目标并显示在仪表盘卡片'
   test.setTimeout(60000)
   await page.goto('/')
   await page.getByTestId('scenario-revenue-example').click()
+  const revenueCard = page.locator('[data-testid="kpi-ticker-card"]').filter({ hasText: '季度收入' })
+  await expect(revenueCard.getByTestId('kpi-goal-unset-summary')).toContainText('尚未设置本周或本月目标')
   await page.getByTestId('metric-detail-open-metric-revenue').click()
 
   const revenuePanel = page.getByTestId('metric-goal-panel')
@@ -36,7 +38,6 @@ test('保存收入增长与成本降低周/月目标并显示在仪表盘卡片'
   await costPanel.getByTestId('metric-goal-save').click()
   await page.reload()
   await page.getByTestId('scenario-revenue-example').click()
-  const revenueCard = page.locator('[data-testid="kpi-ticker-card"]').filter({ hasText: '季度收入' })
   await expect(revenueCard.getByTestId('kpi-goal-summary')).toContainText('本周目标 800,000')
   await expect(revenueCard.getByTestId('kpi-goal-summary')).toContainText('还差 720,000')
   await page.getByTestId('metric-detail-open-metric-revenue').click()

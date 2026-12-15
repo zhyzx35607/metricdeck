@@ -12,7 +12,7 @@ export interface MetricGoal {
 
 export interface MetricObservation {
   date: string
-  value: number
+  value: number | null
 }
 
 export interface GoalProgress {
@@ -38,6 +38,10 @@ function isImprovementDirection(value: unknown): value is ImprovementDirection {
 
 function isMetricAggregation(value: unknown): value is MetricAggregation {
   return value === 'sum' || value === 'count' || value === 'average'
+}
+
+function hasFiniteObservationValue(item: MetricObservation): item is MetricObservation & { value: number } {
+  return typeof item.value === 'number' && Number.isFinite(item.value)
 }
 
 function dateString(date: Date): string {
@@ -67,18 +71,24 @@ export function calculateGoalProgress(
 ): GoalProgress {
   const { start, end } = periodBounds(goal.period, asOfDate)
   const datedObservations = [...observations]
-    .filter(item => item.date <= asOfDate && Number.isFinite(item.value))
+    .filter(item => item.date <= asOfDate)
+    .filter(hasFiniteObservationValue)
     .sort((left, right) => left.date.localeCompare(right.date))
   const periodObservation = datedObservations.filter(item => item.date >= start && item.date <= end).at(-1)
   // A cumulative series without an earlier baseline starts at zero.
   const baseline = datedObservations.filter(item => item.date < start).at(-1)?.value ?? 0
   const metricValue = currentValue !== null && Number.isFinite(currentValue) ? currentValue : null
-  const cumulativeTotal = metricValue ?? periodObservation?.value ?? null
+  // A supplied history is authoritative for period availability. Keep the
+  // single-value fallback for callers that have no dated history at all.
+  const periodValue = periodObservation?.value ?? null
+  const resolvedValue = observations.length > 0
+    ? periodObservation === undefined ? null : metricValue ?? periodValue
+    : metricValue ?? periodValue
   let current: number | null
   if (cumulative) {
-    current = cumulativeTotal === null ? null : cumulativeTotal - baseline
+    current = resolvedValue === null ? null : resolvedValue - baseline
   } else {
-    current = metricValue ?? periodObservation?.value ?? null
+    current = resolvedValue
   }
   const gap = current === null
     ? 0

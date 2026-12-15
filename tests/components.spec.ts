@@ -22,6 +22,59 @@ describe('MetricDeck visualization components', () => {
     expect(wrapper.get('[data-testid="kpi-delta-badge"]').classes()).toContain('is-favorable')
   })
 
+  it('shows each saved week and month goal using the supplied as-of data', () => {
+    const wrapper = mount(KpiTickerCard, {
+      props: {
+        metric: { ...sample.kpis[0]!, value: 80 },
+        goalCurrentValue: 80,
+        goalAsOfDate: '2026-12-15',
+        goals: [
+          { metricId: sample.kpis[0]!.id, period: 'month', target: 200, direction: 'increase' },
+          { metricId: sample.kpis[0]!.id, period: 'week', target: 100, direction: 'increase' }
+        ],
+        animate: false
+      }
+    })
+
+    const summaries = wrapper.findAll('[data-testid="kpi-goal-period-summary"]')
+    expect(summaries).toHaveLength(2)
+    expect(summaries[0]!.attributes('data-period')).toBe('week')
+    expect(summaries[0]!.text()).toContain('本周目标 100')
+    expect(summaries[0]!.text()).toContain('还差 20')
+    expect(summaries[1]!.attributes('data-period')).toBe('month')
+    expect(summaries[1]!.text()).toContain('本月目标 200')
+    expect(summaries[1]!.text()).toContain('还差 120')
+  })
+
+  it('states unavailable, zero, and decrease goals explicitly', () => {
+    const metric = { ...sample.kpis[0]!, value: null }
+    const wrapper = mount(KpiTickerCard, {
+      props: {
+        metric,
+        goalCurrentValue: null,
+        goalAsOfDate: '2026-12-15',
+        goals: [{ metricId: metric.id, period: 'week', target: 0, direction: 'increase' }],
+        animate: false
+      }
+    })
+    const unavailable = wrapper.get('[data-testid="kpi-goal-period-summary"]')
+    expect(unavailable.text()).toContain('当前 暂无数据')
+    expect(unavailable.text()).toContain('暂无本期数据')
+    expect(unavailable.text()).toContain('目标为 0')
+    expect(unavailable.text()).not.toMatch(/完成\s*\d+%/)
+
+    return wrapper.setProps({
+      metric: { ...metric, value: 12 },
+      goalCurrentValue: 12,
+      goals: [{ metricId: metric.id, period: 'week', target: 10, direction: 'decrease' }]
+    }).then(() => {
+      const decrease = wrapper.get('[data-testid="kpi-goal-period-summary"]')
+      expect(decrease.text()).toContain('越低越好')
+      expect(decrease.text()).toContain('超过上限 2')
+      expect(decrease.text()).not.toMatch(/完成\s*\d+%/)
+    })
+  })
+
   it('renders DonutRoseChart sectors and toggles between Polar Rose and Ring Donut', async () => {
     const wrapper = mount(DonutRoseChart, {
       props: {

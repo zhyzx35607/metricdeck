@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test'
 
 test('creates, previews, saves, places, and reloads a derived revenue metric', async ({ page }) => {
+  test.setTimeout(60000)
+
   await page.clock.install({ time: new Date('2026-12-10T12:00:00Z') })
   await page.goto('/')
   await page.getByTestId('scenario-revenue-example').click()

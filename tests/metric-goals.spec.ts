@@ -40,6 +40,13 @@ describe('指标目标进度', () => {
     expect(progress).toMatchObject({ current: 100, gap: 20, completionPercent: 100 / 120 * 100 })
   })
 
+  it('没有日期历史时保留显式指标值兼容', () => {
+    const goal: MetricGoal = { metricId: 'income', period: 'week', target: 120, direction: 'increase' }
+    const progress = calculateGoalProgress(goal, 100, [], '2026-12-08')
+
+    expect(progress).toMatchObject({ current: 100, gap: 20, completionPercent: 100 / 120 * 100 })
+  })
+
   it('累计指标按周/月周期起点的观测值计算本期增量', () => {
     const observations = [
       { date: '2026-10-01', value: 0 },
@@ -125,6 +132,31 @@ describe('指标目标进度', () => {
 
     expect(noData).toMatchObject({ current: null, reached: false, completionPercent: null })
     expect(asOfDateOnly).toMatchObject({ current: 80, reached: false, gap: 20 })
+  })
+
+  it('历史序列缺少本期有效值时不采用过期实时值', () => {
+    const goal: MetricGoal = { metricId: 'income', period: 'week', target: 100, direction: 'increase' }
+    const progress = calculateGoalProgress(
+      goal,
+      150,
+      [{ date: '2026-11-30', value: 80 }, { date: '2026-12-08', value: null }],
+      '2026-12-08'
+    )
+
+    expect(progress).toMatchObject({ current: null, reached: false, completionPercent: null })
+  })
+
+  it('累计降低目标在本期缺失时不因零目标误判达标', () => {
+    const goal: MetricGoal = { metricId: 'income', period: 'week', target: 0, direction: 'decrease' }
+    const progress = calculateGoalProgress(
+      goal,
+      640000,
+      [{ date: '2026-11-30', value: 640000 }],
+      '2026-12-08',
+      true
+    )
+
+    expect(progress).toMatchObject({ current: null, gap: 0, reached: false, completionPercent: null })
   })
 })
 
