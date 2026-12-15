@@ -2,7 +2,7 @@ name: CI & GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'ai/**']
   pull_request:
     branches: [main]
 
@@ -14,6 +14,7 @@ permissions:
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     steps:
       - name: Validate pull request head SHA
         if: github.event_name == 'pull_request'
@@ -68,79 +69,39 @@ jobs:
           sudo apt-get install -y poppler-utils
           npx playwright install --with-deps chromium
 
-      - name: Verify dashboard chart image export in Chromium
-        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-chart-image-export.spec.ts
+      - name: 验证全部既有 CI 浏览器用例
+        run: >-
+          METRICDECK_TEST_PREVIEW=1 npm run test:e2e --
+          e2e/dashboard-chart-image-export.spec.ts
+          e2e/dashboard-display-mode.spec.ts
+          e2e/dashboard-filter-presets.spec.ts
+          e2e/indexed-trends.spec.ts
+          e2e/dashboard-present-mode.spec.ts
+          e2e/dashboard-notes.spec.ts
+          e2e/dashboard-comparison.spec.ts
+          e2e/period-comparison.spec.ts
+          e2e/metric-detail-period-comparison.spec.ts
+          e2e/business-events.spec.ts
+          e2e/dashboard-business-events.spec.ts
+          e2e/metric-alerts.spec.ts
+          e2e/chart-goal-lines.spec.ts
+          e2e/csv-metric-targets.spec.ts
+          e2e/metric-goals.spec.ts
+          e2e/filtered-csv.spec.ts
+          e2e/formula-builder.spec.ts
+          e2e/dashboard-pdf-export.spec.ts
+          e2e/dashboard-share-snapshot.spec.ts
+          --workers=2
 
-      - name: Verify dashboard display mode in Chromium
-        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-display-mode.spec.ts
-
-      - name: 验证仪表盘筛选预设创建、切换与重载
-        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-filter-presets.spec.ts
-
-      - name: Upload dashboard display mode browser results
+      - name: 留存当前提交的完整浏览器报告
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: dashboard-display-mode-browser-results
+          name: ci-browser-results-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             test-results/
             playwright-report/
           if-no-files-found: warn
-
-      - name: Verify indexed trend comparison in Chromium
-        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/indexed-trends.spec.ts
-
-      - name: Upload indexed trend browser results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: indexed-trend-browser-results
-          path: |
-            test-results/
-            playwright-report/
-          if-no-files-found: warn
-
-      - name: 验证仪表盘逐卡演示与自动轮播
-        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-present-mode.spec.ts
-
-      - name: 验证演示后的会议备注保存与历史回看
-        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-notes.spec.ts
-
-      - name: 验证两个仪表盘趋势比较与日期范围切换
-        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-comparison.spec.ts
-
-      - name: 验证周期比较样例、即时刷新与空数据提示
-        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/period-comparison.spec.ts
-
-      - name: 验证指标详情自选周期比较
-        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts
-
-      - name: Verify business event annotations in Chromium
-        run: npm run test:e2e:business-events
-
-      - name: Verify dashboard trend event annotations in Chromium
-        run: npm run test:e2e:dashboard-business-events
-
-      - name: 验证指标上下限与异常趋势
-        run: npm run test:e2e -- e2e/metric-alerts.spec.ts --workers=1
-
-      - name: 验证目标线设置、真实 CSV、保存恢复与图片导出
-        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/chart-goal-lines.spec.ts e2e/csv-metric-targets.spec.ts --workers=1
-
-      - name: 验证周/月指标目标保存、恢复与仪表盘展示
-        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-goals.spec.ts
-
-      - name: 验证筛选明细 CSV 下载
-        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/filtered-csv.spec.ts
-
-      - name: 验证计算指标创建、保存与日期筛选
-        run: npm run test:e2e -- e2e/formula-builder.spec.ts
-
-      - name: Verify dashboard PDF export in Chromium
-        run: npm run test:e2e -- e2e/dashboard-pdf-export.spec.ts
-
-      - name: 验证只读仪表盘分享、复制与撤销
-        run: npm run test:e2e -- e2e/dashboard-share-snapshot.spec.ts
 
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
