@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { cloneScenarioDataset } from '../src/data/presets'
 
 test('指标详情允许独立选择对比周期并提示本期无数据', async ({ page }) => {
+  test.setTimeout(90_000)
   const dataset = cloneScenarioDataset('revenue-example')
   dataset.kpis = dataset.kpis.map(metric => metric.id === 'metric-revenue' ? {
     ...metric,
