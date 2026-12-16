@@ -115,6 +115,17 @@
               <button
                 type="button"
                 class="ctrl-btn"
+                data-testid="dashboard-csv-export"
+                :disabled="!dashboardCsvExport"
+                :title="dashboardCsvExport ? '导出当前日期范围内的 KPI 与派生指标观测' : '当前日期范围内没有可导出的有日期观测'"
+                @click="exportDashboardCsv"
+              >
+                导出看板 CSV
+              </button>
+
+              <button
+                type="button"
+                class="ctrl-btn"
                 data-testid="dashboard-comparison-open"
                 @click="dashboardComparisonOpen = true"
               >
@@ -944,6 +955,7 @@ const displayedTrend = computed<TrendSeriesConfig>(() => {
 })
 const selectedMetric = computed(() => derivedDatasetForRange.value.kpis.find(metric => metric.id === selectedMetricId.value))
 const selectedMetricCsvExport = computed(() => buildMetricTimeSeriesCsv(selectedMetric.value, activeDerivedDateRange.value))
+const dashboardCsvExport = computed(() => buildDashboardObservationsCsv(derivedDatasetForRange.value.kpis))
 const selectedMetricFullHistory = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
 const selectedMetricHasDatedObservations = computed(() => selectedMetricFullHistory.value?.observations?.some(({ date }) => isValidDateInput(date)) ?? false)
 const metricComparisonPreviousRanges = ref<Record<string, MetricPeriodRange>>(loadMetricComparisonPreviousRanges())
@@ -992,7 +1004,7 @@ const localSnapshotComparison = computed<DashboardSnapshotMetricComparison[]>(()
 })
 const topKpiMetrics = computed(() => {
   const derivedIds = new Set(scenarioDerivedMetrics.value.map(metric => metric.id))
-  return [...scenarioDerivedMetrics.value, ...dataset.value.kpis.filter(metric => !derivedIds.has(metric.id))].slice(0, 4)
+  return [...scenarioDerivedMetrics.value, ...derivedDatasetForRange.value.kpis.filter(metric => !derivedIds.has(metric.id))].slice(0, 4)
 })
 const derivedViewMetrics = computed<SnapshotMetric[]>(() => unfilteredScenarioDerivedMetrics.value.flatMap(metric => {
   const definition = derivedMetricDefinitions.value.find(item => item.id === metric.derivedDefinitionId)
@@ -2044,6 +2056,35 @@ function exportSelectedMetricCsv(): void {
   const { startDate, endDate } = activeDerivedDateRange.value
   const filename = `metricdeck-${metricName.slice(0, 80)}-${startDate || 'all'}_${endDate || 'all'}.csv`
   triggerFileDownload(filename, csv, 'text/csv;charset=utf-8')
+}
+
+function exportDashboardCsv(): void {
+  const csv = dashboardCsvExport.value
+  if (!csv) return
+  const dashboardId = String(dataset.value.id).replace(/[^\p{L}\p{N}_-]+/gu, '-') || 'dashboard'
+  const { startDate, endDate } = activeDerivedDateRange.value
+  const filename = `metricdeck-${dashboardId}-${startDate || 'all'}_${endDate || 'all'}.csv`
+  triggerFileDownload(filename, csv, 'text/csv;charset=utf-8')
+}
+
+function buildDashboardObservationsCsv(metrics: KpiMetric[]): string | null {
+  const rows = metrics.flatMap(metric => (metric.observations ?? [])
+    .filter(({ date }) => isValidDateInput(date))
+    .map(({ date, value }) => ({ date, metric: metric.label, value, unit: metric.unit })))
+    .sort((left, right) => left.date.localeCompare(right.date) || left.metric.localeCompare(right.metric, 'zh-CN'))
+
+  if (!rows.length) return null
+
+  const csvRows = [
+    ['日期', '指标', '指标值', '单位'],
+    ...rows.map(({ date, metric, value, unit }) => [date, metric, value !== null && Number.isFinite(value) ? String(value) : '', unit])
+  ]
+  const csv = csvRows.map(row => row.map(escapeDashboardCsvField).join(',')).join('\r\n')
+  return `\uFEFF${csv}`
+}
+
+function escapeDashboardCsvField(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
 }
 
 async function openMetricDetail(metricId: string): Promise<void> {
