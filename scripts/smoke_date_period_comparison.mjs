@@ -105,6 +105,7 @@ try {
     metric.aggregation = 'sum'
     metric.cumulative = false
     metric.observations = observations
+    metric.value = observations.at(-1).value
     localStorage.setItem(dashboardStorageKey, JSON.stringify(dataset))
     localStorage.setItem(derivedMetricStorageKey, JSON.stringify([{
       id: derivedMetricId,
