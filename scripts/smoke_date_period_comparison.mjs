@@ -24,6 +24,7 @@ const comparisonPreviousRangesStorageKey = 'metricdeck.metric-comparison-previou
 const derivedMetricId = 'revenue-snapshot'
 
 const observations = [
+  { date: '2026-03-25', value: 0 },
   { date: '2026-03-26', value: 140000 },
   { date: '2026-03-27', value: 145000 },
   { date: '2026-03-28', value: 150000 },
@@ -117,11 +118,55 @@ try {
   }, { dashboardStorageKey, derivedMetricStorageKey, derivedDateRangeStorageKey, comparisonPreviousRangesStorageKey, observations, derivedMetricId })
   await page.reload({ waitUntil: 'domcontentloaded' })
 
+  const derivedMetric = page.getByTestId(`derived-scorecard-${derivedMetricId}`)
+  const derivedChart = page.getByTestId(`derived-chart-${derivedMetricId}`)
+  await expect(derivedMetric).toBeVisible()
+  await expect(page.getByTestId('derived-date-start')).toHaveValue('')
+  await expect(page.getByTestId('derived-date-end')).toHaveValue('')
+  await assertDerivedMetric(derivedMetric, derivedChart, {
+    value: 220000,
+    observations: observations.map(({ date, value }) => [date, value])
+  })
+  await page.screenshot({ path: resolve(screenshotDirectory, 'dashboard-default.png'), fullPage: true })
+
+  await setDerivedDateRange(page, '2026-03-26', '2026-03-29')
+  await assertDerivedMetric(derivedMetric, derivedChart, {
+    value: 165000,
+    observations: [
+      ['2026-03-26', 140000],
+      ['2026-03-27', 145000],
+      ['2026-03-28', 150000],
+      ['2026-03-29', 165000]
+    ]
+  })
+  await page.screenshot({ path: resolve(screenshotDirectory, 'dashboard-range-selected.png'), fullPage: true })
+
+  await page.getByTestId('derived-date-clear').click()
+  await expect(page.getByTestId('derived-date-start')).toHaveValue('')
+  await expect(page.getByTestId('derived-date-end')).toHaveValue('')
+  await assertDerivedMetric(derivedMetric, derivedChart, {
+    value: 220000,
+    observations: observations.map(({ date, value }) => [date, value])
+  })
+  await page.screenshot({ path: resolve(screenshotDirectory, 'dashboard-default-restored.png'), fullPage: true })
+
   await page.getByTestId('metric-detail-open-metric-revenue').click()
   const dialog = page.getByTestId('metric-detail-dialog')
   await expect(dialog).toBeVisible()
   const comparison = dialog.getByTestId('metric-comparison-panel')
   await expect(comparison).toBeVisible()
+
+  await assertRange(comparison, {
+    currentStart: '2026-03-27',
+    currentEnd: '2026-04-02',
+    previousStart: '2026-03-20',
+    previousEnd: '2026-03-26'
+  })
+  await assertMetricNumber(comparison.getByTestId('comparison-current-value'), 1180000)
+  await assertMetricNumber(comparison.getByTestId('comparison-previous-value'), 140000)
+  await expect(comparison.getByTestId('comparison-current-period')).toHaveText('2026-03-27 至 2026-04-02')
+  await expect(comparison.getByTestId('comparison-previous-period')).toHaveText('2026-03-20 至 2026-03-26')
+  await page.screenshot({ path: resolve(screenshotDirectory, 'period-comparison-default.png'), fullPage: true })
 
   await setCurrentRange(comparison, '2026-03-30', '2026-04-02')
   await assertRange(comparison, {
@@ -136,7 +181,7 @@ try {
   await expect(comparison.getByTestId('comparison-change')).toContainText(/\+20(?:\.0+)?%/)
   await expect(comparison.getByTestId('comparison-current-period')).toHaveText('2026-03-30 至 2026-04-02')
   await expect(comparison.getByTestId('comparison-previous-period')).toHaveText('2026-03-26 至 2026-03-29')
-  await page.screenshot({ path: resolve(screenshotDirectory, 'cross-month-comparison.png'), fullPage: true })
+  await page.screenshot({ path: resolve(screenshotDirectory, 'period-comparison-range-changed.png'), fullPage: true })
 
   await setPreviousRange(comparison, '2026-03-28', '2026-03-29')
   await assertRange(comparison, {
@@ -146,6 +191,25 @@ try {
     previousEnd: '2026-03-29'
   })
   await assertMetricNumber(comparison.getByTestId('comparison-previous-value'), 315000)
+  await comparison.getByTestId('comparison-previous-reset').click()
+  await assertRange(comparison, {
+    currentStart: '2026-03-30',
+    currentEnd: '2026-04-02',
+    previousStart: '2026-03-26',
+    previousEnd: '2026-03-29'
+  })
+  await assertMetricNumber(comparison.getByTestId('comparison-previous-value'), 600000)
+
+  await setPreviousRange(comparison, '2026-03-25', '2026-03-25')
+  await assertRange(comparison, {
+    currentStart: '2026-03-30',
+    currentEnd: '2026-04-02',
+    previousStart: '2026-03-25',
+    previousEnd: '2026-03-25'
+  })
+  await assertMetricNumber(comparison.getByTestId('comparison-previous-value'), 0)
+  await expect(comparison.getByTestId('comparison-status')).toHaveText('上期数值为 0，无法计算变化比例。')
+  await page.screenshot({ path: resolve(screenshotDirectory, 'previous-zero-period.png'), fullPage: true })
   await comparison.getByTestId('comparison-previous-reset').click()
   await assertRange(comparison, {
     currentStart: '2026-03-30',
@@ -170,34 +234,7 @@ try {
   await page.screenshot({ path: resolve(screenshotDirectory, 'empty-current-period.png'), fullPage: true })
 
   await page.getByTestId('metric-detail-close').click()
-  const derivedMetric = page.getByTestId(`derived-scorecard-${derivedMetricId}`)
-  const derivedChart = page.getByTestId(`derived-chart-${derivedMetricId}`)
   await expect(derivedMetric).toBeVisible()
-
-  await setDerivedDateRange(page, '2026-03-30', '2026-04-02')
-  await assertDerivedMetric(derivedMetric, derivedChart, {
-    value: 220000,
-    observations: [
-      ['2026-03-30', 150000],
-      ['2026-03-31', 170000],
-      ['2026-04-01', 180000],
-      ['2026-04-02', 220000]
-    ]
-  })
-  await page.screenshot({ path: resolve(screenshotDirectory, 'derived-cross-month-range.png'), fullPage: true })
-
-  await setDerivedDateRange(page, '2026-03-26', '2026-03-29')
-  await assertDerivedMetric(derivedMetric, derivedChart, {
-    value: 165000,
-    observations: [
-      ['2026-03-26', 140000],
-      ['2026-03-27', 145000],
-      ['2026-03-28', 150000],
-      ['2026-03-29', 165000]
-    ]
-  })
-  await page.screenshot({ path: resolve(screenshotDirectory, 'derived-previous-range.png'), fullPage: true })
-
   await setDerivedDateRange(page, '2026-04-03', '2026-04-04')
   await expect(derivedMetric.locator('.derived-metric-value')).toContainText('—')
   await expect(derivedChart.locator('circle[data-date]')).toHaveCount(0)
@@ -210,30 +247,36 @@ try {
     value: 220000,
     observations: observations.map(({ date, value }) => [date, value])
   })
-  await page.screenshot({ path: resolve(screenshotDirectory, 'derived-range-cleared.png'), fullPage: true })
+  await page.screenshot({ path: resolve(screenshotDirectory, 'dashboard-default-restored-after-comparison.png'), fullPage: true })
 
   assert.deepEqual(browserErrors, { console: [], page: [], http5xx: [] }, `浏览器错误日志：${JSON.stringify(browserErrors, null, 2)}`)
   await writeJson(browserErrorsPath, browserErrors)
   await writeJson(resultPath, {
     status: 'passed',
+    dataClassification: '仅使用本地合成样例数据，不包含用户数据',
     baseUrl,
     serverStartedBySmoke: Boolean(server),
     screenshots: [
-      resolve(screenshotDirectory, 'cross-month-comparison.png'),
+      resolve(screenshotDirectory, 'dashboard-default.png'),
+      resolve(screenshotDirectory, 'dashboard-range-selected.png'),
+      resolve(screenshotDirectory, 'dashboard-default-restored.png'),
+      resolve(screenshotDirectory, 'period-comparison-default.png'),
+      resolve(screenshotDirectory, 'period-comparison-range-changed.png'),
+      resolve(screenshotDirectory, 'previous-zero-period.png'),
       resolve(screenshotDirectory, 'empty-current-period.png'),
-      resolve(screenshotDirectory, 'derived-cross-month-range.png'),
-      resolve(screenshotDirectory, 'derived-previous-range.png'),
       resolve(screenshotDirectory, 'derived-empty-range.png'),
-      resolve(screenshotDirectory, 'derived-range-cleared.png')
+      resolve(screenshotDirectory, 'dashboard-default-restored-after-comparison.png')
     ],
     checks: [
+      '默认看板日期范围为空且合成指标值为 220,000',
+      '切换看板日期范围后指标变为 165,000，清除范围后恢复 220,000',
+      '默认本期与上一等长周期日期分别为 2026-03-27 至 2026-04-02、2026-03-20 至 2026-03-26',
       '跨月本期 720,000、相邻上期 600,000、差额 120,000、变化比例 +20%',
       '自定义上期范围求值后恢复等长相邻周期',
+      '上期数值为 0 时显示对应中文提示',
       '本期无观测时显示暂无数据、状态提示及覆盖统计',
-      '派生指标跨月日期范围显示最新快照及对应趋势点',
-      '派生指标较早日期范围仅显示范围内观测快照',
       '派生指标空范围显示无值且不绘制趋势点',
-      '清除派生指标日期范围后恢复全部八个趋势点及最新快照',
+      '清除派生指标日期范围后恢复全部九个合成趋势点及最新快照',
       '浏览器 console.error、pageerror 与 HTTP 5xx'
     ],
     browserErrors
