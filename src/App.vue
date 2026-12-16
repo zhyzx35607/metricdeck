@@ -149,10 +149,6 @@
                 分享快照
               </button>
 
-              <button type="button" class="ctrl-btn" data-testid="dashboard-snapshot-history-open" @click="openDashboardSnapshotHistory">
-                快照历史
-              </button>
-
               <button type="button" class="ctrl-btn" aria-label="键盘快捷键" @click="help?.showModal()">?</button>
               <button type="button" class="ctrl-btn" data-testid="edit-mode-toggle" @click="editMode = !editMode">{{ editMode ? '完成编辑' : '编辑布局' }}</button>
               <button
@@ -518,7 +514,6 @@
         @close="dashboardSnapshotDialog?.close()"
       />
     </dialog>
-<<<<<<< HEAD
     <dialog ref="localSnapshotDialog" class="local-snapshot-dialog" aria-labelledby="local-snapshot-title" data-testid="local-snapshot-dialog">
       <section class="local-snapshot-panel" :aria-busy="localSnapshotSaveBusy">
         <header class="metric-detail-header">
@@ -574,25 +569,6 @@
           <button type="button" class="ctrl-btn" @click="localSnapshotDialog?.close()">关闭</button>
         </footer>
       </section>
-=======
-    <dialog
-      ref="dashboardSnapshotHistoryDialog"
-      class="dashboard-snapshot-history-dialog"
-      aria-labelledby="dashboard-snapshot-history-title"
-      data-testid="dashboard-snapshot-history-dialog"
-    >
-      <DashboardSnapshotHistory
-        :snapshots="dashboardSnapshotHistory"
-        :changes="dashboardSnapshotChanges"
-        :comparison-title="dashboardSnapshotComparisonTitle"
-        :has-baseline="dashboardSnapshotHasBaseline"
-        :busy="dashboardSnapshotHistoryBusy"
-        :message="dashboardSnapshotHistoryMessage"
-        @save="saveCurrentDashboardSnapshot"
-        @delete="deleteSavedDashboardSnapshot"
-        @close="dashboardSnapshotHistoryDialog?.close()"
-      />
->>>>>>> origin/ai/auto-20261216-metricdeck-dashboard-snapshot
     </dialog>
     <LiveStudioDrawer
       :open="drawerOpen"
@@ -663,7 +639,6 @@ import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
 import DashboardPdfExport, { type DashboardPdfChart } from './features/dashboard-pdf-export/DashboardPdfExport.vue'
 import SnapshotPanel from './features/dashboard-share-snapshot/SnapshotPanel.vue'
 import DashboardShareSnapshotView from './features/dashboard-share-snapshot/DashboardShareSnapshotView.vue'
-import DashboardSnapshotHistory from './features/dashboard-snapshot-history/DashboardSnapshotHistory.vue'
 import {
   compareDashboardSnapshots,
   createDashboardSnapshot,
@@ -684,13 +659,6 @@ import {
   type DashboardShareSnapshot,
   type DashboardShareSnapshotDraft
 } from './features/dashboard-sharing/share'
-import {
-  compareDashboardSnapshots,
-  deleteDashboardSnapshotHistory,
-  loadDashboardSnapshotHistory,
-  saveDashboardSnapshotHistory,
-  type DashboardSnapshotMetricChange
-} from './features/dashboard-snapshot-history/history'
 import BusinessEventEditor from './features/business-event-annotations/BusinessEventEditor.vue'
 import BusinessEventDetails from './features/business-event-annotations/BusinessEventDetails.vue'
 import { isBusinessEventDate, normalizeBusinessEventState, type BusinessEvent, type BusinessEventState } from './features/business-event-annotations/events'
@@ -842,9 +810,6 @@ const dashboardShareDraft = ref<DashboardShareSnapshotDraft>({
 })
 const dashboardShareMessage = ref('')
 const dashboardShareBusyAction = ref<'publish' | 'update' | 'duplicate' | 'revoke' | null>(null)
-const dashboardSnapshotHistory = ref<DashboardShareSnapshot[]>(loadDashboardSnapshotHistory())
-const dashboardSnapshotHistoryBusy = ref(false)
-const dashboardSnapshotHistoryMessage = ref('')
 let dashboardShareLoadRequest = 0
 const csvScorecardsOpen = ref(typeof window !== 'undefined' && window.location.hash.startsWith('#dashboard-view='))
 const dashboardComparisonOpen = ref(false)
@@ -869,7 +834,6 @@ const help = ref<HTMLDialogElement>()
 const metricDetailDialog = ref<HTMLDialogElement>()
 const businessEventDialog = ref<HTMLDialogElement>()
 const dashboardSnapshotDialog = ref<HTMLDialogElement>()
-<<<<<<< HEAD
 const localSnapshotDialog = ref<HTMLDialogElement>()
 const localDashboardSnapshots = ref<DashboardSnapshot[]>([])
 const localSnapshotSaveBusy = ref(false)
@@ -881,9 +845,6 @@ watch(() => String(dataset.value.id), async dashboardId => {
   await nextTick()
   if (localSnapshotDialog.value && !localSnapshotDialog.value.open) localSnapshotDialog.value.showModal()
 }, { immediate: true })
-=======
-const dashboardSnapshotHistoryDialog = ref<HTMLDialogElement>()
->>>>>>> origin/ai/auto-20261216-metricdeck-dashboard-snapshot
 const layoutEditor = ref<InstanceType<typeof LayoutEditor>>()
 const autoScaleStage = ref<InstanceType<typeof AutoScaleStage>>()
 const selectedBusinessEventId = ref('')
@@ -922,17 +883,6 @@ const dashboardKpiEventMetrics = computed(() => {
     ...businessEventMetrics.value
   ]
   return metrics.filter((metric, index) => metrics.findIndex(candidate => candidate.id === metric.id) === index)
-})
-const dashboardSnapshotHasBaseline = computed(() => dashboardSnapshotHistory.value.length >= 2)
-const dashboardSnapshotChanges = computed<DashboardSnapshotMetricChange[]>(() => {
-  const [current, previous] = dashboardSnapshotHistory.value
-  return current && previous ? compareDashboardSnapshots(previous, current) : []
-})
-const dashboardSnapshotComparisonTitle = computed(() => {
-  const [current, previous] = dashboardSnapshotHistory.value
-  if (!current) return '等待保存快照'
-  if (!previous) return '首次快照'
-  return `${previous.title} → ${current.title}`
 })
 const kpiTrendGoals = computed(() => Object.fromEntries(dataset.value.kpis.map(metric => [
   metric.id, getMetricTrendGoal(dataset.value.trend, metric)
@@ -1568,42 +1518,6 @@ async function openDashboardSnapshotPanel(): Promise<void> {
   dashboardShareMessage.value = ''
   await nextTick()
   if (dashboardSnapshotDialog.value && !dashboardSnapshotDialog.value.open) dashboardSnapshotDialog.value.showModal()
-}
-
-async function openDashboardSnapshotHistory(): Promise<void> {
-  dashboardSnapshotHistory.value = loadDashboardSnapshotHistory()
-  dashboardSnapshotHistoryMessage.value = ''
-  await nextTick()
-  if (dashboardSnapshotHistoryDialog.value && !dashboardSnapshotHistoryDialog.value.open) dashboardSnapshotHistoryDialog.value.showModal()
-}
-
-function refreshDashboardSnapshotHistory(): void {
-  dashboardSnapshotHistory.value = loadDashboardSnapshotHistory()
-}
-
-function saveCurrentDashboardSnapshot(): void {
-  dashboardSnapshotHistoryBusy.value = true
-  dashboardSnapshotHistoryMessage.value = ''
-  try {
-    const snapshot = createDashboardShareSnapshot(createDashboardShareDraft())
-    saveDashboardSnapshotHistory(snapshot)
-    refreshDashboardSnapshotHistory()
-    dashboardSnapshotHistoryMessage.value = '当前仪表盘已保存到本机历史。'
-  } catch (error) {
-    dashboardSnapshotHistoryMessage.value = error instanceof Error ? error.message : '保存快照失败，请稍后重试。'
-  } finally {
-    dashboardSnapshotHistoryBusy.value = false
-  }
-}
-
-function deleteSavedDashboardSnapshot(id: string): void {
-  try {
-    deleteDashboardSnapshotHistory(id)
-    refreshDashboardSnapshotHistory()
-    dashboardSnapshotHistoryMessage.value = '快照已删除。'
-  } catch (error) {
-    dashboardSnapshotHistoryMessage.value = error instanceof Error ? error.message : '删除快照失败，请稍后重试。'
-  }
 }
 
 function refreshDashboardShareSnapshots(): void {

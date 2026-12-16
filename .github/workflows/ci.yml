@@ -157,10 +157,7 @@ jobs:
     needs: test-and-build
     runs-on: ubuntu-latest
     permissions:
-<<<<<<< HEAD
-=======
       contents: read
->>>>>>> origin/ai/auto-20261216-metricdeck-dashboard-snapshot
       pages: write
       id-token: write
     environment:
