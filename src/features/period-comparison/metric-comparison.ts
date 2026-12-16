@@ -84,7 +84,9 @@ export function compareMetricPeriods(
     ? null
     : (difference / Math.abs(previous.value)) * 100
   let unavailableReason: string | null = null
-  if (previous.value === null) {
+  if (current.value === null && previous.value === null) {
+    unavailableReason = '本期和上期均暂无数据，无法计算差额或变化比例。'
+  } else if (previous.value === null) {
     unavailableReason = '上期暂无数据，无法计算变化比例。'
   } else if (current.value === null) {
     unavailableReason = '本期暂无数据，无法计算变化比例。'

@@ -135,6 +135,26 @@ describe('compareMetricPeriods', () => {
     expect(result.previousValue).toBe(5)
   })
 
+  it('builds the adjacent previous range across a year boundary', () => {
+    const observations: MetricPeriodObservation[] = [
+      { date: '2024-12-29', value: 1000 },
+      { date: '2024-12-30', value: 4 },
+      { date: '2024-12-31', value: 6 },
+      { date: '2025-01-01', value: 10 },
+      { date: '2025-01-02', value: 20 },
+      { date: '2025-01-03', value: 1000 }
+    ]
+
+    const result = compareMetricPeriods(observations, 'sum', false, '2025-01-01', '2025-01-02')
+
+    expect(result.currentRange).toEqual({ startDate: '2025-01-01', endDate: '2025-01-02' })
+    expect(result.previousRange).toEqual({ startDate: '2024-12-30', endDate: '2024-12-31' })
+    expect(result.currentValue).toBe(30)
+    expect(result.previousValue).toBe(10)
+    expect(result.difference).toBe(20)
+    expect(result.percentChange).toBe(200)
+  })
+
   it('reports inclusive range coverage by unique recorded day and observation', () => {
     const observations: MetricPeriodObservation[] = [
       { date: '2026-06-04', value: 100 },
@@ -269,7 +289,7 @@ describe('compareMetricPeriods', () => {
     expect(result.unavailableReason).toBe('上期暂无数据，无法计算变化比例。')
   })
 
-  it('returns an unavailable reason when either interval has no valid observations', () => {
+  it('explains when neither interval has valid observations', () => {
     const result = compareMetricPeriods([
       { date: '2026-05-03', value: null },
       { date: 'not-a-date', value: 10 }
@@ -279,7 +299,7 @@ describe('compareMetricPeriods', () => {
     expect(result.previousValue).toBeNull()
     expect(result.difference).toBeNull()
     expect(result.percentChange).toBeNull()
-    expect(result.unavailableReason).toBe('上期暂无数据，无法计算变化比例。')
+    expect(result.unavailableReason).toBe('本期和上期均暂无数据，无法计算差额或变化比例。')
   })
 
   it('rejects impossible or reversed explicit date boundaries', () => {
