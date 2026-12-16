@@ -273,8 +273,7 @@ async function assertViewFallback(page, baseUrl, parameters, expected) {
   await expect(page.getByTestId('dashboard-copy-view-status')).toHaveText(expected.status)
   if (expected.title === '极光生态园区空间与能源驾驶舱') {
     await expect(page.getByTestId('scenario-smart-campus')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByTestId('derived-date-start')).toHaveValue('')
-    await expect(page.getByTestId('derived-date-end')).toHaveValue('')
+    await expect(page.getByTestId('derived-date-filter')).toHaveCount(0)
   }
   if (expected.status.includes('日期范围')) {
     await expect(page.getByTestId('derived-date-start')).toHaveValue('')
