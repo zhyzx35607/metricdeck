@@ -1,4 +1,4 @@
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App.vue'
@@ -7,6 +7,7 @@ import type { ScenarioId } from '../src/types/dashboard'
 
 const dateRangeStorageKey = 'metricdeck.derived-date-ranges.v1'
 const dashboardStorageKey = 'metricdeck.business-event-dashboard.v1'
+const comparisonRangeStorageKey = 'metricdeck.metric-comparison-previous-ranges.v1'
 const emptyRange = { startDate: '', endDate: '' }
 const sharedRange = { startDate: '2026-10-31', endDate: '2026-12-01' }
 const sharedQuery = '?scenario=revenue-example&startDate=2026-10-31&endDate=2026-12-01&focusedTrendMetricId=metric-visitors'
@@ -45,6 +46,7 @@ beforeEach(() => {
 afterEach(() => {
   dashboard?.unmount()
   dashboard = undefined
+  delete (HTMLDialogElement.prototype as HTMLDialogElement & { showModal?: () => void }).showModal
   localStorage.clear()
   window.history.replaceState(null, '', '/')
   vi.unstubAllGlobals()
@@ -134,5 +136,29 @@ describe('main dashboard view links', () => {
     expect([...unfilteredUrl.searchParams.entries()]).toEqual([['scenario', 'revenue-example']])
     expect(unfilteredUrl.hash).toBe('')
     assertRevenuePerOrder(wrapper, '90.00', '季度收入 720,000 ÷ 季度订单 8,000')
+  })
+
+  it('restores a shared metric comparison over persisted date ranges', async () => {
+    const showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.open = true
+    })
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: showModal })
+    localStorage.setItem(comparisonRangeStorageKey, JSON.stringify({
+      'revenue-example:metric-revenue': { startDate: '2026-09-01', endDate: '2026-09-30' }
+    }))
+
+    const wrapper = await mountDashboard(
+      '?scenario=revenue-example&startDate=2026-11-01&endDate=2026-12-01&comparisonMetricId=metric-revenue&comparisonStartDate=2026-10-01&comparisonEndDate=2026-10-31'
+    )
+    await flushPromises()
+
+    expect(showModal).toHaveBeenCalledOnce()
+    expect(savedDateRange('revenue-example')).toEqual({ startDate: '2026-11-01', endDate: '2026-12-01' })
+    expect(JSON.parse(localStorage.getItem(comparisonRangeStorageKey) ?? '{}')['revenue-example:metric-revenue'])
+      .toEqual({ startDate: '2026-10-01', endDate: '2026-10-31' })
+    expect((wrapper.get('[data-testid="comparison-current-start"]').element as HTMLInputElement).value).toBe('2026-11-01')
+    expect((wrapper.get('[data-testid="comparison-current-end"]').element as HTMLInputElement).value).toBe('2026-12-01')
+    expect((wrapper.get('[data-testid="comparison-previous-start"]').element as HTMLInputElement).value).toBe('2026-10-01')
+    expect((wrapper.get('[data-testid="comparison-previous-end"]').element as HTMLInputElement).value).toBe('2026-10-31')
   })
 })

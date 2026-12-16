@@ -155,7 +155,7 @@
                   class="ctrl-btn"
                   data-testid="dashboard-copy-view-link"
                   :disabled="dashboardViewLinkBusy"
-                  @click="copyDashboardViewLink"
+                  @click="copyDashboardViewLink()"
                 >{{ dashboardViewLinkBusy ? '正在复制…' : '复制当前视图链接' }}</button>
                 <span class="view-link-status" role="status" aria-live="polite" data-testid="dashboard-copy-view-status">{{ dashboardViewLinkMessage }}</span>
               </div>
@@ -473,6 +473,15 @@
           <p v-if="metricPeriodComparison?.currentBaselineAssumedZero || metricPeriodComparison?.previousBaselineAssumedZero" class="metric-period-note">
             区间前暂无有效快照，累计指标基线按 0 计算。
           </p>
+          <div class="metric-period-share-control">
+            <button
+              type="button"
+              data-testid="comparison-copy-link"
+              :disabled="dashboardViewLinkBusy"
+              @click="copyDashboardViewLink(true)"
+            >{{ dashboardViewLinkBusy ? '正在复制…' : '复制周期对比链接' }}</button>
+            <span role="status" aria-live="polite" data-testid="comparison-copy-link-status">{{ dashboardViewLinkMessage }}</span>
+          </div>
         </section>
         <MetricGoalPanel
           :key="selectedMetric.id"
@@ -1255,7 +1264,9 @@ function isShareableDateRange(scenario: ScenarioId, range: DerivedDateRange): bo
 function restoreDashboardViewFromUrl(): void {
   const url = new URL(window.location.href)
   if (url.hash.startsWith('#dashboard-share=') || url.hash.startsWith('#dashboard-view=')) return
-  const hasDashboardViewQuery = ['scenario', 'startDate', 'endDate', 'focusedTrendMetricId'].some(key => url.searchParams.has(key))
+  const comparisonParamNames = ['comparisonMetricId', 'comparisonStartDate', 'comparisonEndDate']
+  const hasMetricComparisonParams = comparisonParamNames.some(key => url.searchParams.has(key))
+  const hasDashboardViewQuery = ['scenario', 'startDate', 'endDate', 'focusedTrendMetricId', ...comparisonParamNames].some(key => url.searchParams.has(key))
   if (!hasDashboardViewQuery) return
   dashboardViewLinkMessage.value = ''
   focusedBusinessEventId.value = ''
@@ -1278,15 +1289,43 @@ function restoreDashboardViewFromUrl(): void {
     url.searchParams.getAll('endDate').length <= 1 && isShareableDateRange(scenario, range)
   const metricIds = url.searchParams.getAll('focusedTrendMetricId')
   const focusedMetricId = metricIds.length === 1 && isShareableMetricId(scenario, metricIds[0]) ? metricIds[0] : ''
+  const comparisonMetricIds = url.searchParams.getAll('comparisonMetricId')
+  const comparisonStartDates = url.searchParams.getAll('comparisonStartDate')
+  const comparisonEndDates = url.searchParams.getAll('comparisonEndDate')
+  const comparisonPreviousRange = { startDate: comparisonStartDates[0] ?? '', endDate: comparisonEndDates[0] ?? '' }
+  const validMetricComparison = !hasMetricComparisonParams || (
+    comparisonMetricIds.length === 1 &&
+    isShareableMetricId(scenario, comparisonMetricIds[0]) &&
+    comparisonStartDates.length === 1 &&
+    comparisonEndDates.length === 1 &&
+    isValidDateInput(comparisonPreviousRange.startDate) &&
+    isValidDateInput(comparisonPreviousRange.endDate) &&
+    comparisonPreviousRange.startDate <= comparisonPreviousRange.endDate &&
+    isValidDateInput(range.startDate) &&
+    isValidDateInput(range.endDate) &&
+    range.startDate <= range.endDate &&
+    validRange
+  )
   if (dataset.value.id !== scenario) switchScenario(scenario)
   else activeScenario.value = scenario
   updateDerivedDateRangeValue(validRange ? range : emptyDerivedDateRange)
   focusedTrendMetricId.value = focusedMetricId
+  if (hasMetricComparisonParams && validRange && validMetricComparison) {
+    const metricId = comparisonMetricIds[0]!
+    const key = metricComparisonRangeKey(scenario, metricId)
+    metricComparisonPreviousRanges.value = { ...metricComparisonPreviousRanges.value, [key]: comparisonPreviousRange }
+    try {
+      localStorage.setItem(metricComparisonPreviousRangesStorageKey, JSON.stringify(metricComparisonPreviousRanges.value))
+    } catch {
+    }
+    void openMetricDetail(metricId)
+  }
   if (!validRange) dashboardViewLinkMessage.value = '链接中的日期范围无效或不适用于当前数据，已显示该场景的完整数据。'
+  else if (hasMetricComparisonParams && !validMetricComparison) dashboardViewLinkMessage.value = '链接中的周期对比参数无效，已忽略对比设置。'
   else if (metricIds.length > 0 && !focusedMetricId) dashboardViewLinkMessage.value = '链接中的指标筛选无效，已忽略该筛选。'
 }
 
-async function copyDashboardViewLink(): Promise<void> {
+async function copyDashboardViewLink(includeMetricComparison = false): Promise<void> {
   dashboardViewLinkMessage.value = ''
   const scenario = dataset.value.id
   if (!isShareableScenarioId(scenario)) {
@@ -1303,6 +1342,17 @@ async function copyDashboardViewLink(): Promise<void> {
     dashboardViewLinkMessage.value = '当前日期范围无有效观测，请调整或清除日期筛选后重试。'
     return
   }
+  const comparison = includeMetricComparison ? metricPeriodComparison.value : null
+  if (includeMetricComparison && (
+    !selectedMetricId.value ||
+    !isShareableMetricId(scenario, selectedMetricId.value) ||
+    !isValidDateInput(range.startDate) ||
+    !isValidDateInput(range.endDate) ||
+    !hasValidMetricPeriodRange(comparison?.previousRange ?? null)
+  )) {
+    dashboardViewLinkMessage.value = '当前周期对比范围无效，无法创建分享链接。'
+    return
+  }
   const url = new URL(window.location.href)
   url.search = ''
   url.hash = ''
@@ -1312,6 +1362,11 @@ async function copyDashboardViewLink(): Promise<void> {
   if (range.startDate) url.searchParams.set('startDate', range.startDate)
   if (range.endDate) url.searchParams.set('endDate', range.endDate)
   if (focusedMetricId) url.searchParams.set('focusedTrendMetricId', focusedMetricId)
+  if (includeMetricComparison && comparison) {
+    url.searchParams.set('comparisonMetricId', selectedMetricId.value)
+    url.searchParams.set('comparisonStartDate', comparison.previousRange!.startDate)
+    url.searchParams.set('comparisonEndDate', comparison.previousRange!.endDate)
+  }
   dashboardViewLinkBusy.value = true
   let copied = false
   try {
