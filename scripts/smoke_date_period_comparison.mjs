@@ -2,12 +2,11 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
-import { createWriteStream } from 'node:fs'
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { constants, createWriteStream } from 'node:fs'
+import { access, mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { chromium, expect } from '@playwright/test'
 
 const workspace = process.cwd()
 const options = parseArguments(process.argv.slice(2))
@@ -19,8 +18,10 @@ const resultPath = resolve(artifactDirectory, 'result.json')
 const browserErrorsPath = resolve(artifactDirectory, 'browser-errors.json')
 const viteLogPath = resolve(artifactDirectory, 'vite.log')
 const dashboardStorageKey = 'metricdeck.business-event-dashboard.v1'
+const derivedMetricStorageKey = 'metricdeck.derived-metrics.v1'
 const derivedDateRangeStorageKey = 'metricdeck.derived-date-ranges.v1'
 const comparisonPreviousRangesStorageKey = 'metricdeck.metric-comparison-previous-ranges.v1'
+const derivedMetricId = 'revenue-snapshot'
 
 const observations = [
   { date: '2026-03-26', value: 140000 },
@@ -43,37 +44,46 @@ let baseUrl
 let testFailure
 let failureScreenshotPath
 let viteLogStream
+let chromium
+let expect
 const browserErrors = { console: [], page: [], http5xx: [] }
 
 try {
+  if (process.env.METRICDECK_BASE_URL) {
+    throw new Error('此烟测始终启动本地 Vite preview，不支持 METRICDECK_BASE_URL')
+  }
+
   if (options.bootstrap) {
     await runCommand('npm', ['ci'])
     await runCommand('npm', ['run', 'build'])
   }
 
-  const configuredBaseUrl = process.env.METRICDECK_BASE_URL
-  if (configuredBaseUrl) {
-    baseUrl = configuredBaseUrl
-    if (!await isMetricDeckServer(baseUrl)) {
-      throw new Error(`METRICDECK_BASE_URL 未返回 MetricDeck 页面：${baseUrl}`)
-    }
-  } else {
-    const port = await reservePort()
-    baseUrl = `http://127.0.0.1:${port}`
-    viteLogStream = createWriteStream(viteLogPath)
-    server = spawn(
-      process.execPath,
-      [resolve(workspace, 'node_modules/vite/bin/vite.js'), 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
-      { cwd: workspace, stdio: ['ignore', 'pipe', 'pipe'] }
-    )
-    server.on('error', error => { server.spawnError = error })
-    server.stdout.pipe(viteLogStream, { end: false })
-    server.stderr.pipe(viteLogStream, { end: false })
-    await waitForServer(baseUrl, server)
+  const playwright = await import('@playwright/test')
+  chromium = playwright.chromium
+  expect = playwright.expect
+  const launchOptions = { headless: true }
+  launchOptions.executablePath = process.env.METRICDECK_CHROMIUM_PATH
+    ? resolve(workspace, process.env.METRICDECK_CHROMIUM_PATH)
+    : chromium.executablePath()
+  try {
+    await access(launchOptions.executablePath, constants.X_OK)
+  } catch {
+    throw new Error(`找不到可执行 Chromium：${launchOptions.executablePath}。设置 METRICDECK_CHROMIUM_PATH 指向已有浏览器，或运行 npx playwright install chromium。此烟测不会自动下载浏览器。`)
   }
 
-  const launchOptions = { headless: true }
-  if (process.env.METRICDECK_CHROMIUM_PATH) launchOptions.executablePath = process.env.METRICDECK_CHROMIUM_PATH
+  const port = await reservePort()
+  baseUrl = `http://127.0.0.1:${port}`
+  viteLogStream = createWriteStream(viteLogPath)
+  server = spawn(
+    process.execPath,
+    [resolve(workspace, 'node_modules/vite/bin/vite.js'), 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
+    { cwd: workspace, stdio: ['ignore', 'pipe', 'pipe'] }
+  )
+  server.on('error', error => { server.spawnError = error })
+  server.stdout.pipe(viteLogStream, { end: false })
+  server.stderr.pipe(viteLogStream, { end: false })
+  await waitForServer(baseUrl, server)
+
   browser = await chromium.launch(launchOptions)
   context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
   page = await context.newPage()
@@ -87,7 +97,7 @@ try {
     return saved?.id === 'revenue-example' && Array.isArray(saved.kpis)
   }, dashboardStorageKey)).toBe(true)
 
-  await page.evaluate(({ dashboardStorageKey, derivedDateRangeStorageKey, comparisonPreviousRangesStorageKey, observations }) => {
+  await page.evaluate(({ dashboardStorageKey, derivedMetricStorageKey, derivedDateRangeStorageKey, comparisonPreviousRangesStorageKey, observations, derivedMetricId }) => {
     const dataset = JSON.parse(localStorage.getItem(dashboardStorageKey) ?? 'null')
     const metric = dataset?.kpis?.find(item => item.id === 'metric-revenue')
     if (!metric) throw new Error('收入场景快照中缺少 metric-revenue')
@@ -95,9 +105,16 @@ try {
     metric.cumulative = false
     metric.observations = observations
     localStorage.setItem(dashboardStorageKey, JSON.stringify(dataset))
+    localStorage.setItem(derivedMetricStorageKey, JSON.stringify([{
+      id: derivedMetricId,
+      label: '收入快照',
+      formula: '{metric-revenue}',
+      format: 'currency',
+      scenarioId: 'revenue-example'
+    }]))
     localStorage.removeItem(derivedDateRangeStorageKey)
     localStorage.removeItem(comparisonPreviousRangesStorageKey)
-  }, { dashboardStorageKey, derivedDateRangeStorageKey, comparisonPreviousRangesStorageKey, observations })
+  }, { dashboardStorageKey, derivedMetricStorageKey, derivedDateRangeStorageKey, comparisonPreviousRangesStorageKey, observations, derivedMetricId })
   await page.reload({ waitUntil: 'domcontentloaded' })
 
   await page.getByTestId('metric-detail-open-metric-revenue').click()
@@ -152,6 +169,49 @@ try {
   await expect(comparison.getByTestId('comparison-current-coverage-values')).toHaveText('有效值 0 条 · 缺失值 0 条')
   await page.screenshot({ path: resolve(screenshotDirectory, 'empty-current-period.png'), fullPage: true })
 
+  await page.getByTestId('metric-detail-close').click()
+  const derivedMetric = page.getByTestId(`derived-scorecard-${derivedMetricId}`)
+  const derivedChart = page.getByTestId(`derived-chart-${derivedMetricId}`)
+  await expect(derivedMetric).toBeVisible()
+
+  await setDerivedDateRange(page, '2026-03-30', '2026-04-02')
+  await assertDerivedMetric(derivedMetric, derivedChart, {
+    value: 220000,
+    observations: [
+      ['2026-03-30', 150000],
+      ['2026-03-31', 170000],
+      ['2026-04-01', 180000],
+      ['2026-04-02', 220000]
+    ]
+  })
+  await page.screenshot({ path: resolve(screenshotDirectory, 'derived-cross-month-range.png'), fullPage: true })
+
+  await setDerivedDateRange(page, '2026-03-26', '2026-03-29')
+  await assertDerivedMetric(derivedMetric, derivedChart, {
+    value: 165000,
+    observations: [
+      ['2026-03-26', 140000],
+      ['2026-03-27', 145000],
+      ['2026-03-28', 150000],
+      ['2026-03-29', 165000]
+    ]
+  })
+  await page.screenshot({ path: resolve(screenshotDirectory, 'derived-previous-range.png'), fullPage: true })
+
+  await setDerivedDateRange(page, '2026-04-03', '2026-04-04')
+  await expect(derivedMetric.locator('.derived-metric-value')).toContainText('—')
+  await expect(derivedChart.locator('circle[data-date]')).toHaveCount(0)
+  await page.screenshot({ path: resolve(screenshotDirectory, 'derived-empty-range.png'), fullPage: true })
+
+  await page.getByTestId('derived-date-clear').click()
+  await expect(page.getByTestId('derived-date-start')).toHaveValue('')
+  await expect(page.getByTestId('derived-date-end')).toHaveValue('')
+  await assertDerivedMetric(derivedMetric, derivedChart, {
+    value: 220000,
+    observations: observations.map(({ date, value }) => [date, value])
+  })
+  await page.screenshot({ path: resolve(screenshotDirectory, 'derived-range-cleared.png'), fullPage: true })
+
   assert.deepEqual(browserErrors, { console: [], page: [], http5xx: [] }, `浏览器错误日志：${JSON.stringify(browserErrors, null, 2)}`)
   await writeJson(browserErrorsPath, browserErrors)
   await writeJson(resultPath, {
@@ -160,12 +220,20 @@ try {
     serverStartedBySmoke: Boolean(server),
     screenshots: [
       resolve(screenshotDirectory, 'cross-month-comparison.png'),
-      resolve(screenshotDirectory, 'empty-current-period.png')
+      resolve(screenshotDirectory, 'empty-current-period.png'),
+      resolve(screenshotDirectory, 'derived-cross-month-range.png'),
+      resolve(screenshotDirectory, 'derived-previous-range.png'),
+      resolve(screenshotDirectory, 'derived-empty-range.png'),
+      resolve(screenshotDirectory, 'derived-range-cleared.png')
     ],
     checks: [
       '跨月本期 720,000、相邻上期 600,000、差额 120,000、变化比例 +20%',
       '自定义上期范围求值后恢复等长相邻周期',
       '本期无观测时显示暂无数据、状态提示及覆盖统计',
+      '派生指标跨月日期范围显示最新快照及对应趋势点',
+      '派生指标较早日期范围仅显示范围内观测快照',
+      '派生指标空范围显示无值且不绘制趋势点',
+      '清除派生指标日期范围后恢复全部八个趋势点及最新快照',
       '浏览器 console.error、pageerror 与 HTTP 5xx'
     ],
     browserErrors
@@ -291,6 +359,23 @@ async function setCurrentRange(comparison, startDate, endDate) {
 async function setPreviousRange(comparison, startDate, endDate) {
   await comparison.getByTestId('comparison-previous-start').fill(startDate)
   await comparison.getByTestId('comparison-previous-end').fill(endDate)
+}
+
+async function setDerivedDateRange(page, startDate, endDate) {
+  await page.getByTestId('derived-date-start').fill(startDate)
+  await page.getByTestId('derived-date-end').fill(endDate)
+  await expect(page.getByTestId('derived-date-start')).toHaveValue(startDate)
+  await expect(page.getByTestId('derived-date-end')).toHaveValue(endDate)
+}
+
+async function assertDerivedMetric(metric, chart, { value, observations: expectedObservations }) {
+  await assertMetricNumber(metric.locator('.derived-metric-value'), value)
+  const points = chart.locator('circle[data-date]')
+  await expect(points).toHaveCount(expectedObservations.length)
+  for (const [index, [date, pointValue]] of expectedObservations.entries()) {
+    await expect(points.nth(index)).toHaveAttribute('data-date', date)
+    await expect(points.nth(index)).toHaveAttribute('data-value', String(pointValue))
+  }
 }
 
 async function assertRange(comparison, { currentStart, currentEnd, previousStart, previousEnd }) {
