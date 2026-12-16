@@ -22,7 +22,7 @@ try {
   await waitForServer(baseUrl, server)
   browser = await launchBrowser()
 
-  const sourceContext = await browser.newContext()
+  const sourceContext = await browser.newContext({ viewport: { width: 1920, height: 1080 } })
   contexts.push(sourceContext)
   await sourceContext.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseUrl })
   monitorContext(sourceContext)
@@ -60,8 +60,9 @@ try {
     ['focusedTrendMetricId', 'metric-revenue']
   ], '复制的链接应包含场景、日期范围和聚焦指标。')
 
-  const recipientContext = await browser.newContext()
+  const recipientContext = await browser.newContext({ viewport: { width: 1920, height: 1080 } })
   contexts.push(recipientContext)
+  await recipientContext.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseUrl })
   monitorContext(recipientContext)
   const recipientPage = await recipientContext.newPage()
   await recipientPage.clock.install({ time: new Date('2026-12-14T12:00:00Z') })
@@ -69,10 +70,11 @@ try {
   await recipientPage.getByTestId('scenario-revenue-example').click()
   await waitForStoredDashboard(recipientPage, 'revenue-example')
   await createRevenuePerOrderMetric(recipientPage)
-  await recipientPage.getByTestId('derived-date-start').fill('2026-11-30')
-  await recipientPage.getByTestId('derived-date-end').fill('2026-12-10')
-  await expect(recipientPage.getByTestId('derived-date-start')).toHaveValue('2026-11-30')
-  await expect(recipientPage.getByTestId('derived-date-end')).toHaveValue('2026-12-10')
+  await recipientPage.getByTestId('derived-date-start').fill('2026-10-01')
+  await recipientPage.getByTestId('derived-date-end').fill('2026-10-31')
+  await expect(recipientPage.getByTestId('derived-date-start')).toHaveValue('2026-10-01')
+  await expect(recipientPage.getByTestId('derived-date-end')).toHaveValue('2026-10-31')
+  await assertRevenuePerOrder(recipientPage, '91.80', '季度收入 280,000 ÷ 季度订单 3,050')
   await recipientPage.getByTestId('scenario-smart-campus').click()
   await expect(recipientPage.getByTestId('scenario-smart-campus')).toHaveAttribute('aria-pressed', 'true')
   assert.equal(await recipientPage.evaluate(() => JSON.parse(localStorage.getItem('metricdeck.business-event-dashboard.v1') ?? '{}').id), 'smart-campus')
@@ -82,6 +84,41 @@ try {
   await expect(recipientPage.getByTestId('derived-date-start')).toHaveValue('2026-10-31')
   await expect(recipientPage.getByTestId('derived-date-end')).toHaveValue('2026-12-01')
   await expect(recipientPage.getByTestId('spark-trend-chart').locator('.panel-title')).toHaveText('季度收入与订单趋势')
+  await assertRevenuePerOrder(recipientPage, '91.43', '季度收入 640,000 ÷ 季度订单 7,000')
+  await expect(recipientPage.getByTestId('trend-reset-focus')).toBeVisible()
+  const novemberTrendDate = recipientPage.getByTestId('spark-trend-chart').locator('svg text.axis-label').getByText('2026-11-30', { exact: true })
+  await novemberTrendDate.locator('xpath=..').getByTestId('trend-hit-column').hover({ timeout: 10_000 })
+  const restoredTrendTooltip = recipientPage.getByTestId('trend-tooltip')
+  await expect(restoredTrendTooltip).toContainText('2026-11-30')
+  await expect(restoredTrendTooltip).toContainText('640000 $')
+  await expect(restoredTrendTooltip).toContainText('7000 单')
+
+  await recipientPage.reload()
+  await assertRestoredRevenueView(recipientPage)
+  const recipientNewPage = await recipientContext.newPage()
+  await recipientNewPage.clock.install({ time: new Date('2026-12-14T12:00:00Z') })
+  await recipientNewPage.goto(copiedUrl.toString())
+  await assertRestoredRevenueView(recipientNewPage)
+
+  await recipientPage.getByTestId('derived-date-clear').click()
+  await expect(recipientPage.getByTestId('derived-date-start')).toHaveValue('')
+  await expect(recipientPage.getByTestId('derived-date-end')).toHaveValue('')
+  await recipientPage.getByTestId('trend-reset-focus').click()
+  await expect(recipientPage.getByTestId('trend-reset-focus')).toHaveCount(0)
+  await assertRevenuePerOrder(recipientPage, '90.00', '季度收入 720,000 ÷ 季度订单 8,000')
+  await recipientPage.getByTestId('dashboard-copy-view-link').click()
+  await expect(recipientPage.getByTestId('dashboard-copy-view-status')).toHaveText('视图链接已复制。')
+  const unfilteredUrl = new URL(await recipientPage.evaluate(() => navigator.clipboard.readText()))
+  assert.equal(unfilteredUrl.origin, baseUrl, '无筛选视图链接应指向本地仪表盘。')
+  assert.deepEqual([...unfilteredUrl.searchParams.entries()], [
+    ['scenario', 'revenue-example']
+  ], '无筛选视图链接应仅包含场景参数。')
+  await recipientPage.goto(unfilteredUrl.toString())
+  await expect(recipientPage.locator('.deck-main-title')).toHaveText('Northstar 收入与成本目标')
+  await expect(recipientPage.getByTestId('derived-date-start')).toHaveValue('')
+  await expect(recipientPage.getByTestId('derived-date-end')).toHaveValue('')
+  await expect(recipientPage.getByTestId('trend-reset-focus')).toHaveCount(0)
+  await assertRevenuePerOrder(recipientPage, '90.00', '季度收入 720,000 ÷ 季度订单 8,000')
 
   await assertViewFallback(recipientPage, baseUrl, [
     ['scenario', 'not-a-scenario'],
@@ -252,6 +289,21 @@ async function createRevenuePerOrderMetric(page) {
   await page.getByTestId('formula-format').selectOption('currency')
   await page.getByTestId('formula-save').click()
   await expect(page.getByTestId('derived-scorecard-derived-revenue-per-order')).toBeVisible()
+}
+
+async function assertRevenuePerOrder(page, value, ratio) {
+  const scorecard = page.getByTestId('derived-scorecard-derived-revenue-per-order')
+  await expect(scorecard.locator('.derived-metric-value')).toHaveText(`${value} $`)
+  await expect(scorecard.locator('.derived-metric-ratio')).toHaveText(ratio)
+}
+
+async function assertRestoredRevenueView(page) {
+  await expect(page.locator('.deck-main-title')).toHaveText('Northstar 收入与成本目标')
+  await expect(page.getByTestId('derived-date-start')).toHaveValue('2026-10-31')
+  await expect(page.getByTestId('derived-date-end')).toHaveValue('2026-12-01')
+  await expect(page.getByTestId('spark-trend-chart').locator('.panel-title')).toHaveText('季度收入与订单趋势')
+  await expect(page.getByTestId('trend-reset-focus')).toBeVisible()
+  await assertRevenuePerOrder(page, '91.43', '季度收入 640,000 ÷ 季度订单 7,000')
 }
 
 async function captureSourceSnapshot(page) {
