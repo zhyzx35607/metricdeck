@@ -1,10 +1,18 @@
 import { test, expect } from '@playwright/test'
 
 async function openThresholdSettings(page: import('@playwright/test').Page) {
+  const details = page.locator('details.threshold-details')
   const toggle = page.locator('details.threshold-details > summary')
   await expect(toggle).toBeVisible()
-  await toggle.click()
+  if (!(await details.evaluate(element => (element as HTMLDetailsElement).open))) await toggle.click()
   await expect(page.getByRole('region', { name: '指标阈值设置' })).toBeVisible()
+}
+
+async function closeThresholdSettings(page: import('@playwright/test').Page) {
+  const details = page.locator('details.threshold-details')
+  const toggle = page.locator('details.threshold-details > summary')
+  if (await details.evaluate(element => (element as HTMLDetailsElement).open)) await toggle.click()
+  await expect(page.getByRole('region', { name: '指标阈值设置' })).toBeHidden()
 }
 
 test('计分卡与仪表盘摘要会随指标上下限告警变化', async ({ page }) => {
@@ -113,6 +121,7 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   await expect(triggeredPoint).toBeVisible()
   await expect(triggeredPoint).toHaveAttribute('aria-label', upperTriggerDescription)
 
+  await openThresholdSettings(page)
   await lower.fill('')
   await upper.fill('')
   await expect(lower).toHaveCount(0)
@@ -151,12 +160,14 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   await openThresholdSettings(page)
   await expect(lower).toHaveValue('700000')
   await expect(upper).toHaveValue('710000')
+  await closeThresholdSettings(page)
 
   await alertItem.click()
   await expect(page.getByTestId('spark-trend-chart')).toContainText('季度收入')
   await expect(triggeredPoint).toBeVisible()
   await expect(triggeredPoint).toHaveAttribute('aria-label', upperTriggerDescription)
 
+  await openThresholdSettings(page)
   await lower.fill('')
   await upper.fill('')
   await expect(alertItem).toHaveCount(0)

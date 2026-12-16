@@ -137,6 +137,14 @@
                 会议备注
               </button>
 
+              <button type="button" class="ctrl-btn" data-testid="dashboard-local-snapshot-save" :disabled="localSnapshotSaveBusy" @click="saveLocalDashboardSnapshot">
+                {{ localSnapshotSaveBusy ? '正在保存…' : '保存快照' }}
+              </button>
+
+              <button type="button" class="ctrl-btn" data-testid="dashboard-local-snapshot-open" @click="openLocalDashboardSnapshotComparison">
+                快照对比
+              </button>
+
               <button type="button" class="ctrl-btn" data-testid="dashboard-snapshot-open" @click="openDashboardSnapshotPanel">
                 分享快照
               </button>
@@ -506,6 +514,62 @@
         @close="dashboardSnapshotDialog?.close()"
       />
     </dialog>
+    <dialog ref="localSnapshotDialog" class="local-snapshot-dialog" aria-labelledby="local-snapshot-title" data-testid="local-snapshot-dialog">
+      <section class="local-snapshot-panel" :aria-busy="localSnapshotSaveBusy">
+        <header class="metric-detail-header">
+          <div>
+            <p class="detail-eyebrow">MetricDeck · 本地存档</p>
+            <h2 id="local-snapshot-title">最近两次快照对比</h2>
+          </div>
+          <button type="button" aria-label="关闭本地快照对比" @click="localSnapshotDialog?.close()">×</button>
+        </header>
+
+        <p v-if="localSnapshotMessage" class="local-snapshot-message" role="status" data-testid="local-snapshot-status">{{ localSnapshotMessage }}</p>
+
+        <template v-if="currentLocalDashboardSnapshot && previousLocalDashboardSnapshot">
+          <div class="local-snapshot-details" data-testid="local-snapshot-details">
+            <div>
+              <span>当前存档</span>
+              <strong>{{ formatLocalSnapshotTime(currentLocalDashboardSnapshot.savedAt) }}</strong>
+              <small>{{ formatLocalSnapshotRange(currentLocalDashboardSnapshot) }}</small>
+            </div>
+            <div>
+              <span>上次存档</span>
+              <strong>{{ formatLocalSnapshotTime(previousLocalDashboardSnapshot.savedAt) }}</strong>
+              <small>{{ formatLocalSnapshotRange(previousLocalDashboardSnapshot) }}</small>
+            </div>
+          </div>
+          <div class="local-snapshot-table-wrap">
+            <table class="local-snapshot-table" aria-label="最近两次存档的指标比较">
+              <thead>
+                <tr><th scope="col">指标</th><th scope="col">当前</th><th scope="col">上次</th><th scope="col">变化</th><th scope="col">状态</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="metric in localSnapshotComparison" :key="metric.id">
+                  <th scope="row">{{ metric.label }}</th>
+                  <td>{{ formatLocalSnapshotValue(metric.current, metric.unit) }}</td>
+                  <td>{{ formatLocalSnapshotValue(metric.previous, metric.unit) }}</td>
+                  <td>{{ formatLocalSnapshotDelta(metric.delta, metric.unit) }}</td>
+                  <td><span class="local-snapshot-status-pill" :class="`is-${metric.status}`">{{ localSnapshotStatusLabel(metric.status) }}</span></td>
+                </tr>
+                <tr v-if="!localSnapshotComparison.length"><td colspan="5" class="local-snapshot-no-metrics">两次存档没有可比较的指标。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+        <p v-else class="local-snapshot-empty" data-testid="local-snapshot-empty">
+          <template v-if="localDashboardSnapshots.length">这是该仪表盘的首次本地存档，目前没有历史记录可供比较。再次保存快照后即可查看指标变化。</template>
+          <template v-else>暂无本地历史记录。保存一次快照后，再次保存即可查看指标变化。</template>
+        </p>
+
+        <footer class="local-snapshot-actions">
+          <button type="button" class="ctrl-btn" :disabled="localSnapshotSaveBusy" data-testid="local-snapshot-save-again" @click="saveLocalDashboardSnapshot">
+            {{ localSnapshotSaveBusy ? '正在保存…' : '保存当前快照' }}
+          </button>
+          <button type="button" class="ctrl-btn" @click="localSnapshotDialog?.close()">关闭</button>
+        </footer>
+      </section>
+    </dialog>
     <LiveStudioDrawer
       :open="drawerOpen"
       :dataset="dataset"
@@ -576,7 +640,17 @@ import DashboardPdfExport, { type DashboardPdfChart } from './features/dashboard
 import SnapshotPanel from './features/dashboard-share-snapshot/SnapshotPanel.vue'
 import DashboardShareSnapshotView from './features/dashboard-share-snapshot/DashboardShareSnapshotView.vue'
 import {
+  compareDashboardSnapshots,
+  createDashboardSnapshot,
+  readDashboardSnapshots,
+  saveDashboardSnapshot,
+  type DashboardSnapshot,
+  type DashboardSnapshotMetricComparison,
+  type DashboardSnapshotComparisonStatus
+} from './features/dashboard-snapshot/snapshot'
+import {
   dashboardShareIdFromUrl,
+  createDashboardShareSnapshot,
   loadManagedDashboardShares,
   publishDashboardShare,
   readDashboardShare,
@@ -760,6 +834,17 @@ const help = ref<HTMLDialogElement>()
 const metricDetailDialog = ref<HTMLDialogElement>()
 const businessEventDialog = ref<HTMLDialogElement>()
 const dashboardSnapshotDialog = ref<HTMLDialogElement>()
+const localSnapshotDialog = ref<HTMLDialogElement>()
+const localDashboardSnapshots = ref<DashboardSnapshot[]>([])
+const localSnapshotSaveBusy = ref(false)
+const localSnapshotMessage = ref('')
+watch(() => String(dataset.value.id), async dashboardId => {
+  localDashboardSnapshots.value = readDashboardSnapshots(dashboardId)
+  localSnapshotMessage.value = ''
+  if (localDashboardSnapshots.value.length < 2) return
+  await nextTick()
+  if (localSnapshotDialog.value && !localSnapshotDialog.value.open) localSnapshotDialog.value.showModal()
+}, { immediate: true })
 const layoutEditor = ref<InstanceType<typeof LayoutEditor>>()
 const autoScaleStage = ref<InstanceType<typeof AutoScaleStage>>()
 const selectedBusinessEventId = ref('')
@@ -875,6 +960,13 @@ const unfilteredScenarioDerivedMetrics = computed(() => {
 const scenarioDerivedMetrics = computed(() => {
   const ids = new Set(derivedMetricDefinitions.value.filter(item => item.scenarioId === dataset.value.id).map(item => item.id))
   return derivedDatasetForRange.value.kpis.filter(metric => metric.derivedDefinitionId && ids.has(metric.derivedDefinitionId))
+})
+const currentLocalDashboardSnapshot = computed(() => localDashboardSnapshots.value[0] ?? null)
+const previousLocalDashboardSnapshot = computed(() => localDashboardSnapshots.value[1] ?? null)
+const localSnapshotComparison = computed<DashboardSnapshotMetricComparison[]>(() => {
+  const current = currentLocalDashboardSnapshot.value
+  const previous = previousLocalDashboardSnapshot.value
+  return current && previous ? compareDashboardSnapshots(current, previous) : []
 })
 const topKpiMetrics = computed(() => {
   const derivedIds = new Set(scenarioDerivedMetrics.value.map(metric => metric.id))
@@ -1343,6 +1435,82 @@ function createDashboardShareDraft(): DashboardShareSnapshotDraft {
       ...(focusedBusinessEventId.value ? { focusedBusinessEventId: focusedBusinessEventId.value } : {})
     }
   }
+}
+
+async function saveLocalDashboardSnapshot(): Promise<void> {
+  if (localSnapshotSaveBusy.value) return
+  localSnapshotSaveBusy.value = true
+  localSnapshotMessage.value = '正在保存本地快照…'
+
+  try {
+    const dashboardId = String(dataset.value.id)
+    const snapshot = createDashboardSnapshot({
+      dashboardId,
+      title: dataset.value.title,
+      filters: { ...activeDerivedDateRange.value },
+      metrics: topKpiMetrics.value.map(metric => ({
+        id: metric.id,
+        label: metric.label,
+        unit: metric.unit,
+        value: metric.value !== null && Number.isFinite(metric.value) ? metric.value : null
+      }))
+    })
+    localDashboardSnapshots.value = readDashboardSnapshots(dashboardId)
+    await nextTick()
+    if (localSnapshotDialog.value && !localSnapshotDialog.value.open) localSnapshotDialog.value.showModal()
+
+    localDashboardSnapshots.value = saveDashboardSnapshot(snapshot)
+    localSnapshotMessage.value = localDashboardSnapshots.value.length > 1
+      ? '本地快照已保存，已显示最近两次存档的指标对比。'
+      : '本地快照已保存。这是该仪表盘的首次存档，再次保存后即可比较指标变化。'
+  } catch (error) {
+    localSnapshotMessage.value = error instanceof Error ? error.message : '本地快照保存失败，请稍后重试。'
+  } finally {
+    localSnapshotSaveBusy.value = false
+  }
+}
+
+function formatLocalSnapshotTime(value: string): string {
+  return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+}
+
+function formatLocalSnapshotRange(snapshot: DashboardSnapshot): string {
+  const { startDate, endDate } = snapshot.filters
+  if (!startDate && !endDate) return '全部日期'
+  if (!startDate) return `截至 ${endDate}`
+  if (!endDate) return `从 ${startDate} 起`
+  return `${startDate} 至 ${endDate}`
+}
+
+function formatLocalSnapshotValue(value: number | null, unit: string): string {
+  if (value === null || !Number.isFinite(value)) return '暂无数据'
+  const formatted = value.toLocaleString('zh-CN', { maximumFractionDigits: 4 })
+  return unit ? `${formatted} ${unit}` : formatted
+}
+
+function formatLocalSnapshotDelta(value: number | null, unit: string): string {
+  if (value === null || !Number.isFinite(value)) return '—'
+  const sign = value > 0 ? '+' : value < 0 ? '−' : ''
+  const formatted = Math.abs(value).toLocaleString('zh-CN', { maximumFractionDigits: 4 })
+  return `${sign}${formatted}${unit ? ` ${unit}` : ''}`
+}
+
+function localSnapshotStatusLabel(status: DashboardSnapshotComparisonStatus): string {
+  const labels: Record<DashboardSnapshotComparisonStatus, string> = {
+    increased: '上升',
+    decreased: '下降',
+    unchanged: '无变化',
+    unavailable: '不可比较',
+    new: '新增'
+  }
+  return labels[status]
+}
+
+async function openLocalDashboardSnapshotComparison(): Promise<void> {
+  localDashboardSnapshots.value = readDashboardSnapshots(String(dataset.value.id))
+  localSnapshotMessage.value = ''
+  await nextTick()
+  if (localSnapshotDialog.value && !localSnapshotDialog.value.open) localSnapshotDialog.value.showModal()
 }
 
 async function openDashboardSnapshotPanel(): Promise<void> {
@@ -2169,6 +2337,32 @@ onBeforeUnmount(() => {
   padding: 18px;
   box-shadow: var(--shadow-panel);
 }
+.local-snapshot-dialog {
+  width: min(980px, calc(100vw - 32px));
+  max-height: min(92vh, 900px);
+  overflow: auto;
+  padding: 18px;
+  box-shadow: var(--shadow-panel);
+}
+.local-snapshot-panel { display:grid; gap:12px; }
+.local-snapshot-message { margin:0; color:var(--accent-primary); font-size:11px; }
+.local-snapshot-details { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.local-snapshot-details > div { display:grid; gap:4px; min-width:0; padding:10px 12px; border:1px solid var(--border-panel); border-radius:9px; background:var(--bg-subtle); }
+.local-snapshot-details span,.local-snapshot-details small { color:var(--text-muted); font-size:10px; }
+.local-snapshot-details strong { overflow-wrap:anywhere; font-size:11px; }
+.local-snapshot-table-wrap { overflow:auto; border:1px solid var(--border-panel); border-radius:9px; }
+.local-snapshot-table { width:100%; min-width:720px; border-collapse:collapse; font-size:11px; font-variant-numeric:tabular-nums; }
+.local-snapshot-table th,.local-snapshot-table td { padding:9px 10px; border-bottom:1px solid var(--grid-line); text-align:left; white-space:nowrap; }
+.local-snapshot-table thead th { color:var(--text-secondary); background:var(--bg-subtle); font-size:10px; }
+.local-snapshot-table tbody th { color:var(--text-primary); font-weight:700; }
+.local-snapshot-table tbody tr:last-child th,.local-snapshot-table tbody tr:last-child td { border-bottom:0; }
+.local-snapshot-no-metrics { color:var(--text-muted); text-align:center !important; }
+.local-snapshot-status-pill { display:inline-block; padding:3px 7px; border:1px solid var(--border-panel); border-radius:999px; color:var(--text-secondary); font-size:9px; font-weight:750; }
+.local-snapshot-status-pill.is-increased { border-color:color-mix(in srgb,var(--accent-success),transparent 55%); color:var(--accent-success); }
+.local-snapshot-status-pill.is-decreased { border-color:color-mix(in srgb,var(--accent-warning),transparent 55%); color:var(--accent-warning); }
+.local-snapshot-status-pill.is-new { border-color:color-mix(in srgb,var(--accent-primary),transparent 55%); color:var(--accent-primary); }
+.local-snapshot-empty { margin:0; padding:14px; border:1px solid var(--border-panel); border-radius:9px; background:var(--bg-subtle); color:var(--text-secondary); font-size:12px; line-height:1.6; }
+.local-snapshot-actions { display:flex; justify-content:flex-end; gap:8px; }
 .metric-detail-header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
 .metric-detail-header h2 { margin:2px 0 0; font-size:18px; }
 .metric-detail-header button { border:0; background:transparent; color:var(--text-muted); font-size:24px; cursor:pointer; }
@@ -2221,10 +2415,22 @@ dialog {
   border-radius: 14px;
   padding: 24px;
 }
+.dashboard-snapshot-dialog,
+.dashboard-snapshot-history-dialog {
+  width: min(1080px, calc(100vw - 32px));
+  max-height: min(92vh, 900px);
+  overflow: auto;
+  box-shadow: var(--shadow-panel);
+}
+.dashboard-snapshot-history-dialog {
+  padding: 0;
+}
 dialog::backdrop { background: var(--drawer-backdrop); }
 
 @media (max-width: 680px) {
   .business-event-dialog { padding:14px; }
+  .local-snapshot-dialog { padding:14px; }
   .business-event-location { align-items:flex-start; flex-direction:column; }
+  .local-snapshot-details { grid-template-columns:1fr; }
 }
 </style>

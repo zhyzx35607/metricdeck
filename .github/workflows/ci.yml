@@ -8,8 +8,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
   test-and-build:
@@ -67,6 +65,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y poppler-utils
           npx playwright install --with-deps chromium
+
+      - name: 验证本地指标快照保存与对比
+        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-local-snapshot.spec.ts --workers=1
+
+      - name: 验证真实看板快照端到端烟测
+        run: node scripts/smoke_dashboard_snapshot.mjs
 
       - name: Verify dashboard chart image export in Chromium
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-chart-image-export.spec.ts
@@ -152,6 +156,10 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     needs: test-and-build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
