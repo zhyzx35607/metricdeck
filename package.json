@@ -37,6 +37,7 @@
     "smoke:metric-target": "node scripts/smoke-metric-targets.mjs",
     "smoke:metric-targets": "npm run smoke:metric-target",
     "smoke:metric-detail-csv": "node scripts/smoke-metric-detail-csv.mjs",
+    "smoke:dashboard-ci-recovery": "node scripts/smoke_dashboard_ci_recovery.mjs",
     "smoke:change-drivers": "node scripts/smoke-change-drivers.mjs",
     "smoke:compare-periods": "npm run build && node scripts/smoke_period_comparison.mjs"
   },

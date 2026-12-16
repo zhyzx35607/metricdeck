@@ -11,6 +11,7 @@ const commands = [
   ['npm run test:e2e:dashboard-business-events', '验证主趋势图事件标注及仪表盘保存重开'],
   ['npm run test:e2e -- e2e/monthly-targets.spec.ts', '验证月度目标、筛选、保存与离线导出'],
   ['npm run smoke:metric-target', '验证指标目标设置、进度及重启恢复'],
+  ['npm run smoke:dashboard-ci-recovery', '在生产预览中验证看板加载、收入指标与浏览器错误'],
   ['npm run smoke:metric-detail-csv', '启动本地样例并核对指标详情日期筛选与 CSV 下载'],
   ['npm run smoke:business-events', '验证从指标详情创建业务事件并在本地持久保存']
 ]

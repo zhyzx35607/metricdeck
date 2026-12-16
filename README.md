@@ -225,6 +225,7 @@ npm run lint        # 检查代码风格
 npm run build       # 检查类型并构建生产版本
 npm run test:e2e    # 运行 Playwright 浏览器端到端测试
 npm run smoke:metric-targets # 验证主仪表盘目标设置、进度及应用重启后的保存恢复
+npm run smoke:dashboard-ci-recovery # 在生产预览中验证看板加载与收入指标
 npm run smoke:change-drivers # 验证变化来源拆解和分组明细
 npm run smoke:metric-detail-csv # 验证指标详情日期筛选和 CSV 导出
 npm test -- tests/dashboard-snapshot-history.spec.ts # 验证本地快照保存、删除和指标对比
