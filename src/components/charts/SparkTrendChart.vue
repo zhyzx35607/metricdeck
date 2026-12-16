@@ -586,6 +586,11 @@ const tooltipStyle = computed(() => {
 <style scoped>
 .trend-panel {
   height: 100%;
+  overflow-y: auto;
+}
+
+.trend-panel > * {
+  flex-shrink: 0;
 }
 
 .trend-panel.metric-alert-warning { border-color: var(--accent-warning); }
@@ -712,7 +717,7 @@ const tooltipStyle = computed(() => {
   padding: 6px 12px 10px;
   display: flex;
   align-items: center;
-  min-height: 0;
+  min-height: 180px;
 }
 
 .trend-svg {
