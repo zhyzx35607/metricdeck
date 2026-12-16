@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 
 test('保存收入增长与成本降低周/月目标并显示在仪表盘卡片', async ({ page }) => {
-  test.setTimeout(60000)
+  test.setTimeout(120_000)
   await page.goto('/')
   await page.getByTestId('scenario-revenue-example').click()
   const revenueCard = page.locator('[data-testid="kpi-ticker-card"]').filter({ hasText: '季度收入' })

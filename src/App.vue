@@ -214,6 +214,8 @@
               :metric="kpi"
               :goal-active="hasGoal(kpi.id)"
               :goals="goalsFor(kpi.id)"
+              :goal-observations="goalObservationsFor(kpi.id)"
+              :goal-as-of-date="goalAsOfDateFor(kpi)"
               :trend-goal="kpiTrendGoals[kpi.id]"
               :alert-status="metricAlertViews[kpi.id]?.status ?? 'healthy'"
               :alert-reason="metricAlertViews[kpi.id]?.reason ?? '尚未设置阈值。'"
@@ -2046,6 +2048,19 @@ function hasGoal(metricId: string): boolean {
 
 function goalsFor(metricId: string): MetricGoal[] {
   return metricGoals.value.filter(goal => goal.metricId === metricId)
+}
+
+function goalObservationsFor(metricId: string): KpiMetric['observations'] {
+  return dataset.value.kpis.find(metric => metric.id === metricId)?.observations
+}
+
+function goalAsOfDateFor(metric: KpiMetric): string | undefined {
+  const latestObservationDate = metric.observations
+    ?.map(({ date }) => date)
+    .filter(isValidDateInput)
+    .sort()
+    .at(-1)
+  return latestObservationDate ?? (activeDerivedDateRange.value.endDate || undefined)
 }
 
 function exportSelectedMetricCsv(): void {
