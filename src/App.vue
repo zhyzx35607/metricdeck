@@ -149,6 +149,17 @@
                 分享快照
               </button>
 
+              <div class="view-link-control">
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-testid="dashboard-copy-view-link"
+                  :disabled="dashboardViewLinkBusy"
+                  @click="copyDashboardViewLink"
+                >{{ dashboardViewLinkBusy ? '正在复制…' : '复制当前视图链接' }}</button>
+                <span class="view-link-status" role="status" aria-live="polite" data-testid="dashboard-copy-view-status">{{ dashboardViewLinkMessage }}</span>
+              </div>
+
               <button type="button" class="ctrl-btn" aria-label="键盘快捷键" @click="help?.showModal()">?</button>
               <button type="button" class="ctrl-btn" data-testid="edit-mode-toggle" @click="editMode = !editMode">{{ editMode ? '完成编辑' : '编辑布局' }}</button>
               <button
@@ -777,6 +788,8 @@ const savedTrendGoals = loadTrendGoalConfigs()
 const dataset = ref<DashboardDataset>(withDerivedMetrics(restoreTrendGoal(restoreBusinessEvents(loadBusinessEventDashboard())), derivedMetricDefinitions.value))
 const activeScenario = ref<ScenarioId>(scenarioIdFor(dataset.value))
 const activeDerivedDateRange = computed(() => derivedDateRanges.value[String(dataset.value.id)] ?? emptyDerivedDateRange)
+const dashboardViewLinkMessage = ref('')
+const dashboardViewLinkBusy = ref(false)
 const hasDerivedDateRange = computed(() => Boolean(activeDerivedDateRange.value.startDate || activeDerivedDateRange.value.endDate))
 const filteredSourceDataset = computed(() => {
   const source = withoutDerivedMetrics(dataset.value)
@@ -1219,6 +1232,114 @@ function updateDerivedDateRangeValue(range: DerivedDateRange): void {
   }
 }
 
+function isShareableScenarioId(value: unknown): value is ScenarioId {
+  return typeof value === 'string' && Object.hasOwn(SCENARIO_PRESETS, value)
+}
+
+function isShareableMetricId(scenario: ScenarioId, value: unknown): value is string {
+  return typeof value === 'string' && cloneScenarioDataset(scenario).kpis.some(metric => metric.id === value)
+}
+
+function isShareableDateRange(scenario: ScenarioId, range: DerivedDateRange): boolean {
+  const { startDate, endDate } = range
+  if (!startDate && !endDate) return true
+  if ((startDate && !isValidDateInput(startDate)) || (endDate && !isValidDateInput(endDate))) return false
+  if (startDate && endDate && startDate > endDate) return false
+  const observationDates = cloneScenarioDataset(scenario).kpis.flatMap(metric =>
+    (metric.observations ?? []).flatMap(({ date, value }) =>
+      isValidDateInput(date) && typeof value === 'number' && Number.isFinite(value) ? [date] : [])
+  )
+  return observationDates.some(date => (!startDate || date >= startDate) && (!endDate || date <= endDate))
+}
+
+function restoreDashboardViewFromUrl(): void {
+  const url = new URL(window.location.href)
+  if (url.hash.startsWith('#dashboard-share=') || url.hash.startsWith('#dashboard-view=')) return
+  const hasDashboardViewQuery = ['scenario', 'startDate', 'endDate', 'focusedTrendMetricId'].some(key => url.searchParams.has(key))
+  if (!hasDashboardViewQuery) return
+  dashboardViewLinkMessage.value = ''
+  focusedBusinessEventId.value = ''
+  focusedTrendMetricId.value = ''
+  selectedBusinessEventId.value = ''
+  const scenarios = url.searchParams.getAll('scenario')
+  const scenario = scenarios[0]
+  if (scenarios.length !== 1 || !isShareableScenarioId(scenario)) {
+    if (dataset.value.id !== 'smart-campus') switchScenario('smart-campus')
+    else activeScenario.value = 'smart-campus'
+    updateDerivedDateRangeValue(emptyDerivedDateRange)
+    dashboardViewLinkMessage.value = '链接中的场景无效，已显示默认场景。'
+    return
+  }
+  const range = {
+    startDate: url.searchParams.get('startDate') ?? '',
+    endDate: url.searchParams.get('endDate') ?? ''
+  }
+  const validRange = url.searchParams.getAll('startDate').length <= 1 &&
+    url.searchParams.getAll('endDate').length <= 1 && isShareableDateRange(scenario, range)
+  const metricIds = url.searchParams.getAll('focusedTrendMetricId')
+  const focusedMetricId = metricIds.length === 1 && isShareableMetricId(scenario, metricIds[0]) ? metricIds[0] : ''
+  if (dataset.value.id !== scenario) switchScenario(scenario)
+  else activeScenario.value = scenario
+  updateDerivedDateRangeValue(validRange ? range : emptyDerivedDateRange)
+  focusedTrendMetricId.value = focusedMetricId
+  if (!validRange) dashboardViewLinkMessage.value = '链接中的日期范围无效或不适用于当前数据，已显示该场景的完整数据。'
+  else if (metricIds.length > 0 && !focusedMetricId) dashboardViewLinkMessage.value = '链接中的指标筛选无效，已忽略该筛选。'
+}
+
+async function copyDashboardViewLink(): Promise<void> {
+  dashboardViewLinkMessage.value = ''
+  const scenario = dataset.value.id
+  if (!isShareableScenarioId(scenario)) {
+    dashboardViewLinkMessage.value = '自定义或导入的仪表盘不能通过视图链接分享，请先选择内置场景。'
+    return
+  }
+  const focusedMetricId = focusedTrendMetricId.value
+  if (focusedMetricId && !isShareableMetricId(scenario, focusedMetricId)) {
+    dashboardViewLinkMessage.value = '当前聚焦指标不属于内置场景，无法通过视图链接分享。'
+    return
+  }
+  const range = activeDerivedDateRange.value
+  if (!isShareableDateRange(scenario, range)) {
+    dashboardViewLinkMessage.value = '当前日期范围无有效观测，请调整或清除日期筛选后重试。'
+    return
+  }
+  const url = new URL(window.location.href)
+  url.search = ''
+  url.hash = ''
+  url.username = ''
+  url.password = ''
+  url.searchParams.set('scenario', scenario)
+  if (range.startDate) url.searchParams.set('startDate', range.startDate)
+  if (range.endDate) url.searchParams.set('endDate', range.endDate)
+  if (focusedMetricId) url.searchParams.set('focusedTrendMetricId', focusedMetricId)
+  dashboardViewLinkBusy.value = true
+  let copied = false
+  try {
+    await navigator.clipboard.writeText(url.toString())
+    copied = true
+  } catch {
+    const field = document.createElement('textarea')
+    const previousFocus = document.activeElement
+    field.value = url.toString()
+    field.style.position = 'fixed'
+    field.style.opacity = '0'
+    field.readOnly = true
+    try {
+      document.body.append(field)
+      field.select()
+      copied = document.execCommand('copy')
+    } catch {
+      copied = false
+    } finally {
+      field.remove()
+      if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true })
+    }
+  } finally {
+    dashboardViewLinkBusy.value = false
+  }
+  dashboardViewLinkMessage.value = copied ? '视图链接已复制。' : '复制失败，请检查浏览器剪贴板权限后重试。'
+}
+
 function derivedChartSeries(metric: KpiMetric): Array<{ date: string; value: number | null }> {
   if (metric.observations) return metric.observations
   return metric.sparkline.map((value, index) => ({ date: `period-${index + 1}`, value: Number.isFinite(value) ? value : null }))
@@ -1585,7 +1706,12 @@ async function syncDashboardShareRoute(): Promise<void> {
   dashboardShareRoute.value = window.location.hash.startsWith('#dashboard-share=')
   dashboardShareSnapshot.value = null
   dashboardShareLoading.value = dashboardShareRoute.value
-  if (!dashboardShareRoute.value) return
+  if (!dashboardShareRoute.value) {
+    csvScorecardsOpen.value = window.location.hash.startsWith('#dashboard-view=')
+    restoreDashboardViewFromUrl()
+    return
+  }
+  csvScorecardsOpen.value = false
 
   const shareId = dashboardShareIdFromUrl(window.location.hash)
   if (!shareId) {
@@ -2091,13 +2217,16 @@ function keyboard(event: KeyboardEvent) {
   if (event.key === 'Escape' && !help.value?.open) drawerOpen.value = false
 }
 onMounted(() => {
+  restoreDashboardViewFromUrl()
   window.addEventListener('keydown', keyboard)
   window.addEventListener('hashchange', syncDashboardShareRoute)
+  window.addEventListener('popstate', syncDashboardShareRoute)
   if (dashboardShareRoute.value) void syncDashboardShareRoute()
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', keyboard)
   window.removeEventListener('hashchange', syncDashboardShareRoute)
+  window.removeEventListener('popstate', syncDashboardShareRoute)
   stopTelemetry?.()
   for (const key of Object.keys(paletteTokens)) document.documentElement.style.removeProperty(key)
 })
@@ -2246,6 +2375,25 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.view-link-control {
+  position: relative;
+}
+
+.view-link-status:not(:empty) {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  width: max-content;
+  max-width: 280px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-panel);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+  font-size: 12px;
 }
 
 .status-readout {

@@ -66,6 +66,9 @@ jobs:
           sudo apt-get install -y poppler-utils
           npx playwright install --with-deps chromium
 
+      - name: 验证分享链接与筛选视图恢复
+        run: node scripts/smoke_shareable_dashboard_view.mjs
+
       - name: 验证本地指标快照保存与对比
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-local-snapshot.spec.ts --workers=1
 
