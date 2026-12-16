@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { access, mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium, expect } from '@playwright/test'
 
@@ -14,6 +14,11 @@ const userDataDir = join(tempRoot, 'chromium-profile')
 const screenshotPath = resolve(
   process.env.METRICDECK_SCREENSHOT_PATH ?? join(process.env.TMPDIR ?? tmpdir(), `metricdeck-dashboard-ci-recovery-${process.pid}.png`)
 )
+const relativeScreenshotPath = relative(workspace, screenshotPath)
+const screenshotDisplayPath = relativeScreenshotPath === '..'
+  || relativeScreenshotPath.startsWith(`..${sep}`)
+  ? `<outside-workspace>/${basename(screenshotPath)}`
+  : relativeScreenshotPath
 const runtimeErrors = []
 let server
 let context
@@ -42,7 +47,7 @@ try {
   assert.deepEqual(runtimeErrors, [], `浏览器运行期间出现错误：\n${runtimeErrors.join('\n')}`)
 
   console.log('[smoke] Production dashboard recovery passed: revenue example rendered 720,000.')
-  console.log(`[smoke] Screenshot saved: ${screenshotPath}`)
+  console.log(`[smoke] Screenshot saved: ${screenshotDisplayPath}`)
   console.log('[smoke] Browser console/page errors and HTTP 5xx: none.')
 } finally {
   try {
