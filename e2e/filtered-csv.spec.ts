@@ -54,13 +54,16 @@ test('按最近 7 天和渠道筛选销售记录，下载并核对明细 CSV', a
   expect(browserErrors).toEqual([])
 })
 
-test('指标详情时间序列 CSV 按本期导出样例观测', async ({ page }) => {
-  const browserErrors = monitorBrowserErrors(page)
+async function openRevenueMetricDetail(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-14T12:00:00Z'))
   await page.goto('/')
   await page.getByTestId('scenario-revenue-example').click()
   await page.getByTestId('metric-detail-open-metric-revenue').click()
+}
 
+test('指标详情时间序列 CSV 按所选周期导出样例观测', async ({ page }) => {
+  const browserErrors = monitorBrowserErrors(page)
+  await openRevenueMetricDetail(page)
   const dialog = page.getByTestId('metric-detail-dialog')
   const currentStart = dialog.getByTestId('comparison-current-start')
   const currentEnd = dialog.getByTestId('comparison-current-end')
@@ -90,6 +93,25 @@ test('指标详情时间序列 CSV 按本期导出样例观测', async ({ page }
   await dialog.getByTestId('comparison-previous-end').fill('2026-10-01')
   await expect(dialog.getByTestId('comparison-previous-period')).toHaveText('2026-10-01 至 2026-10-01')
   await expectDownload(filteredFilename, filteredRows)
+
+  expect(browserErrors).toEqual([])
+})
+
+test('指标详情时间序列 CSV 按单日导出并拒绝空范围', async ({ page }) => {
+  const browserErrors = monitorBrowserErrors(page)
+  await openRevenueMetricDetail(page)
+  const dialog = page.getByTestId('metric-detail-dialog')
+  const currentStart = dialog.getByTestId('comparison-current-start')
+  const currentEnd = dialog.getByTestId('comparison-current-end')
+  const exportButton = dialog.getByTestId('metric-detail-export-csv')
+  const observations = dialog.getByRole('region', { name: '指标观测历史' }).locator('tbody tr')
+
+  async function expectDownload(filename: string, rows: string[]) {
+    const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()])
+    expect(download.suggestedFilename()).toBe(filename)
+    const bytes = await readFile(await download.path())
+    expect(bytes).toEqual(Buffer.from(['\uFEFF日期,指标值', ...rows].join('\r\n'), 'utf8'))
+  }
 
   await currentEnd.fill('2026-12-14')
   await currentStart.fill('2026-12-14')
