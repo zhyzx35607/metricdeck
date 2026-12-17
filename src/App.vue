@@ -672,7 +672,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeMount, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AlertFeedTicker from './components/charts/AlertFeedTicker.vue'
 import SankeyFlowChart from './components/charts/SankeyFlowChart.vue'
 import RadarBenchmarkChart from './components/charts/RadarBenchmarkChart.vue'
@@ -2363,8 +2363,8 @@ function keyboard(event: KeyboardEvent) {
   if (event.key.toLowerCase() === 'e' && !help.value?.open && !drawerOpen.value && !businessEventDialog.value?.open && !metricDetailDialog.value?.open) editMode.value = !editMode.value
   if (event.key === 'Escape' && !help.value?.open) drawerOpen.value = false
 }
+onBeforeMount(restoreDashboardViewFromUrl)
 onMounted(() => {
-  restoreDashboardViewFromUrl()
   window.addEventListener('keydown', keyboard)
   window.addEventListener('hashchange', syncDashboardShareRoute)
   window.addEventListener('popstate', syncDashboardShareRoute)
