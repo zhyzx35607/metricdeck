@@ -261,7 +261,7 @@
           />
 
           <div class="derived-metrics-container">
-            <div v-if="!cardPresentationMode" class="derived-metrics-toolbar" data-testid="derived-date-filter">
+            <div v-if="!cardPresentationMode && hasDatedObservations" class="derived-metrics-toolbar" data-testid="derived-date-filter">
               <span>趋势日期范围</span>
               <label>开始日期<input
                 type="date"
@@ -846,6 +846,9 @@ const dashboardPeriodComparisonOpen = ref(false)
 const dashboardViewLinkMessage = ref('')
 const dashboardViewLinkBusy = ref(false)
 const hasDerivedDateRange = computed(() => Boolean(activeDerivedDateRange.value.startDate || activeDerivedDateRange.value.endDate))
+const hasDatedObservations = computed(() => withoutDerivedMetrics(dataset.value).kpis.some(metric =>
+  metric.observations?.some(({ date }) => isValidDateInput(date))
+))
 const filteredSourceDataset = computed(() => {
   const source = withoutDerivedMetrics(dataset.value)
   if (!hasDerivedDateRange.value) return source
