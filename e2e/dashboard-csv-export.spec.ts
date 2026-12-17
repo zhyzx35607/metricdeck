@@ -35,7 +35,7 @@ test('dashboard-csv-export downloads current filtered KPI and derived observatio
 
   await expect(exportButton).toBeEnabled()
   const [kpiDownload] = await Promise.all([page.waitForEvent('download'), exportButton.click()])
-  expect(kpiDownload.suggestedFilename()).toBe('metricdeck-revenue-example-2026-10-01_2026-10-31.csv')
+  expect(kpiDownload.suggestedFilename()).toBe('metricdeck-Northstar-收入与成本目标-2026-10-01_2026-10-31.csv')
   const kpiCsv = (await readFile(await kpiDownload.path())).toString('utf8')
   expect(kpiCsv.startsWith('\uFEFF日期,指标,指标值,单位\r\n')).toBe(true)
   const kpiRows = kpiCsv.slice(1).split('\r\n').slice(1)
@@ -49,6 +49,30 @@ test('dashboard-csv-export downloads current filtered KPI and derived observatio
     '2026-10-31,季度收入,280000,$',
     '2026-10-31,季度访客,33333,人'
   ].sort())
+  expect(kpiRows).toEqual([
+    '2026-10-01,季度订单,0,单',
+    '2026-10-01,季度访客,0,人',
+    '2026-10-01,季度收入,0,$',
+    '2026-10-12,平均订单金额,86,$ / 单',
+    '2026-10-31,季度订单,3050,单',
+    '2026-10-31,季度访客,33333,人',
+    '2026-10-31,季度收入,280000,$'
+  ])
+
+  const sortControl = page.getByTestId('dashboard-csv-sort')
+  await sortControl.selectOption('date-desc')
+  const [descendingDownload] = await Promise.all([page.waitForEvent('download'), exportButton.click()])
+  const descendingRows = (await readFile(await descendingDownload.path())).toString('utf8').slice(1).split('\r\n').slice(1)
+  expect(descendingRows).toEqual([
+    '2026-10-31,季度订单,3050,单',
+    '2026-10-31,季度访客,33333,人',
+    '2026-10-31,季度收入,280000,$',
+    '2026-10-12,平均订单金额,86,$ / 单',
+    '2026-10-01,季度订单,0,单',
+    '2026-10-01,季度访客,0,人',
+    '2026-10-01,季度收入,0,$'
+  ])
+  await sortControl.selectOption('date-asc')
 
   await page.getByTestId('formula-builder-open').click()
   await page.getByTestId('formula-label').fill('Revenue, "per order"')
@@ -72,7 +96,7 @@ test('dashboard-csv-export downloads current filtered KPI and derived observatio
 
   await expect(exportButton).toBeEnabled()
   const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()])
-  expect(download.suggestedFilename()).toBe('metricdeck-revenue-example-2026-10-01_2026-10-31.csv')
+  expect(download.suggestedFilename()).toBe('metricdeck-Northstar-收入与成本目标-2026-10-01_2026-10-31.csv')
 
   const csv = (await readFile(await download.path())).toString('utf8')
   expect(csv.startsWith('\uFEFF日期,指标,指标值,单位\r\n')).toBe(true)
@@ -95,6 +119,17 @@ test('dashboard-csv-export downloads current filtered KPI and derived observatio
     '2026-10-31,季度收入,280000,$',
     '2026-10-31,季度访客,33333,人'
   ].sort())
+  expect(rows.slice(0, 8)).toEqual([
+    '2026-10-01,季度订单,0,单',
+    '2026-10-01,季度访客,0,人',
+    '2026-10-01,季度收入,0,$',
+    '2026-10-01,"Revenue, ""per order""",,$',
+    '2026-10-12,平均订单金额,86,$ / 单',
+    '2026-10-31,季度订单,3050,单',
+    '2026-10-31,季度访客,33333,人',
+    '2026-10-31,季度收入,280000,$'
+  ])
+  expect(rows[8]).toMatch(/2026-10-31,"Revenue, ""per order""",91\.8\d*,\$/)
 
   await page.getByTestId('derived-date-start').fill('2026-12-11')
   await page.getByTestId('derived-date-end').fill('2026-12-15')
@@ -125,4 +160,55 @@ test('dashboard-csv-export downloads current filtered KPI and derived observatio
   await expect(ordersValue).toHaveText('8,000')
   await expect(scorecard.locator('.derived-metric-value')).toContainText('90.00')
   expect(browserErrors).toEqual([])
+})
+
+test('dashboard-csv-export restores a shared filtered view before its first export', async ({ page, browser }) => {
+  test.setTimeout(90_000)
+  const browserErrors = monitorBrowserErrors(page)
+  await page.clock.setFixedTime(new Date('2026-12-10T12:00:00Z'))
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await page.getByTestId('scenario-revenue-example').click()
+  await page.getByTestId('derived-date-start').fill('2026-10-01')
+  await page.getByTestId('derived-date-end').fill('2026-10-31')
+
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.getByTestId('dashboard-copy-view-link').click()
+  await expect(page.getByTestId('dashboard-copy-view-status')).toHaveText('视图链接已复制。')
+  const sharedUrl = await page.evaluate(() => navigator.clipboard.readText())
+  const sharedView = new URL(sharedUrl)
+  expect(sharedView.searchParams.get('scenario')).toBe('revenue-example')
+  expect(sharedView.searchParams.get('startDate')).toBe('2026-10-01')
+  expect(sharedView.searchParams.get('endDate')).toBe('2026-10-31')
+
+  const recipientContext = await browser.newContext()
+  try {
+    const recipient = await recipientContext.newPage()
+    const recipientErrors = monitorBrowserErrors(recipient)
+    await recipient.clock.setFixedTime(new Date('2026-12-10T12:00:00Z'))
+    await recipient.goto(sharedUrl, { waitUntil: 'domcontentloaded' })
+
+    const startDate = recipient.getByTestId('derived-date-start')
+    const endDate = recipient.getByTestId('derived-date-end')
+    const exportButton = recipient.getByTestId('dashboard-csv-export')
+    await expect(startDate).toHaveValue('2026-10-01')
+    await expect(endDate).toHaveValue('2026-10-31')
+    await expect(exportButton).toBeEnabled()
+
+    const [download] = await Promise.all([recipient.waitForEvent('download'), exportButton.click()])
+    expect(download.suggestedFilename()).toBe('metricdeck-Northstar-收入与成本目标-2026-10-01_2026-10-31.csv')
+    const csv = (await readFile(await download.path())).toString('utf8')
+    expect(csv.startsWith('\uFEFF日期,指标,指标值,单位\r\n')).toBe(true)
+    expect(csv.slice(1).split('\r\n').slice(1)).toEqual([
+      '2026-10-01,季度订单,0,单',
+      '2026-10-01,季度访客,0,人',
+      '2026-10-01,季度收入,0,$',
+      '2026-10-12,平均订单金额,86,$ / 单',
+      '2026-10-31,季度订单,3050,单',
+      '2026-10-31,季度访客,33333,人',
+      '2026-10-31,季度收入,280000,$'
+    ])
+    expect([...browserErrors, ...recipientErrors]).toEqual([])
+  } finally {
+    await recipientContext.close()
+  }
 })
