@@ -30,6 +30,15 @@ function hasVectorStroke(svg: string, expectedColor: string, expectedWidth: numb
 
 test('从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印 PDF', async ({ page }, testInfo) => {
   test.setTimeout(150_000)
+  const runtimeErrors: string[] = []
+  page.on('console', message => {
+    if (message.type() === 'error') runtimeErrors.push(`console.error: ${message.text()}`)
+  })
+  page.on('pageerror', error => runtimeErrors.push(`pageerror: ${error.message}`))
+  page.on('response', response => {
+    if (response.status() >= 500) runtimeErrors.push(`HTTP ${response.status()}: ${response.url()}`)
+  })
+
   await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 60_000 })
   await page.locator('.deck-main-title').waitFor()
 
@@ -116,7 +125,13 @@ test('从工作台创建仪表盘，应用日期与提醒筛选，导出所选�
   const chartDescription = '测试说明：本报告使用当前筛选下的电网负载趋势数据。'
   await reportTrend.getByRole('textbox', { name: '电网负载 图表说明' }).fill(chartDescription)
 
+  await page.evaluate(() => {
+    window.addEventListener('beforeprint', () => {
+      document.documentElement.dataset.pdfPrintStarted = 'true'
+    }, { once: true })
+  })
   await page.getByTestId('dashboard-pdf-print').click()
+  await expect(page.locator('html')).toHaveAttribute('data-pdf-print-started', 'true')
   const pdfPath = testInfo.outputPath('示例园区能源指标报告.pdf')
   await page.pdf({ path: pdfPath, format: 'A4', printBackground: true })
   const pdf = await readFile(pdfPath)
@@ -142,4 +157,14 @@ test('从工作台创建仪表盘，应用日期与提醒筛选，导出所选�
   expect(vectorResult.status, vectorResult.stderr).toBe(0)
   const vectorSvg = await readFile(vectorBase, 'utf8')
   expect(hasVectorStroke(vectorSvg, trendStroke, trendStrokeWidth)).toBe(true)
+  expect(runtimeErrors, 'PDF 导出期间的浏览器运行错误').toEqual([])
+
+  console.log(JSON.stringify({
+    pdfPath,
+    pages: Number(pdfInfo.stdout.match(/Pages:\s*([1-9]\d*)/)?.[1]),
+    bytes: pdf.byteLength,
+    textVerified: true,
+    vectorVerified: true,
+    runtimeErrors: runtimeErrors.length
+  }, null, 2))
 })

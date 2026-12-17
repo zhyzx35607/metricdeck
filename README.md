@@ -12,7 +12,7 @@ MetricDeck 是一个使用 Vue 3 和 TypeScript 构建的经营分析工作台�
 - 设置周期目标和趋势目标线，标注业务事件，并按地区、渠道等维度拆解指标变化。
 - 为指标设置上下限阈值，在指标卡和趋势图中查看越界状态，并随当前筛选更新。
 - 在指标详情设置本周或本月目标，并在仪表盘查看目标进度、达成状态和差距。
-- 保存筛选预设、分析视图和会议备注，下载当前看板观测、筛选明细、趋势数据或指标详情时间序列 CSV，导出可离线查看的 HTML 报告。
+- 保存筛选预设、分析视图和会议备注，下载当前看板观测、筛选明细、趋势数据或指标详情时间序列 CSV，导出可离线查看的 HTML 报告或所选图表的打印版 PDF 报告。
 - 保存当前仪表盘的本地指标快照，并比较最近两次存档；也可创建只读分享快照，让他人查看创建时的指标和图表。
 
 导入的 CSV 在浏览器中读取。筛选预设、保存的视图、本地指标快照和分享链接管理信息保存在当前浏览器中。只读分享快照保存在提供分享 API 的服务端；任何获得链接的人都可以查看快照，请勿分享敏感数据。
@@ -96,6 +96,14 @@ node scripts/smoke_dashboard_threshold_highlights.mjs
 CSV 表头为 `日期,指标,指标值,单位`，每行是一项指标的一条日期观测，可在导出按钮旁选择日期升序或降序；同一天内仍按指标名称排序。指标值使用原始数值，不含千位分隔符或单位；单位单独成列，缺失或非有限数值留空，不补为 0。无效日期会被跳过，仅有卡片当前值而没有日期观测的指标不会生成导出行。
 
 这与“CSV 指标分析”中的“下载筛选明细 CSV”不同：后者导出导入文件的逐行明细，前者导出主仪表盘的指标观测。当前范围没有有效日期观测时，“导出看板 CSV”会禁用，并显示调整日期或清除筛选的提示，不会下载空报表。点击“清除筛选”可恢复完整日期范围，有有效观测时即可重新导出。
+
+## 导出主仪表盘 PDF 报告
+
+1. 在主仪表盘选择业务场景，按需调整日期范围和图表，再点击顶部工具栏的“导出 PDF 报告”。
+2. 在“报告图表”中勾选至少一个要放入报告的图表，按需在预览中编辑“图表说明”。
+3. 点击“打印 / 另存为 PDF”，在浏览器的打印窗口中选择“另存为 PDF”并保存。
+
+报告记录打开导出窗口时的仪表盘标题、日期范围和指标名称，并保留所选图表当时的显示内容。可用下方的 [PDF 报告烟测](#pdf-报告烟测)验证导出结果。
 
 ## 查看趋势点观测明细
 
@@ -369,6 +377,7 @@ npm run smoke:change-drivers # 验证变化来源拆解和分组明细
 npm run smoke:metric-detail-csv # 验证指标详情日期筛选和 CSV 导出
 npm run smoke:chart-drilldown # 验证趋势点观测明细、筛选继承、关闭和无匹配提示
 node scripts/smoke_dashboard_csv_export.mjs # 验证初始 KPI 与派生指标筛选真实下载、完整行集合、空态提示且无下载、清除恢复
+npm run smoke:dashboard-pdf # 构建并验证主仪表盘 PDF 报告
 npm run smoke:business-events # 验证业务事件创建、图表标记和本地持久化
 npm test -- tests/dashboard-snapshot-history.spec.ts # 验证本地快照保存、删除和指标对比
 npm run smoke:compare-periods # 验证指标详情周期对比和日期联动
@@ -391,6 +400,21 @@ METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-compariso
 ```
 
 指标详情周期比较的回归样例固定使用 `revenue-example`，将收入观测替换为 2026-02-01 的 4、2026-02-02 的空值、2026-02-03 的 6，以及 2026-03-08 的 10 和 2026-03-09 的 20。实跑先选择本期 2026-03-08 至 2026-03-09、上期 2026-02-01 至 2026-02-03，核对两期为 30 单和 10 单、差额 +20 单、变化 +200%；再把本期改为 2026-04-01 至 2026-04-02，核对“暂无数据”和“本期暂无数据，无法计算变化比例。”提示。仪表盘周期比较也有状态提示，因此详情断言限定在“本期与上期对比”面板内，避免跨面板定位歧义。成功浏览器截图保存在 `artifacts/ci-50013773950/metric-detail-period-comparison-values.png` 和 `artifacts/ci-50013773950/metric-detail-period-comparison-no-data.png`。
+
+### PDF 报告烟测
+
+安装项目依赖后，确保本机有可用的 Chromium、支持中文的字体，以及 Poppler 的 `pdfinfo`、`pdftotext` 和 `pdftocairo`。在 Ubuntu 上可安装 `fonts-noto-cjk` 和 `poppler-utils`。已有 Playwright 浏览器缓存时，沿用 `PLAYWRIGHT_BROWSERS_PATH`；已有独立 Chromium 时，可设置 `METRICDECK_CHROMIUM_PATH`，无需重复安装浏览器。仅在尚未准备浏览器时运行 `npx playwright install --with-deps chromium`。
+
+运行 `npm run smoke:dashboard-pdf` 会构建应用，再启动预览服务执行烟测。也可在项目目录中按顺序运行以下命令。
+
+```bash
+npm run build
+node scripts/smoke_dashboard_pdf_export.mjs
+```
+
+烟测使用随机本地端口启动生产预览服务，在 Chromium 中完成工作台创建、日期与提醒筛选、图表选择和说明编辑，并确认真实打印按钮触发打印事件。生成 PDF 后核对文件头、页数、中文报告文字和趋势线的矢量输出，同时要求浏览器错误与 HTTP 5xx 为零。结束时自动停止服务。
+
+脚本会打印本次运行的产物目录，默认在系统临时目录（遵循 `TMPDIR`）下创建 `metricdeck-dashboard-pdf-*` 子目录。可用 `METRICDECK_SMOKE_ARTIFACT_DIR` 指定上级目录。产物包含 `playwright-report.json`，生成的 PDF 和 SVG 位于 `test-results/` 下；终端同时输出 PDF 页数、字节数和验证结果。
 
 ## 许可证
 
