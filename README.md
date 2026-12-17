@@ -359,6 +359,8 @@ METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/period-comparison.spec.ts
 METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts
 ```
 
+指标详情周期比较的回归样例固定使用 `revenue-example`，将收入观测替换为 2026-02-01 的 4、2026-02-02 的空值、2026-02-03 的 6，以及 2026-03-08 的 10 和 2026-03-09 的 20。实跑先选择本期 2026-03-08 至 2026-03-09、上期 2026-02-01 至 2026-02-03，核对两期为 30 单和 10 单、差额 +20 单、变化 +200%；再把本期改为 2026-04-01 至 2026-04-02，核对“暂无数据”和“本期暂无数据，无法计算变化比例。”提示。仪表盘周期比较也有状态提示，因此详情断言限定在“本期与上期对比”面板内，避免跨面板定位歧义。成功浏览器截图保存在 `artifacts/ci-50013773950/metric-detail-period-comparison-values.png` 和 `artifacts/ci-50013773950/metric-detail-period-comparison-no-data.png`。
+
 ## 许可证
 
 [MIT](./LICENSE)
