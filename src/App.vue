@@ -27,7 +27,7 @@
       @fullscreen-change="handleFullscreenChange"
     >
       <template #default>
-        <main ref="cockpitDomRef" class="cockpit-canvas" :class="{ 'has-metric-goals': activeGoalsOnDataset.length > 0, 'is-presentation': isPresentationActive, 'is-card-presentation': cardPresentationMode }" data-testid="dashboard-cockpit">
+        <main ref="cockpitDomRef" class="cockpit-canvas" :class="{ 'has-metric-goals': activeGoalsOnDataset.length > 0, 'has-period-comparison': dashboardPeriodComparisonOpen && !isPresentationActive, 'is-presentation': isPresentationActive, 'is-card-presentation': cardPresentationMode }" data-testid="dashboard-cockpit">
           <!-- Top Executive Masthead -->
           <header class="cockpit-topbar">
             <div class="brand-cluster">
@@ -130,6 +130,17 @@
                 @click="dashboardComparisonOpen = true"
               >
                 比较仪表盘
+              </button>
+
+              <button
+                type="button"
+                class="ctrl-btn"
+                data-testid="dashboard-period-comparison-toggle"
+                :aria-expanded="dashboardPeriodComparisonOpen"
+                aria-controls="dashboard-period-comparison"
+                @click="dashboardPeriodComparisonOpen = !dashboardPeriodComparisonOpen"
+              >
+                {{ dashboardPeriodComparisonOpen ? '隐藏周期对比' : '看板周期对比' }}
               </button>
 
               <button type="button" class="ctrl-btn" data-testid="dashboard-pdf-export-open" @click="openPdfExport">
@@ -311,6 +322,14 @@
               </div>
             </article>
           </section>
+
+          <DashboardPeriodComparison
+            v-show="dashboardPeriodComparisonOpen && !isPresentationActive"
+            :dashboard-id="String(dataset.id)"
+            :metrics="dataset.kpis"
+            :current-range="activeDerivedDateRange"
+            @update:current-range="updateDerivedDateRangeValue"
+          />
 
           <KeepAlive>
             <LayoutEditor :key="String(dataset.id)" ref="layoutEditor" :editing="editMode" :scenario="String(dataset.id)">
@@ -664,6 +683,7 @@ import LiveStudioDrawer from './components/studio/LiveStudioDrawer.vue'
 import MetricAlertCenter from './features/metric-alerts/MetricAlertCenter.vue'
 import CsvScorecards from './features/csv-scorecards/CsvScorecards.vue'
 import DashboardComparison from './features/dashboard-comparison/DashboardComparison.vue'
+import DashboardPeriodComparison from './features/period-comparison/DashboardPeriodComparison.vue'
 import MetricGoalPanel from './features/metric-goals/ui/MetricGoalPanel.vue'
 import MetricGoalCard from './features/metric-goals/ui/MetricGoalCard.vue'
 import { buildMetricTimeSeriesCsv } from './features/metric-detail/export'
@@ -810,6 +830,7 @@ const savedTrendGoals = loadTrendGoalConfigs()
 const dataset = ref<DashboardDataset>(withDerivedMetrics(restoreTrendGoal(restoreBusinessEvents(loadBusinessEventDashboard())), derivedMetricDefinitions.value))
 const activeScenario = ref<ScenarioId>(scenarioIdFor(dataset.value))
 const activeDerivedDateRange = computed(() => derivedDateRanges.value[String(dataset.value.id)] ?? emptyDerivedDateRange)
+const dashboardPeriodComparisonOpen = ref(false)
 const dashboardViewLinkMessage = ref('')
 const dashboardViewLinkBusy = ref(false)
 const hasDerivedDateRange = computed(() => Boolean(activeDerivedDateRange.value.startDate || activeDerivedDateRange.value.endDate))
@@ -2360,6 +2381,20 @@ onBeforeUnmount(() => {
 
 .cockpit-canvas.has-metric-goals {
   grid-template-rows: 68px 184px 88px auto minmax(0, 1fr);
+}
+
+.cockpit-canvas.has-period-comparison {
+  grid-template-rows: 68px 132px 88px;
+  grid-auto-rows: max-content;
+  overflow-y: auto;
+}
+
+.cockpit-canvas.has-period-comparison.has-metric-goals {
+  grid-template-rows: 68px 184px 88px;
+}
+
+.cockpit-canvas.has-period-comparison :deep(.layout-editor) {
+  min-height: 480px;
 }
 
 .cockpit-canvas.is-card-presentation {

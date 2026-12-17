@@ -39,6 +39,9 @@ test('指标详情允许独立选择对比周期并提示本期无数据', async
   await expect(page.getByTestId('comparison-previous-coverage-days')).toHaveText('已记录 3 / 3 天')
   await expect(page.getByTestId('comparison-previous-coverage-values')).toHaveText('有效值 2 条 · 缺失值 1 条')
   await expect(page.getByTestId('comparison-coverage-note')).toHaveText('已记录天数按日期去重；未记录日期不计为缺失值。')
+  await page.getByTestId('metric-comparison-panel').screenshot({
+    path: 'artifacts/ci-50013773950/metric-detail-period-comparison-values.png'
+  })
 
   await page.reload()
   await page.getByTestId('metric-detail-open-metric-revenue').click()
@@ -50,10 +53,13 @@ test('指标详情允许独立选择对比周期并提示本期无数据', async
 
   await expect(page.getByTestId('comparison-current-value')).toHaveText('暂无数据')
   await expect(page.getByTestId('comparison-previous-value')).toHaveText('10 单')
-  await expect(page.getByTestId('comparison-status')).toHaveText('本期暂无数据，无法计算变化比例。')
+  await expect(page.getByTestId('metric-comparison-panel').getByTestId('comparison-status')).toHaveText('本期暂无数据，无法计算变化比例。')
   await expect(page.getByTestId('comparison-current-coverage-days')).toHaveText('已记录 0 / 2 天')
   await expect(page.getByTestId('comparison-current-coverage-values')).toHaveText('有效值 0 条 · 缺失值 0 条')
   await expect(page.getByTestId('comparison-previous-period')).toHaveText('2026-02-01 至 2026-02-03')
+  await page.getByTestId('metric-comparison-panel').screenshot({
+    path: 'artifacts/ci-50013773950/metric-detail-period-comparison-no-data.png'
+  })
 
   await page.getByTestId('comparison-previous-reset').click()
   await expect(page.getByTestId('comparison-previous-start')).toHaveValue('2026-03-30')

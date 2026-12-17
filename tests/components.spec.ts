@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import App from '../src/App.vue'
 import AlertFeedTicker from '../src/components/charts/AlertFeedTicker.vue'
 import DonutRoseChart from '../src/components/charts/DonutRoseChart.vue'
@@ -20,6 +20,45 @@ describe('MetricDeck visualization components', () => {
     })
     expect(wrapper.get('[data-testid="kpi-display-value"]').text()).toBe('3,420')
     expect(wrapper.get('[data-testid="kpi-delta-badge"]').classes()).toContain('is-favorable')
+  })
+
+  it('cancels a pending KPI animation when a date range temporarily has no value', async () => {
+    const metric = { ...sample.kpis[0]!, value: 720000, decimals: 0 }
+    const wrapper = mount(KpiTickerCard, { props: { metric } })
+    const frames = new Map<number, FrameRequestCallback>()
+    let nextFrameId = 0
+    const cancelFrame = vi.fn((id: number) => frames.delete(id))
+
+    try {
+      vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+        const id = ++nextFrameId
+        frames.set(id, callback)
+        return id
+      })
+      vi.stubGlobal('cancelAnimationFrame', cancelFrame)
+
+      await wrapper.setProps({ metric: { ...metric, value: 640000 } })
+      expect(frames.size).toBe(1)
+      const animationFrameId = frames.keys().next().value
+
+      await wrapper.setProps({ metric: { ...metric, value: null } })
+      expect(wrapper.get('[data-testid="kpi-display-value"]').text()).toBe('—')
+      const pendingFramesAfterMissingValue = frames.size
+
+      await wrapper.setProps({ metric })
+      for (const [id, callback] of [...frames]) {
+        frames.delete(id)
+        callback(performance.now() + 1000)
+      }
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.get('[data-testid="kpi-display-value"]').text()).toBe('720,000')
+      expect(cancelFrame).toHaveBeenCalledWith(animationFrameId)
+      expect(pendingFramesAfterMissingValue).toBe(0)
+    } finally {
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('shows each saved week and month goal using the supplied as-of data', () => {

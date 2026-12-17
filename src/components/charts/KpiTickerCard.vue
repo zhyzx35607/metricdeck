@@ -159,7 +159,6 @@ function animateValue(from: number, to: number): void {
     displayNumber.value = to
     return
   }
-  if (rafHandle !== null) cancelAnimationFrame(rafHandle)
 
   const duration = 460
   const start = performance.now()
@@ -183,6 +182,10 @@ function animateValue(from: number, to: number): void {
 watch(
   () => props.metric.value,
   (next, prev) => {
+    if (rafHandle !== null) {
+      cancelAnimationFrame(rafHandle)
+      rafHandle = null
+    }
     if (next === null) displayNumber.value = Number.NaN
     else animateValue(prev ?? next, next)
   }
