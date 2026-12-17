@@ -53,6 +53,17 @@ afterEach(() => {
 })
 
 describe('main dashboard view links', () => {
+  it('applies shared filters before the first dashboard render', () => {
+    window.history.replaceState(null, '', `/${sharedQuery}`)
+    dashboard = mount(App, { global: { stubs: { Teleport: true } } })
+
+    expect(dashboard.get('.deck-main-title').text()).toBe('Northstar 收入与成本目标')
+    expect((dashboard.get('[data-testid="derived-date-start"]').element as HTMLInputElement).value).toBe(sharedRange.startDate)
+    expect((dashboard.get('[data-testid="derived-date-end"]').element as HTMLInputElement).value).toBe(sharedRange.endDate)
+    expect(dashboard.get('[data-testid="spark-trend-chart"] .panel-title').text()).toBe('季度访客趋势')
+    assertRevenuePerOrder(dashboard, '91.43', '季度收入 640,000 ÷ 季度订单 7,000')
+  })
+
   it('restores scenario, dates, and focused metric over persisted state and after remount', async () => {
     let wrapper = await mountDashboard(sharedQuery)
 
