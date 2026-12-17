@@ -60,6 +60,7 @@ test('旧版数值预警与严重阈值仍可独立配置', async ({ page }) => 
 })
 
 test('收入阈值支持边界判断、按日期查看上下限触发、删除及保存后重开', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-14T12:00:00Z'))
   await page.goto('/')
   await page.getByTestId('scenario-revenue-example').click()
   await openThresholdSettings(page)
@@ -67,9 +68,10 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   const lower = page.getByTestId('threshold-lower-metric-revenue')
   const upper = page.getByTestId('threshold-upper-metric-revenue')
   const alertItem = page.getByTestId('metric-alert-item-metric-revenue')
+  const chartRegion = page.getByTestId('metric-alert-chart-region')
   const triggerPoints = page.getByTestId(/^threshold-trigger-metric-revenue-/)
   const triggeredPoint = triggerPoints.last()
-  const latestRevenueDate = new Date().toISOString().slice(0, 10)
+  const latestRevenueDate = '2026-12-14'
   const latestTriggerPoints = page.locator(`[data-testid^="threshold-trigger-metric-revenue-"][aria-label^="${latestRevenueDate}"]`)
   const revenueRuleType = page.getByLabel('季度收入 阈值规则')
   const legacyWarning = page.getByTestId('threshold-warning-metric-revenue')
@@ -82,6 +84,7 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   await expect(page.getByTestId('metric-alert-observation-value-metric-revenue')).toContainText('720,000')
   await expect(alertItem).toContainText(latestRevenueDate)
   await alertItem.click()
+  await expect(chartRegion).toHaveAttribute('data-state', 'warning')
   await expect(triggeredPoint).toBeVisible()
   await expect(triggeredPoint).toHaveAttribute('aria-label', upperTriggerDescription)
 
@@ -108,6 +111,7 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
 
   await lower.fill('720000')
   await expect(alertItem).toHaveCount(0)
+  await expect(chartRegion).toHaveAttribute('data-state', 'healthy')
   await expect(latestTriggerPoints).toHaveCount(0)
   await expect(triggerPoints).not.toHaveCount(0)
 
@@ -118,6 +122,7 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   await expect(alertItem).toContainText('高于上限')
   await alertItem.click()
   await expect(page.getByTestId('spark-trend-chart')).toContainText('季度收入')
+  await expect(chartRegion).toHaveAttribute('data-state', 'warning')
   await expect(triggeredPoint).toBeVisible()
   await expect(triggeredPoint).toHaveAttribute('aria-label', upperTriggerDescription)
 
@@ -132,6 +137,7 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   await expect(latestTriggerPoints).toHaveCount(0)
   await lower.fill('730000')
   await expect(alertItem).toContainText('低于下限')
+  await expect(chartRegion).toHaveAttribute('data-state', 'warning')
   await expect(triggeredPoint).toBeVisible()
   await expect(triggeredPoint).toHaveAttribute('aria-label', new RegExp(`${latestRevenueDate}.*720,000.*730,000`))
 
@@ -139,6 +145,7 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   await expect(lower).toHaveCount(0)
   await expect(upper).toHaveCount(0)
   await expect(alertItem).toHaveCount(0)
+  await expect(chartRegion).toHaveAttribute('data-state', 'healthy')
   await expect(triggerPoints).toHaveCount(0)
 
   await page.getByTestId('threshold-add-metric-revenue').click()
@@ -164,6 +171,7 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
 
   await alertItem.click()
   await expect(page.getByTestId('spark-trend-chart')).toContainText('季度收入')
+  await expect(chartRegion).toHaveAttribute('data-state', 'warning')
   await expect(triggeredPoint).toBeVisible()
   await expect(triggeredPoint).toHaveAttribute('aria-label', upperTriggerDescription)
 
@@ -171,6 +179,49 @@ test('收入阈值支持边界判断、按日期查看上下限触发、删除�
   await lower.fill('')
   await upper.fill('')
   await expect(alertItem).toHaveCount(0)
+  await expect(chartRegion).toHaveAttribute('data-state', 'healthy')
   await expect(triggerPoints).toHaveCount(0)
   await expect(page.getByTestId('metric-alert-summary')).toContainText('所有指标状态正常')
+})
+
+test('日期筛选和重置会同步更新指标卡、异常摘要和趋势越界标记', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-14T12:00:00Z'))
+  await page.goto('/')
+  await page.getByTestId('scenario-revenue-example').click()
+  await openThresholdSettings(page)
+  const deleteRule = page.getByTestId(/^threshold-delete-/)
+  while (await deleteRule.count()) await deleteRule.first().click()
+  await page.getByTestId('threshold-add-metric-revenue').click()
+  await page.getByTestId('threshold-upper-metric-revenue').fill('400000')
+  await closeThresholdSettings(page)
+
+  const alertItem = page.getByTestId('metric-alert-item-metric-revenue')
+  const status = page.getByTestId('metric-status-metric-revenue')
+  const summary = page.getByTestId('metric-alert-summary')
+  const value = page.locator('[data-testid="kpi-ticker-card"][data-metric-id="metric-revenue"]').getByTestId('kpi-display-value')
+  const chartRegion = page.getByTestId('metric-alert-chart-region')
+  const triggerPoints = page.getByTestId(/^threshold-trigger-metric-revenue-/)
+  await expect(status).toHaveText('警告')
+  await alertItem.click()
+  await expect(chartRegion).toHaveAttribute('data-state', 'warning')
+  await expect(triggerPoints.last()).toBeVisible()
+
+  await page.getByTestId('derived-date-start').fill('2026-10-01')
+  await page.getByTestId('derived-date-end').fill('2026-10-31')
+  await expect(value).toContainText('280,000')
+  await expect(status).toHaveText('正常')
+  await expect(alertItem).toHaveCount(0)
+  await expect(summary).toContainText('所有指标状态正常')
+  await expect(chartRegion).toHaveAttribute('data-state', 'healthy')
+  await expect(triggerPoints).toHaveCount(0)
+
+  await page.getByTestId('derived-date-clear').click()
+  await expect(value).toContainText('720,000')
+  await expect(status).toHaveText('警告')
+  await expect(alertItem).toContainText('高于上限')
+  await expect(page.getByTestId('metric-alert-date-metric-revenue')).toHaveText('2026-12-14')
+  await expect(page.getByTestId('metric-alert-observation-value-metric-revenue')).toContainText('720,000')
+  await expect(chartRegion).toHaveAttribute('data-state', 'warning')
+  await expect(triggerPoints.last()).toBeVisible()
+  await expect(triggerPoints.last()).toHaveAttribute('aria-label', /2026-12-14.*720,000.*400,000/)
 })

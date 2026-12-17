@@ -10,6 +10,7 @@ MetricDeck 是一个使用 Vue 3 和 TypeScript 构建的经营分析工作台�
 - 浏览不同业务场景的仪表盘，切换主题和布局，也可全屏或逐卡演示。
 - 在浏览器中导入 CSV，选择日期字段、数值指标和求和、计数或均值口径，查看趋势、日期区间对比、变化来源和透视表。
 - 设置周期目标和趋势目标线，标注业务事件，并按地区、渠道等维度拆解指标变化。
+- 为指标设置上下限阈值，在指标卡和趋势图中查看越界状态，并随当前筛选更新。
 - 在指标详情设置本周或本月目标，并在仪表盘查看目标进度、达成状态和差距。
 - 保存筛选预设、分析视图和会议备注，下载当前看板观测、筛选明细、趋势数据或指标详情时间序列 CSV，导出可离线查看的 HTML 报告。
 - 保存当前仪表盘的本地指标快照，并比较最近两次存档；也可创建只读分享快照，让他人查看创建时的指标和图表。
@@ -77,6 +78,16 @@ METRICDECK_SMOKE_ARTIFACT_DIR="${TMPDIR:-$(node -p 'require("node:os").tmpdir()'
 - `comparison-no-data.png`：本期 `2027-02-01` 至 `2027-02-28`、上期 `2027-01-01` 至 `2027-01-31`，两期均显示“暂无数据”，差额和变化比例为 `—`，并显示无数据原因。
 
 `npm run smoke:dashboard-period-compare` 会先构建应用，再运行 `scripts/smoke_dashboard_period_comparison.mjs` 验证主仪表盘周期对比，最后运行 `scripts/smoke_dashboard_period_compare.mjs` 验证指标详情分享链接及日期恢复。主仪表盘烟测固定浏览器时钟，并在打开对比面板后明确选择 `2026-11-01` 至 `2026-11-30`，再核对上表的样例数值。当前 `.github/workflows/ci.yml` 尚未自动调用这两个烟测；现有周期相关 E2E 包括 `e2e/period-comparison.spec.ts` 和 `e2e/metric-detail-period-comparison.spec.ts`。本地烟测通过不代表 GitHub Actions 全部通过，仍需查看对应提交的实际 CI 结果。
+
+## 指标上下限阈值
+
+在主仪表盘点击“配置阈值”，找到指标后点击“设置阈值”，可填写下限、上限或两者；已有规则可直接编辑，点击“删除”可移除该指标的阈值。设置和修改会立即生效，并保存在当前浏览器。低于下限或高于上限时，指标卡显示异常状态和原因，趋势图标记越界观测点；等于上下限时仍属于范围内。切换场景或调整当前筛选后，阈值状态、异常摘要和趋势提示会按当前结果更新。
+
+没有指标越过已配置的阈值时，仪表盘显示“所有指标状态正常 · 当前无阈值告警”，指标卡显示正常状态。以下烟测要求先运行 `npm run build`，然后检查收入上限告警、刷新后规则保留，以及日期范围筛选后指标卡和告警摘要恢复正常：
+
+```bash
+node scripts/smoke_dashboard_threshold_highlights.mjs
+```
 
 ## 导出主仪表盘当前筛选结果 CSV
 
@@ -350,6 +361,7 @@ npm test -- tests/dashboard-snapshot-history.spec.ts # 验证本地快照保存�
 npm run smoke:compare-periods # 验证指标详情周期对比和日期联动
 npm run smoke:dashboard-period-compare # 构建并验证主仪表盘周期对比及指标详情分享链接
 node scripts/smoke_dashboard_period_comparison.mjs # 先 npm run build；验证主仪表盘周期对比并保存数值及无数据截图
+node scripts/smoke_dashboard_threshold_highlights.mjs # 先 npm run build；验证收入上限告警、刷新后规则保留及日期筛选后告警恢复
 npm run smoke:date-period-comparison # 验证自定义周期范围、跨月计算和无数据提示
 npm run test:e2e -- e2e/period-comparison.spec.ts # 验证 CSV 并排周期比较和边界提示
 npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts # 验证指标详情自选周期比较
