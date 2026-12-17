@@ -963,14 +963,19 @@ const calendarTrendPoints = computed(() => dataset.value.trend.points.flatMap((p
   return isBusinessEventDate(date) ? [{ index, date }] : []
 }))
 const businessEventTrend = computed(() => {
+  const trend = dataset.value.trend
   const event = focusedBusinessEvent.value
-  if (!event) return dataset.value.trend
+  const points = event ? businessEventTrendWindow(trend.points, event.startDate, event.endDate) : trend.points
+  const { startDate, endDate } = activeDerivedDateRange.value
   return {
-    ...dataset.value.trend,
-    points: businessEventTrendWindow(dataset.value.trend.points, event.startDate, event.endDate)
+    ...trend,
+    points: hasDerivedDateRange.value ? points.filter(point => {
+      const date = point.timestamp.slice(0, 10)
+      return !isBusinessEventDate(date) || ((!startDate || date >= startDate) && (!endDate || date <= endDate))
+    }) : points
   }
 })
-const focusedIndependentMetric = computed(() => dataset.value.kpis.find(metric =>
+const focusedIndependentMetric = computed(() => derivedDatasetForRange.value.kpis.find(metric =>
   metric.id === focusedTrendMetricId.value && !businessEventMetrics.value.some(series => series.id === metric.id)
 ))
 const displayedTrend = computed<TrendSeriesConfig>(() => {
@@ -1518,7 +1523,7 @@ watch(() => dataset.value.kpis, (metrics) => {
 }, { deep: true, immediate: true })
 
 const metricAlertViews = computed<Record<string, { metricId: string; label: string; status: MetricAlertStatus; reason: string }>>(() => {
-  const metricsById = new Map(dataset.value.kpis.map(metric => [metric.id, metric]))
+  const metricsById = new Map(derivedDatasetForRange.value.kpis.map(metric => [metric.id, metric]))
   const ids = new Set([...metricsById.keys(), ...metricRules.value.map(rule => rule.metricId)])
   const views: Record<string, { metricId: string; label: string; status: MetricAlertStatus; reason: string }> = {}
   for (const metricId of ids) {
@@ -1541,7 +1546,7 @@ const metricAlertViews = computed<Record<string, { metricId: string; label: stri
 const activeAlerts = computed(() => Object.values(metricAlertViews.value)
   .filter(view => view.status !== 'healthy')
   .map(view => {
-    const metric = dataset.value.kpis.find(item => item.id === view.metricId)
+    const metric = derivedDatasetForRange.value.kpis.find(item => item.id === view.metricId)
     const latestObservation = metric?.observations
       ?.filter(observation => /^\d{4}-\d{2}-\d{2}/.test(observation.date))
       .sort((a, b) => a.date.localeCompare(b.date))
