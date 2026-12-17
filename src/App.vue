@@ -122,8 +122,22 @@
                   :title="dashboardCsvExport ? '导出当前日期范围内的 KPI 与派生指标观测' : '当前日期范围内没有可导出的有日期观测'"
                   @click="exportDashboardCsv"
                 >
-                  导出看板 CSV
+                  导出看板 CSV<span v-if="dashboardCsvExport">（{{ dashboardCsvExport.rowCount }} 条）</span>
                 </button>
+                <label class="dashboard-csv-sort-control">
+                  导出顺序
+                  <select v-model="dashboardCsvSort" data-testid="dashboard-csv-sort">
+                    <option value="date-asc">日期升序</option>
+                    <option value="date-desc">日期降序</option>
+                  </select>
+                </label>
+                <span
+                  v-if="dashboardCsvExportStatus"
+                  class="dashboard-csv-export-status"
+                  role="status"
+                  aria-live="polite"
+                  data-testid="dashboard-csv-export-status"
+                >{{ dashboardCsvExportStatus }}</span>
                 <span
                   v-if="!dashboardCsvExport"
                   id="dashboard-csv-export-empty"
@@ -998,7 +1012,10 @@ const displayedTrend = computed<TrendSeriesConfig>(() => {
 })
 const selectedMetric = computed(() => derivedDatasetForRange.value.kpis.find(metric => metric.id === selectedMetricId.value))
 const selectedMetricCsvExport = computed(() => buildMetricTimeSeriesCsv(selectedMetric.value, activeDerivedDateRange.value))
-const dashboardCsvExport = computed(() => buildDashboardObservationsCsv(derivedDatasetForRange.value.kpis))
+const dashboardCsvExportStatus = ref('')
+const dashboardCsvSort = ref<'date-asc' | 'date-desc'>('date-asc')
+const dashboardCsvExport = computed(() => buildDashboardObservationsCsv(derivedDatasetForRange.value.kpis, dashboardCsvSort.value))
+watch(dashboardCsvExport, () => { dashboardCsvExportStatus.value = '' })
 const selectedMetricFullHistory = computed(() => dataset.value.kpis.find(metric => metric.id === selectedMetricId.value))
 const selectedMetricHasDatedObservations = computed(() => selectedMetricFullHistory.value?.observations?.some(({ date }) => isValidDateInput(date)) ?? false)
 const metricComparisonPreviousRanges = ref<Record<string, MetricPeriodRange>>(loadMetricComparisonPreviousRanges())
@@ -2115,28 +2132,38 @@ function exportSelectedMetricCsv(): void {
 }
 
 function exportDashboardCsv(): void {
-  const csv = dashboardCsvExport.value
-  if (!csv) return
-  const dashboardId = String(dataset.value.id).replace(/[^\p{L}\p{N}_-]+/gu, '-') || 'dashboard'
+  const csvExport = dashboardCsvExport.value
+  if (!csvExport) return
+  const dashboardName = dataset.value.title.trim().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'dashboard'
   const { startDate, endDate } = activeDerivedDateRange.value
-  const filename = `metricdeck-${dashboardId}-${startDate || 'all'}_${endDate || 'all'}.csv`
-  triggerFileDownload(filename, csv, 'text/csv;charset=utf-8')
+  const filename = `metricdeck-${dashboardName}-${startDate || 'all'}_${endDate || 'all'}.csv`
+  triggerFileDownload(filename, csvExport.csv, 'text/csv;charset=utf-8')
+  dashboardCsvExportStatus.value = `已下载 ${csvExport.rowCount} 条看板观测记录。`
 }
 
-function buildDashboardObservationsCsv(metrics: KpiMetric[]): string | null {
+function buildDashboardObservationsCsv(metrics: KpiMetric[], sort: 'date-asc' | 'date-desc'): { csv: string; rowCount: number } | null {
   const rows = metrics.flatMap(metric => (metric.observations ?? [])
     .filter(({ date }) => isValidDateInput(date))
     .map(({ date, value }) => ({ date, metric: metric.label, value, unit: metric.unit })))
-    .sort((left, right) => left.date.localeCompare(right.date) || left.metric.localeCompare(right.metric, 'zh-CN'))
+    .sort((left, right) => (sort === 'date-asc' ? 1 : -1) * left.date.localeCompare(right.date) || left.metric.localeCompare(right.metric, 'zh-CN'))
 
   if (!rows.length) return null
 
   const csvRows = [
     ['日期', '指标', '指标值', '单位'],
-    ...rows.map(({ date, metric, value, unit }) => [date, metric, value !== null && Number.isFinite(value) ? String(value) : '', unit])
+    ...rows.map(({ date, metric, value, unit }) => [
+      escapeDashboardCsvTextField(date),
+      escapeDashboardCsvTextField(metric),
+      value !== null && Number.isFinite(value) ? String(value) : '',
+      escapeDashboardCsvTextField(unit)
+    ])
   ]
   const csv = csvRows.map(row => row.map(escapeDashboardCsvField).join(',')).join('\r\n')
-  return `\uFEFF${csv}`
+  return { csv: `\uFEFF${csv}`, rowCount: rows.length }
+}
+
+function escapeDashboardCsvTextField(value: string): string {
+  return /^[\s\uFEFF]*[=+\-@]/u.test(value) ? `'${value}` : value
 }
 
 function escapeDashboardCsvField(value: string): string {
@@ -2548,6 +2575,18 @@ onBeforeUnmount(() => {
   position: relative;
 }
 
+.dashboard-csv-sort-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.dashboard-csv-sort-control select {
+  max-width: 112px;
+}
+
 .view-link-status:not(:empty) {
   position: absolute;
   z-index: 20;
@@ -2564,6 +2603,21 @@ onBeforeUnmount(() => {
 }
 
 .dashboard-csv-export-empty {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  width: max-content;
+  max-width: 280px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-panel);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.dashboard-csv-export-status {
   position: absolute;
   z-index: 20;
   top: calc(100% + 8px);
