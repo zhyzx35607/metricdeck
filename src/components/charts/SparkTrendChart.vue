@@ -215,6 +215,23 @@
             @mouseenter="activeIndex = coord.index"
           />
 
+          <circle
+            :cx="coord.x"
+            :cy="coord.primaryY"
+            r="10"
+            fill="transparent"
+            class="trend-drilldown-trigger"
+            role="button"
+            tabindex="0"
+            :aria-label="pointDrilldownLabel(coord.index)"
+            :data-testid="`trend-drilldown-point-${coord.index}`"
+            @focus="activeIndex = coord.index"
+            @click.stop="openDrilldown(coord.index)"
+            @keydown.enter.prevent="openDrilldown(coord.index)"
+            @keydown.space.prevent="openDrilldown(coord.index)"
+            @blur="clearDrilldownFocus(coord.index)"
+          />
+
           <g
             v-for="marker in thresholdMarkers[coord.index]"
             :key="marker.metricId"
@@ -295,7 +312,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { TrendSeriesConfig } from '../../types/dashboard'
+import type { TrendPoint, TrendSeriesConfig } from '../../types/dashboard'
 import { calculateGoalLineProgress, formatGoalLineValue, type TrendGoalConfig, type TrendGoalDirection, type TrendGoalSeries } from '../../features/chart-goal-lines/goalLines'
 import type { MetricAnnotation } from '../../features/metric-alerts/annotations'
 import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from '../../features/metric-alerts/thresholds'
@@ -340,6 +357,7 @@ const emit = defineEmits<{
   'manage-events': []
   'clear-focus': []
   'save-goal': [goal: TrendGoalConfig | null]
+  drilldown: [point: TrendPoint]
 }>()
 
 const svgWidth = 680
@@ -392,6 +410,26 @@ async function downloadImage(): Promise<void> {
 }
 
 const activeIndex = ref<number | null>(null)
+function openDrilldown(index: number): void {
+  const point = props.config.points[index]
+  if (!point) return
+  activeIndex.value = index
+  emit('drilldown', point)
+}
+
+function clearDrilldownFocus(index: number): void {
+  if (activeIndex.value === index) activeIndex.value = null
+}
+
+function pointDrilldownLabel(index: number): string {
+  const point = props.config.points[index]
+  if (!point) return '查看趋势明细'
+  const secondary = props.singleSeries
+    ? ''
+    : `，${props.config.secondaryLabel} ${point.secondary} ${props.config.secondaryUnit}`
+  return `查看 ${point.timestamp} 趋势明细，${props.config.primaryLabel} ${point.primary} ${props.config.primaryUnit}${secondary}`
+}
+
 const goalValueInput = ref('')
 const goalNameInput = ref('目标线')
 const goalSeriesInput = ref<TrendGoalSeries>('primary')
@@ -804,6 +842,18 @@ const tooltipStyle = computed(() => {
 
 .hit-column {
   cursor: crosshair;
+}
+
+.trend-drilldown-trigger {
+  cursor: pointer;
+  pointer-events: all;
+  stroke: transparent;
+}
+
+.trend-drilldown-trigger:focus-visible {
+  fill: color-mix(in srgb, var(--accent-primary) 16%, transparent);
+  stroke: var(--accent-primary);
+  stroke-width: 2;
 }
 
 .crosshair-line {

@@ -360,7 +360,28 @@
           <KeepAlive>
             <LayoutEditor :key="String(dataset.id)" ref="layoutEditor" :editing="editMode" :scenario="String(dataset.id)">
               <template #default="{ kind }">
-                <component :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" @clear-focus="focusedTrendMetricId = ''" @save-goal="saveTrendGoal" />
+                <div v-if="kind === 'trend'" class="trend-chart-drilldown-layout">
+                  <component :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" @clear-focus="focusedTrendMetricId = ''" @save-goal="saveTrendGoal" @drilldown="selectTrendDrilldown" />
+                  <section v-if="selectedTrendPoint" class="trend-drilldown-panel" data-testid="trend-drilldown-panel" aria-label="趋势点原始观测记录">
+                    <header>
+                      <div>
+                        <h3>趋势点明细</h3>
+                        <p>{{ selectedTrendDrilldownDate || selectedTrendPoint.point.timestamp }}</p>
+                      </div>
+                      <button type="button" data-testid="trend-drilldown-close" aria-label="关闭趋势点明细" @click="selectedTrendPoint = null">关闭</button>
+                    </header>
+                    <div v-if="selectedTrendDrilldownRecords.length" class="trend-drilldown-records">
+                      <article v-for="record in selectedTrendDrilldownRecords" :key="record.metricId" data-testid="trend-drilldown-record">
+                        <span>{{ record.date }}</span>
+                        <strong>{{ record.label }}</strong>
+                        <span>{{ record.valueDisplay }}</span>
+                        <span>{{ record.unit }}</span>
+                      </article>
+                    </div>
+                    <p v-else data-testid="trend-drilldown-empty">当前筛选下未找到对应的原始观测记录</p>
+                  </section>
+                </div>
+                <component v-else :is="chartComponents[kind]" v-bind="chartProps(kind)" @event-select="openBusinessEvents" @manage-events="openBusinessEvents()" @clear-focus="focusedTrendMetricId = ''" @save-goal="saveTrendGoal" />
               </template>
             </LayoutEditor>
           </KeepAlive>
@@ -686,7 +707,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeMount, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeMount, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import AlertFeedTicker from './components/charts/AlertFeedTicker.vue'
 import SankeyFlowChart from './components/charts/SankeyFlowChart.vue'
 import RadarBenchmarkChart from './components/charts/RadarBenchmarkChart.vue'
@@ -749,7 +770,7 @@ import { loadMetricGoals, removeMetricGoal, saveMetricGoal, type GoalPeriod, typ
 import { validateDashboardJson } from './utils/validator'
 import { themes, paletteTokens, type Palette } from './utils/themes'
 import { cloneScenarioDataset, SCENARIO_PRESETS } from './data/presets'
-import type { DashboardDataset, KpiMetric, ScaleMode, ScenarioId, ThemeMode, TrendSeriesConfig } from './types/dashboard'
+import type { DashboardDataset, KpiMetric, ScaleMode, ScenarioId, ThemeMode, TrendPoint, TrendSeriesConfig } from './types/dashboard'
 import { exportAnnotationsCsv, type MetricAnnotation } from './features/metric-alerts/annotations'
 import { evaluateMetricThreshold, type MetricAlertStatus, type MetricThresholdRule } from './features/metric-alerts/thresholds'
 import {
@@ -935,6 +956,10 @@ const autoScaleStage = ref<InstanceType<typeof AutoScaleStage>>()
 const selectedBusinessEventId = ref('')
 const focusedBusinessEventId = ref('')
 const focusedTrendMetricId = ref('')
+const selectedTrendPoint = shallowRef<{
+  point: Readonly<TrendPoint>
+  series: Array<{ label: string; unit: string }>
+} | null>(null)
 const businessEventMessage = ref('')
 const selectedMetricId = ref('')
 const palette = ref<Palette>({})
@@ -1010,6 +1035,44 @@ const displayedTrend = computed<TrendSeriesConfig>(() => {
       : values.map((value, index) => ({ timestamp: `第 ${index + 1} 期`, primary: value, secondary: 0 }))
   }
 })
+const selectedTrendDrilldownDate = computed(() => {
+  const date = selectedTrendPoint.value?.point.timestamp.slice(0, 10) ?? ''
+  return isValidDateInput(date) ? date : ''
+})
+const selectedTrendDrilldownRecords = computed(() => {
+  const date = selectedTrendDrilldownDate.value
+  if (!date || !selectedTrendPoint.value) return []
+  const seenMetricIds = new Set<string>()
+  return selectedTrendPoint.value.series.flatMap(({ label, unit }) => {
+    const metric = filteredSourceDataset.value.kpis.find(candidate => candidate.label === label && candidate.unit === unit)
+    if (!metric || seenMetricIds.has(metric.id)) return []
+    const observation = metric.observations?.find(candidate => candidate.date === date)
+    if (!observation) return []
+    seenMetricIds.add(metric.id)
+    return [{
+      metricId: metric.id,
+      date,
+      label: metric.label,
+      valueDisplay: observation.value === null
+        ? '暂无数据'
+        : observation.value.toLocaleString('zh-CN', {
+            maximumFractionDigits: metric.decimals ?? 2,
+            minimumFractionDigits: metric.decimals ?? 0
+          }),
+      unit: metric.unit
+    }]
+  })
+})
+function selectTrendDrilldown(point: TrendPoint): void {
+  const trend = displayedTrend.value
+  selectedTrendPoint.value = {
+    point: Object.freeze({ ...point }),
+    series: [
+      { label: trend.primaryLabel, unit: trend.primaryUnit },
+      { label: trend.secondaryLabel, unit: trend.secondaryUnit }
+    ].filter(({ label }) => Boolean(label))
+  }
+}
 const selectedMetric = computed(() => derivedDatasetForRange.value.kpis.find(metric => metric.id === selectedMetricId.value))
 const selectedMetricCsvExport = computed(() => buildMetricTimeSeriesCsv(selectedMetric.value, activeDerivedDateRange.value))
 const dashboardCsvExportStatus = ref('')
@@ -1955,6 +2018,7 @@ watch(themeMode, (next) => syncDocumentTheme(next), { immediate: true })
 
 function switchScenario(id: ScenarioId): void {
   activeScenario.value = id
+  selectedTrendPoint.value = null
   focusedBusinessEventId.value = ''
   focusedTrendMetricId.value = ''
   selectedBusinessEventId.value = ''
@@ -2246,6 +2310,7 @@ function cycleScaleMode(): void {
 }
 
 function handleApplyCustomDataset(custom: DashboardDataset): void {
+  selectedTrendPoint.value = null
   focusedBusinessEventId.value = ''
   focusedTrendMetricId.value = ''
   selectedBusinessEventId.value = ''
@@ -2424,6 +2489,89 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-rows: 68px 132px 88px auto minmax(0, 1fr);
   gap: 16px;
+}
+
+.trend-chart-drilldown-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.trend-chart-drilldown-layout :deep(.trend-panel) {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+.trend-drilldown-panel {
+  flex: 0 0 auto;
+  max-height: 150px;
+  overflow-y: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--border-panel);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  color: var(--text-primary);
+}
+
+.trend-drilldown-panel > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trend-drilldown-panel h3 {
+  margin: 0;
+  font-size: 12px;
+}
+
+.trend-drilldown-panel p {
+  margin: 3px 0 0;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.trend-drilldown-panel button {
+  flex: none;
+  padding: 4px 8px;
+  border: 1px solid var(--border-panel);
+  border-radius: 6px;
+  background: var(--bg-panel-elevated);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.trend-drilldown-records {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.trend-drilldown-records article {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  background: var(--bg-subtle);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-drilldown-records article span:first-child,
+.trend-drilldown-records article span:last-child {
+  color: var(--text-muted);
+}
+
+.trend-drilldown-records article strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cockpit-canvas.has-metric-goals {
