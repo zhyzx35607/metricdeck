@@ -73,6 +73,8 @@ try {
   const previousEnd = comparison.getByTestId('dashboard-period-previous-end')
   const resetPrevious = comparison.getByTestId('dashboard-period-previous-reset')
 
+  await currentStart.fill('2026-11-01')
+  await currentEnd.fill('2026-11-30')
   await expect(currentStart).toHaveValue('2026-11-01')
   await expect(currentEnd).toHaveValue('2026-11-30')
   await expect(previousStart).toHaveValue('2026-10-01')

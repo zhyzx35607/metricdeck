@@ -1,5 +1,6 @@
 <template>
   <section
+    id="dashboard-period-comparison"
     class="dashboard-period-comparison"
     data-testid="dashboard-period-comparison"
     aria-labelledby="dashboard-period-comparison-title"

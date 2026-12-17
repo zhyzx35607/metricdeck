@@ -48,7 +48,7 @@ npm ci
 npm run dev
 ```
 
-选择“收入示例”，打开主仪表盘的周期对比开关，在“看板周期对比”中设置本期、上期的开始和结束日期。面板按每项指标既有的聚合口径并列显示两期数值、差额、变化比例和数据覆盖情况。本期与“趋势日期范围”双向同步；本期为完整自然月时，自动上期为前一完整自然月，其他范围使用紧接本期之前的等长区间。可手动修改上期，或点击“恢复自动上期”；修改本期会重新计算自动上期。关闭再打开面板不会清空当前筛选，开关和上期设置不改变原有 KPI、派生卡及趋势的计算口径。
+选择“收入与成本目标”，点击主仪表盘顶部的“看板周期对比”，设置本期、上期的开始和结束日期。面板按每项指标既有的聚合口径并列显示两期数值、差额、变化比例和数据覆盖情况。本期与“趋势日期范围”双向同步。本期为完整自然月时，自动上期为前一完整自然月，其他范围使用紧接本期之前的等长区间。可手动修改上期，或点击“恢复自动上期”。修改本期会重新计算自动上期。关闭再打开面板不会清空当前筛选，开关和上期设置不改变原有 KPI、派生卡及趋势的计算口径。
 
 内置样例日期随浏览器当天日期变化。下面的独立浏览器烟测将时钟固定为 `2026-12-14T12:00:00Z`，稳定复现本期 `2026-11-01` 至 `2026-11-30` 与上期 `2026-10-01` 至 `2026-10-31` 的以下结果；这不是任意日期启动时都相同的固定样例日期：
 
@@ -65,7 +65,7 @@ npm run dev
 ```bash
 npm ci
 npm run build
-METRICDECK_SMOKE_ARTIFACT_DIR=/tmp/metricdeck-dashboard-period-comparison \
+METRICDECK_SMOKE_ARTIFACT_DIR="${TMPDIR:-$(node -p 'require("node:os").tmpdir()')}/metricdeck-dashboard-period-comparison" \
   node scripts/smoke_dashboard_period_comparison.mjs
 ```
 
@@ -76,7 +76,7 @@ METRICDECK_SMOKE_ARTIFACT_DIR=/tmp/metricdeck-dashboard-period-comparison \
 - `comparison-values.png`：本期改为 `2026-12-01` 至 `2026-12-14`、自动上期为 `2026-11-17` 至 `2026-11-30` 后截图，而不是上表的初始状态。收入为 `80,000 $` 对 `360,000 $`、差额 `−280,000 $`、变化比例 `−77.78%`；原收入 KPI 为 `720,000`，派生卡为 `90.00 $`。
 - `comparison-no-data.png`：本期 `2027-02-01` 至 `2027-02-28`、上期 `2027-01-01` 至 `2027-01-31`，两期均显示“暂无数据”，差额和变化比例为 `—`，并显示无数据原因。
 
-此面板烟测是 `scripts/smoke_dashboard_period_comparison.mjs`，与下文验证指标详情分享链接的 `npm run smoke:dashboard-period-compare` 不同。当前 `.github/workflows/ci.yml` 尚未自动调用这个新增面板烟测；现有周期相关 E2E 包括 `e2e/period-comparison.spec.ts` 和 `e2e/metric-detail-period-comparison.spec.ts`。本地烟测通过不代表 GitHub Actions 全部通过，仍需查看对应提交的实际 CI 结果。
+`npm run smoke:dashboard-period-compare` 会先构建应用，再运行 `scripts/smoke_dashboard_period_comparison.mjs` 验证主仪表盘周期对比，最后运行 `scripts/smoke_dashboard_period_compare.mjs` 验证指标详情分享链接及日期恢复。主仪表盘烟测固定浏览器时钟，并在打开对比面板后明确选择 `2026-11-01` 至 `2026-11-30`，再核对上表的样例数值。当前 `.github/workflows/ci.yml` 尚未自动调用这两个烟测；现有周期相关 E2E 包括 `e2e/period-comparison.spec.ts` 和 `e2e/metric-detail-period-comparison.spec.ts`。本地烟测通过不代表 GitHub Actions 全部通过，仍需查看对应提交的实际 CI 结果。
 
 ## 导出主仪表盘当前筛选结果 CSV
 
@@ -239,7 +239,7 @@ npm run test:e2e -- e2e/period-comparison.spec.ts
 npm run smoke:compare-periods
 ```
 
-烟测使用内置的“收入示例”数据及本地临时观测样例；测试过程中不会改动项目数据文件。`npm run smoke:compare-periods` 会先构建应用，烟测随后自行启动并关闭 Vite preview，无需另开服务。烟测和端到端测试均需先安装项目依赖并确保 Playwright Chromium 可用；如需指定已有浏览器，可设置 `METRICDECK_CHROMIUM_PATH`。烟测会将截图和其他临时工件写入系统临时目录下的 `metricdeck-period-comparison-*` 目录。
+烟测使用内置的“收入与成本目标”数据及本地临时观测样例；测试过程中不会改动项目数据文件。`npm run smoke:compare-periods` 会先构建应用，烟测随后自行启动并关闭 Vite preview，无需另开服务。烟测和端到端测试均需先安装项目依赖并确保 Playwright Chromium 可用；如需指定已有浏览器，可设置 `METRICDECK_CHROMIUM_PATH`。烟测会将截图和其他临时工件写入系统临时目录下的 `metricdeck-period-comparison-*` 目录。
 
 ## 运行与分享
 
@@ -289,7 +289,7 @@ node scripts/smoke_shareable_dashboard_view.mjs
 npm run smoke:dashboard-period-compare
 ```
 
-该命令先构建应用，再启动 Vite preview 并运行 Playwright 烟测。烟测将浏览器日期固定为 2026-12-14，在“收入示例”中比较 2026-11-01 至 2026-12-01 与 2026-10-01 至 2026-10-31，核对收入分别为 360,000 和 280,000、差额为 +80,000、变化比例为 +28.57%；随后复制链接，并在新的浏览器上下文中核对场景、指标和两期日期均能恢复。烟测只断言收入比较及链接恢复，不断言订单数、客单价等其他指标，也不生成截图。需要已安装项目依赖和可用的 Playwright Chromium；若需指定已有浏览器，可设置 `METRICDECK_CHROMIUM_PATH`。
+该命令先构建应用，再分别启动 Vite preview，依次验证主仪表盘周期对比和指标详情分享链接。主仪表盘烟测会生成上文所列的两张截图。指标详情分享烟测将浏览器日期固定为 2026-12-14，在“收入与成本目标”中比较 2026-11-01 至 2026-12-01 与 2026-10-01 至 2026-10-31，核对收入分别为 360,000 和 280,000、差额为 +80,000、变化比例为 +28.57%，随后复制链接，并在新的浏览器上下文中核对场景、指标和两期日期均能恢复。需要已安装项目依赖和可用的 Playwright Chromium。若需指定已有浏览器，可设置 `METRICDECK_CHROMIUM_PATH`。
 
 ### 分享 CSV 分析仪表盘视图
 
@@ -342,13 +342,22 @@ node scripts/smoke_dashboard_csv_export.mjs # 验证主仪表盘当前日期范�
 npm run smoke:business-events # 验证业务事件创建、图表标记和本地持久化
 npm test -- tests/dashboard-snapshot-history.spec.ts # 验证本地快照保存、删除和指标对比
 npm run smoke:compare-periods # 验证指标详情周期对比和日期联动
-npm run smoke:dashboard-period-compare # 验证仪表盘周期对比分享链接及日期恢复
+npm run smoke:dashboard-period-compare # 构建并验证主仪表盘周期对比及指标详情分享链接
 node scripts/smoke_dashboard_period_comparison.mjs # 先 npm run build；验证主仪表盘周期对比并保存数值及无数据截图
 npm run smoke:date-period-comparison # 验证自定义周期范围、跨月计算和无数据提示
 npm run test:e2e -- e2e/period-comparison.spec.ts # 验证 CSV 并排周期比较和边界提示
+npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts # 验证指标详情自选周期比较
 ```
 
 `npm run test:e2e` 和烟测需要可用的 Chromium。Playwright 默认使用自己的浏览器缓存；若环境中已有其他 Chromium，可设置 `METRICDECK_CHROMIUM_PATH` 指向可执行文件。端到端测试默认使用 `5173` 端口，端口已被占用时可在命令前设置 `METRICDECK_TEST_PORT`，例如 `METRICDECK_TEST_PORT=5174 npm run test:e2e -- e2e/filtered-csv.spec.ts`。
+
+复现 CI 的两项周期相关 E2E 时，先构建应用，再让 Playwright 启动 Vite preview。首次准备浏览器环境可运行 `npx playwright install --with-deps chromium`，或使用上文配置的已有 Chromium。
+
+```bash
+npm run build
+METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/period-comparison.spec.ts
+METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts
+```
 
 ## 许可证
 
