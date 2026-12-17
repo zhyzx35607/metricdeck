@@ -112,16 +112,26 @@
                 CSV 指标分析
               </button>
 
-              <button
-                type="button"
-                class="ctrl-btn"
-                data-testid="dashboard-csv-export"
-                :disabled="!dashboardCsvExport"
-                :title="dashboardCsvExport ? '导出当前日期范围内的 KPI 与派生指标观测' : '当前日期范围内没有可导出的有日期观测'"
-                @click="exportDashboardCsv"
-              >
-                导出看板 CSV
-              </button>
+              <div class="view-link-control">
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-testid="dashboard-csv-export"
+                  :disabled="!dashboardCsvExport"
+                  :aria-describedby="dashboardCsvExport ? undefined : 'dashboard-csv-export-empty'"
+                  :title="dashboardCsvExport ? '导出当前日期范围内的 KPI 与派生指标观测' : '当前日期范围内没有可导出的有日期观测'"
+                  @click="exportDashboardCsv"
+                >
+                  导出看板 CSV
+                </button>
+                <span
+                  v-if="!dashboardCsvExport"
+                  id="dashboard-csv-export-empty"
+                  class="dashboard-csv-export-empty"
+                  role="status"
+                  data-testid="dashboard-csv-export-empty"
+                >当前日期范围内没有可导出的有日期观测，请调整日期范围或清除日期筛选。</span>
+              </div>
 
               <button
                 type="button"
@@ -250,7 +260,7 @@
             @export-annotations="handleExportAnnotations"
           />
 
-          <section v-if="scenarioDerivedMetrics.length" class="derived-metrics-grid" aria-label="派生指标">
+          <div class="derived-metrics-container">
             <div v-if="!cardPresentationMode" class="derived-metrics-toolbar" data-testid="derived-date-filter">
               <span>趋势日期范围</span>
               <label>开始日期<input
@@ -273,55 +283,57 @@
               >清除筛选</button>
               <small>按日期范围内的观测快照重新计算卡片和趋势；累计指标展示范围内最新快照。</small>
             </div>
-            <article
-              v-for="metric in scenarioDerivedMetrics"
-              :key="metric.id"
-              class="deck-panel derived-metric-card"
-              data-present-card
-              :data-testid="`derived-scorecard-${metric.id}`"
-            >
-              <div class="derived-metric-summary">
-                <div class="derived-metric-heading">
-                  <div>
-                    <p class="derived-metric-eyebrow">派生指标</p>
-                    <h2>{{ metric.label }}</h2>
+            <section v-if="scenarioDerivedMetrics.length" class="derived-metrics-grid" aria-label="派生指标">
+              <article
+                v-for="metric in scenarioDerivedMetrics"
+                :key="metric.id"
+                class="deck-panel derived-metric-card"
+                data-present-card
+                :data-testid="`derived-scorecard-${metric.id}`"
+              >
+                <div class="derived-metric-summary">
+                  <div class="derived-metric-heading">
+                    <div>
+                      <p class="derived-metric-eyebrow">派生指标</p>
+                      <h2>{{ metric.label }}</h2>
+                    </div>
+                    <span class="derived-metric-change" :class="derivedMetricDeltaClass(metric)">
+                      {{ formatDerivedMetricDelta(metric) }}
+                    </span>
                   </div>
-                  <span class="derived-metric-change" :class="derivedMetricDeltaClass(metric)">
-                    {{ formatDerivedMetricDelta(metric) }}
-                  </span>
+                  <p class="derived-metric-value">
+                    {{ formatDerivedValue(metric) }} <span>{{ metric.unit }}</span>
+                  </p>
+                  <p class="derived-metric-formula">{{ formulaLabel(metric.derivedDefinitionId ?? metric.id) }}</p>
+                  <p v-if="formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.numerator && formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.denominator" class="derived-metric-ratio">
+                    {{ formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.numerator?.label }} {{ formatOperand(formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.numerator?.value) }}
+                    ÷ {{ formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.denominator?.label }} {{ formatOperand(formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.denominator?.value) }}
+                  </p>
+                  <p v-else class="derived-metric-ratio">缺少输入项，无法计算结果。</p>
                 </div>
-                <p class="derived-metric-value">
-                  {{ formatDerivedValue(metric) }} <span>{{ metric.unit }}</span>
-                </p>
-                <p class="derived-metric-formula">{{ formulaLabel(metric.derivedDefinitionId ?? metric.id) }}</p>
-                <p v-if="formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.numerator && formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.denominator" class="derived-metric-ratio">
-                  {{ formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.numerator?.label }} {{ formatOperand(formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.numerator?.value) }}
-                  ÷ {{ formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.denominator?.label }} {{ formatOperand(formulaEvaluation(metric.derivedDefinitionId ?? metric.id)?.denominator?.value) }}
-                </p>
-                <p v-else class="derived-metric-ratio">缺少输入项，无法计算结果。</p>
-              </div>
-              <div class="derived-metric-chart" :data-testid="`derived-chart-${metric.id}`">
-                <span>{{ metric.label }}趋势</span>
-                <svg viewBox="0 0 320 92" role="img" :aria-label="`${metric.label}趋势图`">
-                  <line x1="8" y1="12" x2="312" y2="12" />
-                  <line x1="8" y1="46" x2="312" y2="46" />
-                  <line x1="8" y1="80" x2="312" y2="80" />
-                  <polyline v-for="(line, lineIndex) in derivedChartLines(metric)" :key="`line-${lineIndex}`" :points="line" />
-                  <circle
-                    v-for="point in derivedChartObservations(metric)"
-                    :key="point.date"
-                    :cx="point.x"
-                    :cy="point.y"
-                    :data-date="point.date"
-                    :data-value="point.value"
-                    r="3"
-                  ><title>{{ point.date }} · {{ point.value }}{{ metric.unit }}</title></circle>
-                  <text v-if="metric.value !== null" x="310" y="10" text-anchor="end">{{ formatDerivedValue(metric) }} {{ metric.unit }}</text>
-                  <text v-else x="160" y="50" text-anchor="middle">暂无当前值</text>
-                </svg>
-              </div>
-            </article>
-          </section>
+                <div class="derived-metric-chart" :data-testid="`derived-chart-${metric.id}`">
+                  <span>{{ metric.label }}趋势</span>
+                  <svg viewBox="0 0 320 92" role="img" :aria-label="`${metric.label}趋势图`">
+                    <line x1="8" y1="12" x2="312" y2="12" />
+                    <line x1="8" y1="46" x2="312" y2="46" />
+                    <line x1="8" y1="80" x2="312" y2="80" />
+                    <polyline v-for="(line, lineIndex) in derivedChartLines(metric)" :key="`line-${lineIndex}`" :points="line" />
+                    <circle
+                      v-for="point in derivedChartObservations(metric)"
+                      :key="point.date"
+                      :cx="point.x"
+                      :cy="point.y"
+                      :data-date="point.date"
+                      :data-value="point.value"
+                      r="3"
+                    ><title>{{ point.date }} · {{ point.value }}{{ metric.unit }}</title></circle>
+                    <text v-if="metric.value !== null" x="310" y="10" text-anchor="end">{{ formatDerivedValue(metric) }} {{ metric.unit }}</text>
+                    <text v-else x="160" y="50" text-anchor="middle">暂无当前值</text>
+                  </svg>
+                </div>
+              </article>
+            </section>
+          </div>
 
           <DashboardPeriodComparison
             v-show="dashboardPeriodComparisonOpen && !isPresentationActive"
@@ -2405,6 +2417,7 @@ onBeforeUnmount(() => {
   grid-template-rows: 68px 184px minmax(0, 1fr);
 }
 
+.cockpit-canvas.is-card-presentation .derived-metrics-container,
 .cockpit-canvas.is-card-presentation .derived-metrics-grid,
 .cockpit-canvas.is-card-presentation :deep(.layout-editor),
 .cockpit-canvas.is-card-presentation :deep(.dashboard-grid) {
@@ -2528,6 +2541,21 @@ onBeforeUnmount(() => {
 }
 
 .view-link-status:not(:empty) {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  width: max-content;
+  max-width: 280px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-panel);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.dashboard-csv-export-empty {
   position: absolute;
   z-index: 20;
   top: calc(100% + 8px);
@@ -2675,7 +2703,8 @@ onBeforeUnmount(() => {
 .business-event-location button { flex:none; padding:6px 9px; border:1px solid var(--border-panel); border-radius:6px; background:var(--bg-panel); color:var(--text-primary); font:inherit; cursor:pointer; }
 .business-event-location button:hover { border-color:var(--accent-primary); }
 
-.derived-metrics-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:12px; min-height:142px; }
+.derived-metrics-container { display:grid; gap:12px; min-height:142px; }
+.derived-metrics-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:12px; }
 .derived-metrics-toolbar { grid-column:1/-1; display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; padding:8px 12px; border:1px solid var(--border-panel); border-radius:10px; background:var(--bg-panel); color:var(--text-secondary); font-size:11px; }
 .derived-metrics-toolbar > span { color:var(--text-primary); font-weight:700; }
 .derived-metrics-toolbar label { display:flex; align-items:center; gap:6px; }
