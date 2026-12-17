@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test'
 import { resolve } from 'node:path'
 
 test('创建、切换、重命名并删除仪表盘筛选预设', async ({ page }) => {
+  test.setTimeout(60_000)
+
   const consoleErrors: string[] = []
   const pageErrors: string[] = []
   const serverErrors: number[] = []

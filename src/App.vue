@@ -668,6 +668,11 @@ import MetricGoalPanel from './features/metric-goals/ui/MetricGoalPanel.vue'
 import MetricGoalCard from './features/metric-goals/ui/MetricGoalCard.vue'
 import { buildMetricTimeSeriesCsv } from './features/metric-detail/export'
 import { compareMetricPeriods, type MetricPeriodComparison, type MetricPeriodRange } from './features/period-comparison/metric-comparison'
+import {
+  formatMetricPeriodDifference,
+  formatMetricPeriodPercent,
+  formatMetricPeriodValue
+} from './features/period-comparison/format'
 import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
 import DashboardPdfExport, { type DashboardPdfChart } from './features/dashboard-pdf-export/DashboardPdfExport.vue'
 import SnapshotPanel from './features/dashboard-share-snapshot/SnapshotPanel.vue'
@@ -2122,27 +2127,6 @@ function lastSevenDayRange(endDate: string): DerivedDateRange {
   const start = new Date(`${endDate}T00:00:00Z`)
   start.setUTCDate(start.getUTCDate() - 6)
   return { startDate: start.toISOString().slice(0, 10), endDate }
-}
-
-function formatMetricPeriodValue(value: number | null, metric: KpiMetric): string {
-  if (value === null || !Number.isFinite(value)) return '暂无数据'
-  const decimals = metric.decimals ?? 2
-  const formatted = value.toLocaleString('zh-CN', { maximumFractionDigits: decimals, minimumFractionDigits: metric.decimals ?? 0 })
-  return metric.unit ? `${formatted} ${metric.unit}` : formatted
-}
-
-function formatMetricPeriodDifference(value: number | null, metric: KpiMetric): string {
-  if (value === null || !Number.isFinite(value)) return '—'
-  const decimals = metric.decimals ?? 2
-  const sign = value > 0 ? '+' : value < 0 ? '−' : ''
-  const formatted = Math.abs(value).toLocaleString('zh-CN', { maximumFractionDigits: decimals, minimumFractionDigits: metric.decimals ?? 0 })
-  return `${sign}${formatted}${metric.unit ? ` ${metric.unit}` : ''}`
-}
-
-function formatMetricPeriodPercent(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return '—'
-  const sign = value > 0 ? '+' : value < 0 ? '−' : ''
-  return `${sign}${Math.abs(value).toLocaleString('zh-CN', { maximumFractionDigits: 2 })}%`
 }
 
 async function openAlertTrend(metricId: string): Promise<void> {
