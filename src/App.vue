@@ -2499,7 +2499,7 @@ onBeforeUnmount(() => {
 }
 
 .trend-chart-drilldown-layout :deep(.trend-panel) {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   height: auto;
   min-height: 0;
 }

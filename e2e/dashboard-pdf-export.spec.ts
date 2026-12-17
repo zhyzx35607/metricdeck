@@ -112,6 +112,7 @@ test('从工作台创建仪表盘，应用日期与提醒筛选，导出所选�
   const trendStroke = await reportTrendPath.evaluate(element => getComputedStyle(element).stroke)
   const trendStrokeWidth = await reportTrendPath.evaluate(element => parseFloat(getComputedStyle(element).strokeWidth))
   await expect(reportTrendPath).toHaveAttribute('d', /[CL].*[CL].*[CL]/)
+  await expect(reportTrendPath).toBeInViewport()
   const chartDescription = '测试说明：本报告使用当前筛选下的电网负载趋势数据。'
   await reportTrend.getByRole('textbox', { name: '电网负载 图表说明' }).fill(chartDescription)
 
