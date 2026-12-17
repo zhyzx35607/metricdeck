@@ -28,6 +28,28 @@ function hasVectorStroke(svg: string, expectedColor: string, expectedWidth: numb
   })
 }
 
+test('报告采用内容高度，不继承看板趋势卡片的零基准 flex 布局', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.goto('/')
+  const trendCard = page.locator('.dashboard-grid .dashboard-slot[data-card="trend"]')
+  await expect(trendCard).toHaveCount(1)
+  const trendCardId = await trendCard.getAttribute('data-card-id')
+  expect(trendCardId).toBeTruthy()
+  await page.addStyleTag({ content: '.trend-chart-drilldown-layout > .deck-panel.trend-panel { flex: 1 1 0; }' })
+  await page.getByTestId('dashboard-pdf-export-open').click()
+  const selections = page.locator('[data-testid^="dashboard-pdf-select-"]')
+  for (const selection of await selections.all()) await selection.uncheck()
+  await page.getByTestId(`dashboard-pdf-select-${trendCardId}`).check()
+  const reportTrend = page.getByTestId(`dashboard-pdf-chart-${trendCardId}`)
+  const trendPanel = reportTrend.getByTestId('spark-trend-chart')
+  const trendPath = reportTrend.getByTestId('trend-primary-path')
+  await expect.poll(() => trendPanel.evaluate(element => element.clientHeight)).toBeGreaterThan(100)
+  await expect(trendPath).toBeInViewport()
+  await page.emulateMedia({ media: 'print' })
+  await expect.poll(() => trendPanel.evaluate(element => element.clientHeight)).toBeGreaterThan(100)
+  await expect(trendPath).toBeInViewport()
+})
+
 test('从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印 PDF', async ({ page }, testInfo) => {
   test.setTimeout(150_000)
   const runtimeErrors: string[] = []

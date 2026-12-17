@@ -394,6 +394,15 @@ function printReport() {
   max-width: 100%;
 }
 
+.report-chart-content :deep(.trend-chart-drilldown-layout) {
+  height: auto;
+}
+
+.report-chart-content :deep(.trend-chart-drilldown-layout .trend-panel) {
+  flex: none;
+  height: auto;
+}
+
 .report-chart-content :deep(svg) {
   display: block;
   width: 100% !important;
