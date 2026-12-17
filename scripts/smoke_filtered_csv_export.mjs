@@ -55,7 +55,9 @@ try {
   ]
   const ascendingCsv = await downloadCsv(sourcePage, exportButton)
   assert.equal(ascendingCsv.download.suggestedFilename(), 'metricdeck-Northstar-收入与成本目标-2026-10-01_2026-10-31.csv')
-  assert.deepEqual(readDashboardCsv(ascendingCsv.contents), expectedAscendingRows, '升序 CSV 应只包含筛选范围内的观测。')
+  const ascendingRows = readDashboardCsv(ascendingCsv.contents)
+  assert.equal(ascendingRows.length, 7, '日期筛选后的升序 CSV 应恰好包含七条观测。')
+  assert.deepEqual(ascendingRows, expectedAscendingRows, '升序 CSV 应只包含筛选范围内的观测。')
   await exportButton.screenshot({ path: join(tempRoot, 'filtered-csv-export-control.png') })
 
   await sortControl.selectOption('date-desc')
@@ -65,7 +67,9 @@ try {
     ...expectedAscendingRows.filter(([date]) => date === '2026-10-12'),
     ...expectedAscendingRows.filter(([date]) => date === '2026-10-01')
   ]
-  assert.deepEqual(readDashboardCsv(descendingCsv.contents), expectedDescendingRows, '降序 CSV 应按日期倒序并保持同日指标顺序。')
+  const descendingRows = readDashboardCsv(descendingCsv.contents)
+  assert.equal(descendingRows.length, 7, '降序 CSV 应保持七条筛选观测。')
+  assert.deepEqual(descendingRows, expectedDescendingRows, '降序 CSV 应按日期倒序并保持同日指标顺序。')
   await sortControl.selectOption('date-asc')
 
   await sourcePage.getByTestId('dashboard-copy-view-link').click()
@@ -88,7 +92,9 @@ try {
   await expect(recipientExportButton).toBeEnabled()
   const recipientCsv = await downloadCsv(recipientPage, recipientExportButton)
   assert.equal(recipientCsv.download.suggestedFilename(), 'metricdeck-Northstar-收入与成本目标-2026-10-01_2026-10-31.csv')
-  assert.deepEqual(readDashboardCsv(recipientCsv.contents), expectedAscendingRows, '新上下文首次打开分享链接后应可直接导出筛选结果。')
+  const recipientRows = readDashboardCsv(recipientCsv.contents)
+  assert.equal(recipientRows.length, 7, '分享链接首次打开后的 CSV 应恰好包含七条筛选观测。')
+  assert.deepEqual(recipientRows, expectedAscendingRows, '新上下文首次打开分享链接后应可直接导出筛选结果。')
 
   const savedDatasetJson = await sourcePage.evaluate(key => localStorage.getItem(key), dashboardStorageKey)
   assert.ok(savedDatasetJson, '收入样例应已保存到浏览器存储。')
@@ -167,9 +173,7 @@ try {
     try {
       await browser?.close()
     } finally {
-      try {
-        await stopVite(server)
-      }
+      await stopVite(server)
     }
   }
 }
