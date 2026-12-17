@@ -52,27 +52,45 @@ try {
   const derivedStart = page.getByTestId('derived-date-start')
   const derivedEnd = page.getByTestId('derived-date-end')
   const toggle = page.getByTestId('dashboard-period-comparison-toggle')
-  await toggle.click()
   const comparison = page.getByTestId('dashboard-period-comparison')
+  await expect(toggle).toBeVisible()
+  await expect(comparison).not.toBeVisible()
+  await toggle.click()
   await expect(comparison).toBeVisible()
 
   const currentStart = comparison.getByTestId('dashboard-period-current-start')
   const currentEnd = comparison.getByTestId('dashboard-period-current-end')
   const previousStart = comparison.getByTestId('dashboard-period-previous-start')
   const previousEnd = comparison.getByTestId('dashboard-period-previous-end')
+  const resetPrevious = comparison.getByTestId('dashboard-period-previous-reset')
 
   await expect(currentStart).toHaveValue('2026-11-01')
   await expect(currentEnd).toHaveValue('2026-11-30')
   await expect(previousStart).toHaveValue('2026-10-01')
   await expect(previousEnd).toHaveValue('2026-10-31')
+  await expect(derivedStart).toHaveValue('2026-11-01')
+  await expect(derivedEnd).toHaveValue('2026-11-30')
+  await expect(resetPrevious).toBeDisabled()
 
   const revenueRow = comparison.getByTestId('dashboard-period-comparison-metric-metric-revenue')
   await expect(revenueRow).toBeVisible()
   await expectComparison(revenueRow, {
-    current: '360,000',
-    previous: '280,000',
-    difference: '+80,000',
+    current: '360,000 $',
+    previous: '280,000 $',
+    difference: '+80,000 $',
     percent: '+28.57%'
+  })
+  await expectComparison(comparison.getByTestId('dashboard-period-comparison-metric-metric-orders'), {
+    current: '3,950 单',
+    previous: '3,050 单',
+    difference: '+900 单',
+    percent: '+29.51%'
+  })
+  await expectComparison(comparison.getByTestId('dashboard-period-comparison-metric-metric-average-order-amount'), {
+    current: '90.00 $ / 单',
+    previous: '86.00 $ / 单',
+    difference: '+4.00 $ / 单',
+    percent: '+4.65%'
   })
 
   await currentStart.fill('2026-12-01')
@@ -80,9 +98,9 @@ try {
   await expect(previousStart).toHaveValue('2026-11-17')
   await expect(previousEnd).toHaveValue('2026-11-30')
   await expectComparison(revenueRow, {
-    current: '80,000',
-    previous: '360,000',
-    difference: '−280,000',
+    current: '80,000 $',
+    previous: '360,000 $',
+    difference: '−280,000 $',
     percent: '−77.78%'
   })
   await expect(derivedStart).toHaveValue('2026-12-01')
@@ -98,9 +116,9 @@ try {
   await expect(previousStart).toHaveValue('2026-10-27')
   await expect(previousEnd).toHaveValue('2026-11-15')
   await expectComparison(revenueRow, {
-    current: '360,000',
-    previous: '280,000',
-    difference: '+80,000',
+    current: '360,000 $',
+    previous: '280,000 $',
+    difference: '+80,000 $',
     percent: '+28.57%'
   })
   await expect(revenueKpi.getByTestId('kpi-display-value')).toHaveText('640,000')
@@ -116,21 +134,64 @@ try {
   await expect(derivedStart).toHaveValue('2026-12-01')
   await expect(derivedEnd).toHaveValue('2026-12-14')
   await expectComparison(revenueRow, {
-    current: '80,000',
-    previous: '280,000',
-    difference: '−200,000',
+    current: '80,000 $',
+    previous: '280,000 $',
+    difference: '−200,000 $',
+    percent: '−71.43%'
+  })
+  await expect(resetPrevious).toBeEnabled()
+
+  await toggle.click()
+  await expect(comparison).not.toBeVisible()
+  await expect(derivedStart).toHaveValue('2026-12-01')
+  await expect(derivedEnd).toHaveValue('2026-12-14')
+  await expect(revenuePerOrder.locator('.derived-metric-value')).toHaveText('90.00 $')
+  await toggle.click()
+  await expect(comparison).toBeVisible()
+  await expect(previousStart).toHaveValue('2026-10-01')
+  await expect(previousEnd).toHaveValue('2026-10-31')
+  await expectComparison(revenueRow, {
+    current: '80,000 $',
+    previous: '280,000 $',
+    difference: '−200,000 $',
     percent: '−71.43%'
   })
 
-  await comparison.getByTestId('dashboard-period-previous-reset').click()
+  await resetPrevious.click()
   await expect(previousStart).toHaveValue('2026-11-17')
   await expect(previousEnd).toHaveValue('2026-11-30')
+  await expect(resetPrevious).toBeDisabled()
   await expectComparison(revenueRow, {
-    current: '80,000',
-    previous: '360,000',
-    difference: '−280,000',
+    current: '80,000 $',
+    previous: '360,000 $',
+    difference: '−280,000 $',
     percent: '−77.78%'
   })
+
+  await previousStart.fill('2026-10-01')
+  await previousEnd.fill('2026-10-01')
+  await expectComparison(revenueRow, {
+    current: '80,000 $',
+    previous: '0 $',
+    difference: '+80,000 $',
+    percent: '—'
+  })
+  await expect(revenueRow.getByTestId('comparison-status')).toContainText('上期数值为 0')
+  await expect(resetPrevious).toBeEnabled()
+
+  await currentEnd.fill('2026-12-13')
+  await expect(previousStart).toHaveValue('2026-11-18')
+  await expect(previousEnd).toHaveValue('2026-11-30')
+  await expect(resetPrevious).toBeDisabled()
+  await expect(derivedEnd).toHaveValue('2026-12-13')
+  await expectComparison(revenueRow, {
+    current: '暂无数据',
+    previous: '360,000 $',
+    difference: '—',
+    percent: '—'
+  })
+  await expect(revenueRow.getByTestId('comparison-status')).toContainText('本期暂无数据')
+  await expectTrendPoints(revenuePerOrderChart, [])
 
   await currentStart.fill('2027-02-01')
   await currentEnd.fill('2027-02-28')
@@ -138,12 +199,24 @@ try {
   await expect(previousEnd).toHaveValue('2027-01-31')
   await expect(derivedStart).toHaveValue('2027-02-01')
   await expect(derivedEnd).toHaveValue('2027-02-28')
-  await expect(revenueRow.getByTestId('current-value')).toHaveText('暂无数据')
-  await expect(revenueRow.getByTestId('comparison-status')).toContainText('暂无数据')
-  await expect(revenueRow.getByTestId('previous-value')).toHaveText('暂无数据')
+  await expectComparison(revenueRow, {
+    current: '暂无数据',
+    previous: '暂无数据',
+    difference: '—',
+    percent: '—'
+  })
+  await expect(revenueRow.getByTestId('comparison-status')).toContainText('本期和上期均暂无数据')
+  await expectTrendPoints(revenuePerOrderChart, [])
 
   await previousStart.fill('2026-11-01')
   await previousEnd.fill('2026-11-30')
+  await expectComparison(revenueRow, {
+    current: '暂无数据',
+    previous: '360,000 $',
+    difference: '—',
+    percent: '—'
+  })
+  await expect(revenueRow.getByTestId('comparison-status')).toContainText('本期暂无数据')
   await page.getByTestId('scenario-finance').click()
   await waitForStoredDashboard(page, 'finance')
   await expect(currentStart).toHaveValue('2026-11-01')
@@ -157,6 +230,12 @@ try {
   const financeUndatedRow = comparison.getByTestId('dashboard-period-comparison-metric-metric-0')
   await expect(financeUndatedRow).toBeVisible()
   await expect(financeUndatedRow.getByTestId('comparison-status')).toContainText('日期观测')
+  await expectComparison(financeUndatedRow, {
+    current: '暂无数据',
+    previous: '暂无数据',
+    difference: '—',
+    percent: '—'
+  })
 
   await page.getByTestId('scenario-revenue-example').click()
   await waitForStoredDashboard(page, 'revenue-example')
@@ -168,9 +247,9 @@ try {
   await expect(derivedEnd).toHaveValue('2027-02-28')
 
   assert.deepEqual(runtimeErrors, [], `浏览器运行期间出现错误：\n${runtimeErrors.join('\n')}`)
-  console.log('[烟测] 看板周期对比通过：日期联动、自定义周期、手动上期和自动重置正常。')
+  console.log('[烟测] 看板周期对比通过：开关保留筛选、日期联动、自定义周期、手动上期和自动重置正常。')
   console.log('[烟测] 月份边界、场景独立周期及切回后筛选恢复通过。')
-  console.log('[烟测] 派生指标、趋势观测、空数据状态、浏览器错误及 HTTP 5xx 检查通过。')
+  console.log('[烟测] 求和、计数、均值、累计增量、派生趋势、零基准、缺数状态、浏览器错误及 HTTP 5xx 检查通过。')
 } finally {
   try {
     await context?.close()
@@ -243,7 +322,7 @@ async function launchBrowser() {
   try {
     await access(executablePath, constants.X_OK)
   } catch {
-    throw new Error(`找不到可执行 Chromium：${executablePath}。设置 METRICDECK_CHROMIUM_PATH 指向已有浏览器，或运行 npx playwright install chromium。此烟测不会自动下载浏览器。`)
+    throw new Error(`找不到可执行 Chromium：${executablePath}。设置 METRICDECK_CHROMIUM_PATH 指向已有浏览器，或设置 PLAYWRIGHT_BROWSERS_PATH 指向已有缓存。此烟测不会自动下载浏览器。`)
   }
   return chromium.launch({ headless: true, executablePath })
 }
@@ -268,10 +347,10 @@ async function waitForStoredDashboard(page, scenarioId) {
 }
 
 async function expectComparison(row, values) {
-  await expect(row.getByTestId('current-value')).toContainText(values.current)
-  await expect(row.getByTestId('previous-value')).toContainText(values.previous)
-  await expect(row.getByTestId('difference')).toContainText(values.difference)
-  await expect(row.getByTestId('percent-change')).toContainText(values.percent)
+  await expect(row.getByTestId('current-value')).toHaveText(values.current)
+  await expect(row.getByTestId('previous-value')).toHaveText(values.previous)
+  await expect(row.getByTestId('difference')).toHaveText(values.difference)
+  await expect(row.getByTestId('percent-change')).toHaveText(values.percent)
 }
 
 async function expectTrendPoints(chart, expected) {

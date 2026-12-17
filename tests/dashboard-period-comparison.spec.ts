@@ -41,6 +41,16 @@ describe('看板周期对比', () => {
     expect(row.get('[data-testid="percent-change"]').text()).toBe('+100%')
   })
 
+  it.each([
+    [{ startDate: '2024-03-01', endDate: '2024-03-31' }, '2024-02-01', '2024-02-29'],
+    [{ startDate: '2027-01-01', endDate: '2027-01-31' }, '2026-12-01', '2026-12-31'],
+    [{ startDate: '2026-11-01', endDate: '2026-11-29' }, '2026-10-03', '2026-10-31']
+  ])('正确推导闰月、跨年及非完整月的上期：%j', (currentRange, previousStart, previousEnd) => {
+    const panel = mountComparison([revenue], currentRange)
+
+    expectPreviousRange(panel, previousStart, previousEnd)
+  })
+
   it('自定义本期使用等长上期，本期变更后清除手动上期', async () => {
     const panel = mountComparison([revenue], { startDate: '2026-12-01', endDate: '2026-12-14' })
     const row = panel.get('[data-testid="dashboard-period-comparison-metric-revenue"]')
@@ -63,6 +73,106 @@ describe('看板周期对比', () => {
     expectPreviousRange(panel, '2026-11-18', '2026-11-30')
     expect(row.get('[data-testid="current-value"]').text()).toBe('25')
     expect(row.get('[data-testid="previous-value"]').text()).toBe('45')
+  })
+
+  it('按看板隔离手动上期，恢复自动上期不修改本期', async () => {
+    const panel = mountComparison([revenue])
+    const reset = panel.get<HTMLButtonElement>('[data-testid="dashboard-period-previous-reset"]')
+
+    expect(reset.element.disabled).toBe(true)
+    await panel.get('[data-testid="dashboard-period-previous-start"]').setValue('2026-09-01')
+    await panel.get('[data-testid="dashboard-period-previous-end"]').setValue('2026-09-30')
+    expect(reset.element.disabled).toBe(false)
+
+    await panel.setProps({ dashboardId: 'another-dashboard', currentRange: { startDate: '2026-12-01', endDate: '2026-12-14' } })
+    expectPreviousRange(panel, '2026-11-17', '2026-11-30')
+    expect(reset.element.disabled).toBe(true)
+    await panel.get('[data-testid="dashboard-period-previous-start"]').setValue('2026-10-01')
+    await panel.get('[data-testid="dashboard-period-previous-end"]').setValue('2026-10-31')
+    await reset.trigger('click')
+    expectPreviousRange(panel, '2026-11-17', '2026-11-30')
+    expect(reset.element.disabled).toBe(true)
+    expect(panel.emitted('update:currentRange')).toBeUndefined()
+
+    await panel.setProps({ dashboardId: 'revenue-example', currentRange: november })
+    expectPreviousRange(panel, '2026-09-01', '2026-09-30')
+    expect(reset.element.disabled).toBe(false)
+  })
+
+  it('筛选后的指标与观测变化同步更新，不清除手动上期', async () => {
+    const removed = makeMetric('removed', [{ date: '2026-11-30', value: 100 }])
+    const panel = mountComparison([revenue, removed])
+    await panel.get('[data-testid="dashboard-period-previous-start"]').setValue('2026-10-15')
+
+    await panel.setProps({
+      metrics: [makeMetric('revenue', [
+        { date: '2026-10-31', value: 12 },
+        { date: '2026-11-30', value: 18 }
+      ])]
+    })
+
+    expect(panel.find('[data-testid="dashboard-period-comparison-metric-removed"]').exists()).toBe(false)
+    expectPreviousRange(panel, '2026-10-15', '2026-10-31')
+    const row = panel.get('[data-testid="dashboard-period-comparison-metric-revenue"]')
+    expect(row.get('[data-testid="current-value"]').text()).toBe('18')
+    expect(row.get('[data-testid="previous-value"]').text()).toBe('12')
+    expect(row.get('[data-testid="difference"]').text()).toBe('+6')
+    expect(row.get('[data-testid="percent-change"]').text()).toBe('+50%')
+  })
+
+  it('无日期观测时明确说明原因，不使用指标卡汇总值替代', () => {
+    const panel = mountComparison([
+      makeMetric('undated', undefined),
+      makeMetric('empty', []),
+      makeMetric('invalid', [{ date: '2026-02-30', value: 80 }]),
+      makeMetric('dated-missing', [{ date: '2026-11-30', value: null }])
+    ])
+
+    for (const metricId of ['undated', 'empty', 'invalid']) {
+      const row = panel.get(`[data-testid="dashboard-period-comparison-metric-${metricId}"]`)
+      expect(row.get('[data-testid="current-value"]').text()).toBe('暂无数据')
+      expect(row.get('[data-testid="previous-value"]').text()).toBe('暂无数据')
+      expect(row.get('[data-testid="difference"]').text()).toBe('—')
+      expect(row.get('[data-testid="percent-change"]').text()).toBe('—')
+      expect(row.get('[data-testid="comparison-status"]').text()).toContain('暂无有效日期观测')
+    }
+
+    const datedMissing = panel.get('[data-testid="dashboard-period-comparison-metric-dated-missing"]')
+    expect(datedMissing.get('[data-testid="comparison-status"]').text()).toContain('本期和上期均暂无数据')
+    expect(datedMissing.get('[data-testid="comparison-status"]').text()).not.toContain('日期观测')
+    expect(datedMissing.text()).toContain('有效值 0 条')
+    expect(datedMissing.text()).toContain('缺失值 1 条')
+  })
+
+  it('无效周期显示提示，修正后恢复自动上期及比较值', async () => {
+    const panel = mountComparison([revenue], { startDate: '2026-11-30', endDate: '2026-11-01' })
+    const row = panel.get('[data-testid="dashboard-period-comparison-metric-revenue"]')
+
+    expectPreviousRange(panel, '', '')
+    expect(row.get('[data-testid="comparison-status"]').text()).toContain('请填写有效的周期日期')
+    expect(row.get('[data-testid="current-value"]').text()).toBe('暂无数据')
+
+    await panel.setProps({ currentRange: november })
+    expectPreviousRange(panel, '2026-10-01', '2026-10-31')
+    expect(row.get('[data-testid="current-value"]').text()).toBe('60')
+    await panel.get('[data-testid="dashboard-period-previous-end"]').setValue('2026-09-30')
+    expect(row.get('[data-testid="comparison-status"]').text()).toContain('请填写有效的上期周期日期')
+    expect(row.get('[data-testid="percent-change"]').text()).toBe('—')
+
+    await panel.get('[data-testid="dashboard-period-previous-reset"]').trigger('click')
+    expect(row.get('[data-testid="difference"]').text()).toBe('+30')
+  })
+
+  it('无指标状态可被辅助技术读取，日期输入保留分组与标签', () => {
+    const panel = mountComparison([])
+    const section = panel.get('[data-testid="dashboard-period-comparison"]')
+
+    expect(section.attributes('aria-labelledby')).toBe(panel.get('h2').attributes('id'))
+    expect(panel.get('[role="status"]').text()).toBe('当前看板没有可比较的指标。')
+    expect(panel.findAll('fieldset').map(fieldset => fieldset.get('legend').text())).toEqual(['本期', '上期'])
+    expect(panel.findAll('label').map(label => label.get('span').text())).toEqual(['开始日期', '结束日期', '开始日期', '结束日期'])
+    expect(panel.findAll('label input[type="date"]')).toHaveLength(4)
+    expect(panel.get('[data-testid="dashboard-period-previous-reset"]').attributes('type')).toBe('button')
   })
 
   it('区分上期数据缺失和实际为零', () => {

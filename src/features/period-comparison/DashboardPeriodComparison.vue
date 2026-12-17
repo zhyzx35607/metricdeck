@@ -112,6 +112,7 @@
             :class="{ 'is-unavailable': item.comparison.unavailableReason }"
           >
             {{ item.comparison.unavailableReason ?? '两期均有可计算的指标值。' }}
+            <template v-if="!item.hasDatedObservations">该指标暂无有效日期观测，无法按周期比较。</template>
           </p>
           <p v-if="item.comparison.currentCoverage" class="dashboard-period-comparison__coverage">
             本期已记录 {{ item.comparison.currentCoverage.recordedDays }} / {{ item.comparison.currentCoverage.calendarDays }} 天，
@@ -166,6 +167,7 @@ const previousRange = computed(() =>
 
 const metricComparisons = computed(() => props.metrics.map(metric => ({
   metric,
+  hasDatedObservations: metric.observations?.some(observation => parseCalendarDate(observation.date) !== null) ?? false,
   comparison: compareMetricPeriods(
     metric.observations ?? [],
     metric.aggregation,
