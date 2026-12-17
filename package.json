@@ -40,7 +40,8 @@
     "smoke:change-drivers": "node scripts/smoke-change-drivers.mjs",
     "smoke:compare-periods": "npm run build && node scripts/smoke_period_comparison.mjs",
     "smoke:date-period-comparison": "node scripts/smoke_date_period_comparison.mjs --bootstrap",
-    "smoke:dashboard-period-compare": "npm run build && node scripts/smoke_dashboard_period_compare.mjs"
+    "smoke:dashboard-period-compare": "npm run build && node scripts/smoke_dashboard_period_compare.mjs",
+    "smoke:dashboard-period-comparison": "npm run build && node scripts/smoke_dashboard_period_comparison.mjs"
   },
   "dependencies": {
     "vue": "^3.5.13"

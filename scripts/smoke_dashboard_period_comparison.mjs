@@ -1,0 +1,286 @@
+import assert from 'node:assert/strict'
+import { constants } from 'node:fs'
+import { access } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
+import { resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { chromium, expect } from '@playwright/test'
+
+const workspace = process.cwd()
+const runtimeErrors = []
+const previewOutput = []
+let browser
+let context
+let server
+
+try {
+  const port = await reservePort()
+  const baseUrl = `http://127.0.0.1:${port}`
+  server = startPreview(port)
+  await waitForServer(baseUrl, server)
+
+  browser = await launchBrowser()
+  context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
+  monitorContext(context)
+  const page = await context.newPage()
+  await page.clock.install({ time: new Date('2026-12-14T12:00:00Z') })
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 90_000 })
+
+  await page.getByTestId('scenario-revenue-example').click()
+  await waitForStoredDashboard(page, 'revenue-example')
+
+  await page.getByTestId('formula-builder-open').click()
+  await page.getByTestId('formula-label').fill('Revenue per order')
+  await page.getByTestId('formula-metric-search').fill('季度收入')
+  await page.getByTestId('formula-metric-metric-revenue').click()
+  await page.getByTestId('formula-operator-divide').click()
+  await page.getByTestId('formula-metric-search').fill('季度订单')
+  await page.getByTestId('formula-metric-metric-orders').click()
+  await expect(page.getByTestId('formula-expression')).toHaveValue('{metric-revenue} / {metric-orders}')
+  await page.getByTestId('formula-format').selectOption('currency')
+  await page.getByTestId('formula-save').click()
+
+  const revenueKpi = page.locator('[data-testid="kpi-ticker-card"][data-metric-id="metric-revenue"]')
+  const revenuePerOrder = page.getByTestId('derived-scorecard-derived-revenue-per-order')
+  const revenuePerOrderChart = page.getByTestId('derived-chart-derived-revenue-per-order')
+  await expect(revenueKpi).toBeVisible()
+  await expect(revenuePerOrder).toBeVisible()
+  await expect(revenuePerOrderChart).toBeVisible()
+
+  const derivedStart = page.getByTestId('derived-date-start')
+  const derivedEnd = page.getByTestId('derived-date-end')
+  const toggle = page.getByTestId('dashboard-period-comparison-toggle')
+  await toggle.click()
+  const comparison = page.getByTestId('dashboard-period-comparison')
+  await expect(comparison).toBeVisible()
+
+  const currentStart = comparison.getByTestId('dashboard-period-current-start')
+  const currentEnd = comparison.getByTestId('dashboard-period-current-end')
+  const previousStart = comparison.getByTestId('dashboard-period-previous-start')
+  const previousEnd = comparison.getByTestId('dashboard-period-previous-end')
+
+  await expect(currentStart).toHaveValue('2026-11-01')
+  await expect(currentEnd).toHaveValue('2026-11-30')
+  await expect(previousStart).toHaveValue('2026-10-01')
+  await expect(previousEnd).toHaveValue('2026-10-31')
+
+  const revenueRow = comparison.getByTestId('dashboard-period-comparison-metric-metric-revenue')
+  await expect(revenueRow).toBeVisible()
+  await expectComparison(revenueRow, {
+    current: '360,000',
+    previous: '280,000',
+    difference: '+80,000',
+    percent: '+28.57%'
+  })
+
+  await currentStart.fill('2026-12-01')
+  await currentEnd.fill('2026-12-14')
+  await expect(previousStart).toHaveValue('2026-11-17')
+  await expect(previousEnd).toHaveValue('2026-11-30')
+  await expectComparison(revenueRow, {
+    current: '80,000',
+    previous: '360,000',
+    difference: '−280,000',
+    percent: '−77.78%'
+  })
+  await expect(derivedStart).toHaveValue('2026-12-01')
+  await expect(derivedEnd).toHaveValue('2026-12-14')
+  await expect(revenueKpi.getByTestId('kpi-display-value')).toHaveText('720,000')
+  await expect(revenuePerOrder.locator('.derived-metric-value')).toHaveText('90.00 $')
+  await expectTrendPoints(revenuePerOrderChart, [{ date: '2026-12-14', value: 90 }])
+
+  await derivedStart.fill('2026-11-16')
+  await derivedEnd.fill('2026-12-05')
+  await expect(currentStart).toHaveValue('2026-11-16')
+  await expect(currentEnd).toHaveValue('2026-12-05')
+  await expect(previousStart).toHaveValue('2026-10-27')
+  await expect(previousEnd).toHaveValue('2026-11-15')
+  await expectComparison(revenueRow, {
+    current: '360,000',
+    previous: '280,000',
+    difference: '+80,000',
+    percent: '+28.57%'
+  })
+  await expect(revenueKpi.getByTestId('kpi-display-value')).toHaveText('640,000')
+  await expect(revenuePerOrder.locator('.derived-metric-value')).toHaveText('91.43 $')
+  await expectTrendPoints(revenuePerOrderChart, [{ date: '2026-11-30', value: 640000 / 7000 }])
+
+  await currentStart.fill('2026-12-01')
+  await currentEnd.fill('2026-12-14')
+  await previousStart.fill('2026-10-01')
+  await previousEnd.fill('2026-10-31')
+  await expect(currentStart).toHaveValue('2026-12-01')
+  await expect(currentEnd).toHaveValue('2026-12-14')
+  await expect(derivedStart).toHaveValue('2026-12-01')
+  await expect(derivedEnd).toHaveValue('2026-12-14')
+  await expectComparison(revenueRow, {
+    current: '80,000',
+    previous: '280,000',
+    difference: '−200,000',
+    percent: '−71.43%'
+  })
+
+  await comparison.getByTestId('dashboard-period-previous-reset').click()
+  await expect(previousStart).toHaveValue('2026-11-17')
+  await expect(previousEnd).toHaveValue('2026-11-30')
+  await expectComparison(revenueRow, {
+    current: '80,000',
+    previous: '360,000',
+    difference: '−280,000',
+    percent: '−77.78%'
+  })
+
+  await currentStart.fill('2027-02-01')
+  await currentEnd.fill('2027-02-28')
+  await expect(previousStart).toHaveValue('2027-01-01')
+  await expect(previousEnd).toHaveValue('2027-01-31')
+  await expect(derivedStart).toHaveValue('2027-02-01')
+  await expect(derivedEnd).toHaveValue('2027-02-28')
+  await expect(revenueRow.getByTestId('current-value')).toHaveText('暂无数据')
+  await expect(revenueRow.getByTestId('comparison-status')).toContainText('暂无数据')
+  await expect(revenueRow.getByTestId('previous-value')).toHaveText('暂无数据')
+
+  await previousStart.fill('2026-11-01')
+  await previousEnd.fill('2026-11-30')
+  await page.getByTestId('scenario-finance').click()
+  await waitForStoredDashboard(page, 'finance')
+  await expect(currentStart).toHaveValue('2026-11-01')
+  await expect(currentEnd).toHaveValue('2026-11-30')
+  await expect(previousStart).toHaveValue('2026-10-01')
+  await expect(previousEnd).toHaveValue('2026-10-31')
+
+  const financeRow = comparison.getByTestId('dashboard-period-comparison-metric-finance-average-order-amount')
+  await expect(financeRow).toBeVisible()
+  await expect(financeRow.getByTestId('current-value')).not.toHaveText('暂无数据')
+  const financeUndatedRow = comparison.getByTestId('dashboard-period-comparison-metric-metric-0')
+  await expect(financeUndatedRow).toBeVisible()
+  await expect(financeUndatedRow.getByTestId('comparison-status')).toContainText('日期观测')
+
+  await page.getByTestId('scenario-revenue-example').click()
+  await waitForStoredDashboard(page, 'revenue-example')
+  await expect(currentStart).toHaveValue('2027-02-01')
+  await expect(currentEnd).toHaveValue('2027-02-28')
+  await expect(previousStart).toHaveValue('2026-11-01')
+  await expect(previousEnd).toHaveValue('2026-11-30')
+  await expect(derivedStart).toHaveValue('2027-02-01')
+  await expect(derivedEnd).toHaveValue('2027-02-28')
+
+  assert.deepEqual(runtimeErrors, [], `浏览器运行期间出现错误：\n${runtimeErrors.join('\n')}`)
+  console.log('[烟测] 看板周期对比通过：日期联动、自定义周期、手动上期和自动重置正常。')
+  console.log('[烟测] 月份边界、场景独立周期及切回后筛选恢复通过。')
+  console.log('[烟测] 派生指标、趋势观测、空数据状态、浏览器错误及 HTTP 5xx 检查通过。')
+} finally {
+  try {
+    await context?.close()
+  } finally {
+    try {
+      await browser?.close()
+    } finally {
+      await stopPreview(server)
+    }
+  }
+}
+
+async function reservePort() {
+  const reservation = createServer()
+  reservation.listen(0, '127.0.0.1')
+  await once(reservation, 'listening')
+  const address = reservation.address()
+  assert.ok(address && typeof address === 'object', '无法预留 Vite preview 端口。')
+  await new Promise((resolvePort, reject) => reservation.close(error => error ? reject(error) : resolvePort()))
+  return address.port
+}
+
+function startPreview(port) {
+  const child = spawn(
+    process.execPath,
+    [resolve(workspace, 'node_modules/vite/bin/vite.js'), 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
+    { cwd: workspace, stdio: ['ignore', 'pipe', 'pipe'] }
+  )
+  child.on('error', error => { child.spawnError = error })
+  child.stdout.on('data', chunk => previewOutput.push(chunk.toString()))
+  child.stderr.on('data', chunk => previewOutput.push(chunk.toString()))
+  return child
+}
+
+async function stopPreview(child) {
+  if (!child) return
+  if (child.exitCode === null && child.signalCode === null) {
+    const exited = once(child, 'exit').then(() => true)
+    child.kill('SIGTERM')
+    if (!await Promise.race([exited, delay(2_000).then(() => false)])) {
+      child.kill('SIGKILL')
+      await exited
+    }
+  }
+}
+
+async function waitForServer(url, child) {
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    if (child.spawnError) throw new Error(`无法启动 Vite preview：${child.spawnError.message}`)
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error(`Vite preview 提前退出：${previewOutput.join('').slice(-2_000)}`)
+    }
+    try {
+      const response = await fetch(url)
+      if (response.status >= 500) throw new Error(`Vite preview 返回 HTTP ${response.status}：${url}`)
+      if (response.ok) return
+    } catch (error) {
+      if (error.message.startsWith('Vite preview 返回')) throw error
+    }
+    await delay(250)
+  }
+  throw new Error(`MetricDeck preview 未能在 30 秒内启动：${url}\n${previewOutput.join('').slice(-2_000)}`)
+}
+
+async function launchBrowser() {
+  const executablePath = process.env.METRICDECK_CHROMIUM_PATH
+    ? resolve(workspace, process.env.METRICDECK_CHROMIUM_PATH)
+    : chromium.executablePath()
+  try {
+    await access(executablePath, constants.X_OK)
+  } catch {
+    throw new Error(`找不到可执行 Chromium：${executablePath}。设置 METRICDECK_CHROMIUM_PATH 指向已有浏览器，或运行 npx playwright install chromium。此烟测不会自动下载浏览器。`)
+  }
+  return chromium.launch({ headless: true, executablePath })
+}
+
+function monitorContext(browserContext) {
+  browserContext.on('page', page => {
+    page.on('console', message => {
+      if (message.type() === 'error') runtimeErrors.push(`console.error ${page.url()}: ${message.text()}`)
+    })
+    page.on('pageerror', error => runtimeErrors.push(`pageerror ${page.url()}: ${error.message}`))
+    page.on('response', response => {
+      if (response.status() >= 500) runtimeErrors.push(`HTTP ${response.status()} ${response.url()}`)
+    })
+  })
+}
+
+async function waitForStoredDashboard(page, scenarioId) {
+  await expect.poll(() => page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('metricdeck.business-event-dashboard.v1') ?? 'null')
+    return saved?.id ?? ''
+  }), { timeout: 10_000 }).toBe(scenarioId)
+}
+
+async function expectComparison(row, values) {
+  await expect(row.getByTestId('current-value')).toContainText(values.current)
+  await expect(row.getByTestId('previous-value')).toContainText(values.previous)
+  await expect(row.getByTestId('difference')).toContainText(values.difference)
+  await expect(row.getByTestId('percent-change')).toContainText(values.percent)
+}
+
+async function expectTrendPoints(chart, expected) {
+  const points = chart.locator('svg circle[data-date][data-value]')
+  await expect(points).toHaveCount(expected.length)
+  for (const [index, point] of expected.entries()) {
+    const circle = points.nth(index)
+    await expect(circle).toHaveAttribute('data-date', point.date)
+    const value = Number(await circle.getAttribute('data-value'))
+    expect(value).toBeCloseTo(point.value, 2)
+  }
+}
