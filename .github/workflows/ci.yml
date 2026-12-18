@@ -63,7 +63,7 @@ jobs:
       - name: Install Chromium and PDF smoke dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y poppler-utils
+          sudo apt-get install -y poppler-utils xvfb xauth
           npx playwright install --with-deps chromium
 
       - name: 验证分享链接与筛选视图恢复
@@ -151,6 +151,19 @@ jobs:
 
       - name: Verify dashboard PDF export in Chromium
         run: npm run test:e2e -- e2e/dashboard-pdf-export.spec.ts
+
+      - name: 验证真实页面原生另存为 PDF 与图表渲染
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: node scripts/smoke_pdf_export_recovery.mjs
+
+      - name: 保存 PDF 下载与渲染复核证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdf-export-recovery-evidence
+          path: ${{ runner.temp }}/metricdeck-pdf-*/
+          if-no-files-found: warn
 
       - name: 验证只读仪表盘分享、复制与撤销
         run: npm run test:e2e -- e2e/dashboard-share-snapshot.spec.ts

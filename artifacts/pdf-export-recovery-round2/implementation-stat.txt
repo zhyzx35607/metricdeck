@@ -1,0 +1,8 @@
+ .github/workflows/ci.yml                           |  15 ++-
+ README.md                                          |  16 +++
+ .../metric-detail-period-comparison-no-data.png    | Bin 46769 -> 46838 bytes
+ .../metric-detail-period-comparison-values.png     | Bin 45937 -> 45868 bytes
+ e2e/dashboard-pdf-export.spec.ts                   | 126 ++++++++++++++++++++-
+ e2e/fixtures/native-pdf.ts                         | 117 +++++++++++++++++++
+ scripts/smoke_pdf_export_recovery.mjs              |  79 +++++++++++++
+ 7 files changed, 347 insertions(+), 6 deletions(-)

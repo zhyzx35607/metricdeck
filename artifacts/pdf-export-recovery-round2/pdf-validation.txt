@@ -1,0 +1,51 @@
+独立复核 UTC：2026-12-18T03:24:52Z
+被测实现：36aeb04e215030623c272ed5ccdd5d2f92954fc4
+
+$ cmp 原生保存文件 native-download.pdf
+PASS：归档文件与原生保存文件逐字节相同。
+
+$ sha256sum native-download.pdf
+3cf844e38bc2019409876c72ba8d483604d75b467990ffef73dc8e54f64992de  native-download.pdf
+
+$ head -c 8 native-download.pdf
+%PDF-1.4
+
+$ pdfinfo native-download.pdf
+Title:           MetricDeck · 指标工作台
+Creator:         Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36
+Producer:        Skia/PDF m159
+CreationDate:    Fri Dec 18 03:01:19 2026 UTC
+ModDate:         Fri Dec 18 03:01:19 2026 UTC
+Custom Metadata: no
+Metadata Stream: no
+Tagged:          yes
+UserProperties:  no
+Suspects:        no
+Form:            none
+JavaScript:      no
+Pages:           2
+Encrypted:       no
+Page size:       594.96 x 841.92 pts (A4)
+Page rot:        0
+File size:       502000 bytes
+Optimized:       no
+PDF version:     1.4
+
+$ pdftotext native-download.pdf pdf-text.txt
+PASS（退出码 0，完整文字见 pdf-text.txt）
+
+$ pdftocairo -png -singlefile -f 2 -l 2 -r 120 native-download.pdf pdf-page-2
+PASS（退出码 0，第二页由同一原始 PDF 新增渲染，非重新导出 PDF）
+
+$ file native-download.pdf web-before-export.png pdf-page-1.png pdf-page-2.png pdf-page-1.svg
+native-download.pdf:   PDF document, version 1.4, 2 page(s)
+web-before-export.png: PNG image data, 1920 x 1080, 8-bit/color RGB, non-interlaced
+pdf-page-1.png:        PNG image data, 992 x 1404, 8-bit/color RGB, non-interlaced
+pdf-page-2.png:        PNG image data, 992 x 1404, 8-bit/color RGB, non-interlaced
+pdf-page-1.svg:        SVG Scalable Vector Graphics image
+
+$ cat playwright-last-run.json
+{
+  "status": "passed",
+  "failedTests": []
+}

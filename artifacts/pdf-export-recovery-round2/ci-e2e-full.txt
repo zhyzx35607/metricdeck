@@ -1,0 +1,343 @@
+[smoke] Vite started: pid=912614 port=39973
+[smoke] Shareable dashboard view passed: clipboard URL restores scenario, date range, and focused metric despite conflicting local state; invalid and duplicate query parameters fall back safely.
+[smoke] Source page state/storage remained unchanged; browser console/page errors and HTTP 5xx: none.
+[smoke] Vite exit: code=143 signal=null
+[smoke] Vite stopped: code=143 signal=null
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-local-snapshot.spec.ts --workers=1
+
+[WebServer] (node:919093) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:919322) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-local-snapshot.spec.ts:4:1 › 本地快照跨刷新保留真实指标，并比较后续变化 (16.1s)
+
+  1 passed (20.5s)
+[smoke] Vite started: pid=922691 port=40373
+[smoke] Dashboard snapshots passed: formula metric saved for October and December ranges, with 720,000 current, 280,000 previous, +440,000 delta, and increased status.
+[smoke] Browser console/page errors and HTTP 5xx: none.
+[smoke] Vite exit: code=143 signal=null
+[smoke] Vite stopped: code=143 signal=null
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-chart-image-export.spec.ts
+
+[WebServer] (node:925269) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:925501) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-chart-image-export.spec.ts:5:1 › 导出当前筛选下的单张仪表盘趋势图 PNG (5.2s)
+
+  1 passed (9.4s)
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-display-mode.spec.ts
+
+[WebServer] (node:926376) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:926579) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-display-mode.spec.ts:4:1 › enters dashboard display mode and returns with Escape (19.1s)
+
+  1 passed (23.5s)
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-filter-presets.spec.ts
+
+[WebServer] (node:928729) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:928883) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-filter-presets.spec.ts:4:1 › 创建、切换、重命名并删除仪表盘筛选预设 (12.7s)
+
+  1 passed (17.3s)
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/indexed-trends.spec.ts
+
+[WebServer] (node:930862) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:931006) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/indexed-trends.spec.ts:4:1 › 基准对比统一不同单位并保留原值与日期筛选 (7.5s)
+
+  1 passed (12.4s)
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-present-mode.spec.ts
+
+[WebServer] (node:932368) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 2 tests using 2 workers
+
+(node:932480) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:932479) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 e2e/dashboard-present-mode.spec.ts:104:1 › 逐卡演示保留趋势图注释、业务事件和阈值异常 (3.9s)
+  ✓  1 e2e/dashboard-present-mode.spec.ts:4:1 › 主仪表盘逐卡演示保留筛选，全屏浏览并退出恢复编辑状态 (15.7s)
+
+  2 passed (20.2s)
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-notes.spec.ts
+
+[WebServer] (node:933772) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:933942) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-notes.spec.ts:3:1 › 主仪表盘可在演示结束后保存会议备注并在重载后查看历史 (4.4s)
+
+  1 passed (8.8s)
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-comparison.spec.ts
+
+[WebServer] (node:934312) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:934381) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-comparison.spec.ts:3:1 › 使用两个预置仪表盘比较真实指标趋势、切换日期范围并返回原仪表盘 (4.3s)
+
+  1 passed (8.3s)
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/period-comparison.spec.ts
+
+[WebServer] (node:934798) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 4 tests using 4 workers
+
+(node:934906) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:934907) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:934909) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:934914) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[周期对比冒烟] 2026-03-08..14=395, 2026-03-01..07=320, 差值=+75, 变化=+23.4%
+  ✓  2 e2e/period-comparison.spec.ts:306:1 › 跨月周期比较沿用业务筛选并只钻取筛选后的记录 (15.1s)
+[周期对比冒烟] 即时刷新 2026-03-01..07=320, 2026-02-22..28=0, 差值=+320, 基准为零时百分比不适用
+[周期对比冒烟] 两个空区间均显示无数据，并明确提示无法计算差额和变化百分比
+  ✓  3 e2e/period-comparison.spec.ts:261:1 › 周期比较继承已选业务筛选 (21.1s)
+  ✓  1 e2e/period-comparison.spec.ts:45:1 › 导入原创销售 CSV，比较两个周期、地区贡献及离线报告 (21.6s)
+  ✓  4 e2e/period-comparison.spec.ts:170:1 › 周期比较拆解变化来源、钻取分组明细并保留选择 (23.2s)
+
+  4 passed (28.5s)
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/metric-detail-period-comparison.spec.ts
+
+[WebServer] (node:936719) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:936772) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/metric-detail-period-comparison.spec.ts:4:1 › 指标详情允许独立选择对比周期并提示本期无数据 (7.0s)
+
+  1 passed (11.0s)
+
+> metricdeck@2.0.0 test:e2e:business-events
+> playwright test e2e/business-events.spec.ts
+
+[WebServer] (node:937622) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:937821) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/business-events.spec.ts:4:1 › 真实 CSV 看板可维护业务事件并在重开后继续编辑 (18.5s)
+
+  1 passed (23.1s)
+
+> metricdeck@2.0.0 test:e2e:dashboard-business-events
+> playwright test e2e/dashboard-business-events.spec.ts
+
+[WebServer] (node:938933) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:939043) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-business-events.spec.ts:4:1 › 主看板业务事件可编辑、删除并在重开后恢复 (23.1s)
+
+  1 passed (27.6s)
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/metric-alerts.spec.ts --workers=1
+
+[WebServer] (node:940521) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 4 tests using 1 worker
+
+(node:940635) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/metric-alerts.spec.ts:18:1 › 计分卡与仪表盘摘要会随指标上下限告警变化 (12.0s)
+  ✓  2 e2e/metric-alerts.spec.ts:41:1 › 旧版数值预警与严重阈值仍可独立配置 (5.1s)
+  ✓  3 e2e/metric-alerts.spec.ts:62:1 › 收入阈值支持边界判断、按日期查看上下限触发、删除及保存后重开 (19.1s)
+  ✓  4 e2e/metric-alerts.spec.ts:187:1 › 日期筛选和重置会同步更新指标卡、异常摘要和趋势越界标记 (9.8s)
+
+  4 passed (52.2s)
+[烟测通过] 收入阈值设置、保存、重载、日期筛选、编辑和删除；指标卡、异常摘要与图表越界标记同步更新。
+[错误检查] console.error、pageerror 和 HTTP 5xx 均为 0；隔离浏览器与预览服务器已验证。
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/chart-goal-lines.spec.ts e2e/csv-metric-targets.spec.ts --workers=1
+
+[WebServer] (node:944730) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 3 tests using 1 worker
+
+(node:944792) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/chart-goal-lines.spec.ts:5:1 › 命名趋势目标线显示达标差距、刷新恢复并导出图片 (17.9s)
+  ✓  2 e2e/csv-metric-targets.spec.ts:60:1 › 真实 CSV 的目标设置、保存刷新与折线/柱状图 PNG 保持一致 (18.5s)
+  ✓  3 e2e/csv-metric-targets.spec.ts:124:1 › 零目标使用最新有效值，当前范围暂无数据时保留目标线 (6.3s)
+
+  3 passed (47.4s)
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/metric-goals.spec.ts
+
+[WebServer] (node:946882) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:947029) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/metric-goals.spec.ts:3:1 › 保存收入增长与成本降低周/月目标并显示在仪表盘卡片 (24.5s)
+
+  1 passed (30.0s)
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-csv-export.spec.ts --workers=1
+
+[WebServer] (node:948613) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 2 tests using 1 worker
+
+(node:948716) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-csv-export.spec.ts:18:1 › dashboard-csv-export downloads current filtered KPI and derived observations (16.7s)
+  ✓  2 e2e/dashboard-csv-export.spec.ts:165:1 › dashboard-csv-export restores a shared filtered view before its first export (6.2s)
+
+  2 passed (27.8s)
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/filtered-csv.spec.ts
+
+[WebServer] (node:951367) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 2 tests using 2 workers
+
+(node:951457) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:951459) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/filtered-csv.spec.ts:17:1 › 按最近 7 天和渠道筛选销售记录，下载并核对明细 CSV (7.5s)
+  ✓  2 e2e/filtered-csv.spec.ts:57:1 › 指标详情时间序列 CSV 按本期导出样例观测 (13.2s)
+
+  2 passed (17.9s)
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/formula-builder.spec.ts
+
+[WebServer] (node:952797) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:953125) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/formula-builder.spec.ts:3:1 › creates, previews, saves, places, and reloads a derived revenue metric (29.8s)
+
+  1 passed (35.5s)
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-pdf-export.spec.ts
+
+[WebServer] (node:956005) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:956361) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+验证通过：常规 page.pdf 回归。
+已验证：图表选择、日期范围、提醒筛选、报告文字、页数与矢量趋势曲线；运行时错误为零。
+网页截图：/data/factory-workspaces/auto-20261218-metricdeck-pdf-download-recovery/test-results/dashboard-pdf-export-从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印-PDF/报告导出前.png
+PDF 文件：/data/factory-workspaces/auto-20261218-metricdeck-pdf-download-recovery/test-results/dashboard-pdf-export-从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印-PDF/示例园区能源指标报告.pdf
+PDF 页数：2；字节数：674735；SHA-256：3071426364de1b13c03670d9bb1976fdee9db2a57503fe27c56fd2783a60f0fd
+矢量图证据：/data/factory-workspaces/auto-20261218-metricdeck-pdf-download-recovery/test-results/dashboard-pdf-export-从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印-PDF/报告图表矢量
+  ✓  1 e2e/dashboard-pdf-export.spec.ts:117:1 › 从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印 PDF (40.6s)
+
+  1 passed (47.0s)
+[PDF 烟测] 启动真实应用，使用隔离浏览器完成原生另存为；端口：39215
+[WebServer] (node:959329) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:959510) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+趋势曲线图片验证通过：{"bounds":{"left":154,"top":667,"width":684,"height":192},"coloredPixels":1321,"horizontalCoverage":0.9780701754385965}
+验证通过：真实按钮 → Chromium 原生打印 → 另存为 PDF。
+已验证：图表选择、日期范围、提醒筛选、报告文字、页数与矢量趋势曲线；运行时错误为零。
+网页截图：/tmp/metricdeck-pdf-wfj9CQ/results/dashboard-pdf-export-从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印-PDF/报告导出前.png
+PDF 文件：/tmp/metricdeck-pdf-wfj9CQ/MetricDeck · 指标工作台.pdf
+PDF 页数：2；字节数：502000；SHA-256：3cf844e38bc2019409876c72ba8d483604d75b467990ffef73dc8e54f64992de
+矢量图证据：/tmp/metricdeck-pdf-wfj9CQ/results/dashboard-pdf-export-从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印-PDF/报告图表矢量
+PDF 第一页图片：/tmp/metricdeck-pdf-wfj9CQ/results/dashboard-pdf-export-从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印-PDF/报告第一页.png
+  ✓  1 ../../data/factory-workspaces/auto-20261218-metricdeck-pdf-download-recovery/e2e/dashboard-pdf-export.spec.ts:117:1 › 从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印 PDF (1.2m)
+
+  1 passed (1.3m)
+[PDF 烟测] 真实页面另存为、PDF 解析、指标文字、图表矢量及渲染图检查全部通过。
+[PDF 烟测] 独立复核证据：/tmp/metricdeck-pdf-wfj9CQ
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-share-snapshot.spec.ts
+
+[WebServer] (node:965671) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:965936) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-share-snapshot.spec.ts:19:1 › 真实指标可创建、复制、只读访问并撤销分享链接 (36.8s)
+
+  1 passed (43.1s)

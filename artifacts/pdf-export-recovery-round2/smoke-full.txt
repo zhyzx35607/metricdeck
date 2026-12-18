@@ -1,0 +1,21 @@
+[PDF 烟测] 启动真实应用，使用隔离浏览器完成原生另存为；端口：39215
+[WebServer] (node:959329) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:959510) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+趋势曲线图片验证通过：{"bounds":{"left":154,"top":667,"width":684,"height":192},"coloredPixels":1321,"horizontalCoverage":0.9780701754385965}
+验证通过：真实按钮 → Chromium 原生打印 → 另存为 PDF。
+已验证：图表选择、日期范围、提醒筛选、报告文字、页数与矢量趋势曲线；运行时错误为零。
+网页截图：/tmp/metricdeck-pdf-wfj9CQ/results/dashboard-pdf-export-从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印-PDF/报告导出前.png
+PDF 文件：/tmp/metricdeck-pdf-wfj9CQ/MetricDeck · 指标工作台.pdf
+PDF 页数：2；字节数：502000；SHA-256：3cf844e38bc2019409876c72ba8d483604d75b467990ffef73dc8e54f64992de
+矢量图证据：/tmp/metricdeck-pdf-wfj9CQ/results/dashboard-pdf-export-从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印-PDF/报告图表矢量
+PDF 第一页图片：/tmp/metricdeck-pdf-wfj9CQ/results/dashboard-pdf-export-从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印-PDF/报告第一页.png
+  ✓  1 ../../data/factory-workspaces/auto-20261218-metricdeck-pdf-download-recovery/e2e/dashboard-pdf-export.spec.ts:117:1 › 从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印 PDF (1.2m)
+
+  1 passed (1.3m)
+[PDF 烟测] 真实页面另存为、PDF 解析、指标文字、图表矢量及渲染图检查全部通过。
+[PDF 烟测] 独立复核证据：/tmp/metricdeck-pdf-wfj9CQ
