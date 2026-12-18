@@ -175,13 +175,13 @@
             </div>
             <div v-if="dimensionColumns.length" class="config-field">
               <label for="monthly-target-dimension">业务筛选字段</label>
-              <select id="monthly-target-dimension" v-model="businessDimension" data-testid="monthly-target-dimension">
+              <select id="monthly-target-dimension" v-model="businessDimension" data-testid="monthly-target-dimension" @change="clearFilterPresetInvalidWarning">
                 <option v-for="column in dimensionColumns" :key="column" :value="column">{{ column }}</option>
               </select>
             </div>
             <div v-if="businessDimension" class="config-field">
               <label for="monthly-target-region">{{ businessDimension }}</label>
-              <select id="monthly-target-region" v-model="businessValue" data-testid="monthly-target-region">
+              <select id="monthly-target-region" v-model="businessValue" data-testid="monthly-target-region" @change="clearFilterPresetInvalidWarning">
                 <option value="">全部{{ businessDimension }}</option>
                 <option v-for="value in dimensionValues" :key="value" :value="value">{{ value }}</option>
               </select>
@@ -450,6 +450,7 @@
         :views="viewList"
         :filter-presets="filterPresets"
         :active-filter-preset-id="activeFilterPresetId"
+        :filter-preset-invalid-message="filterPresetInvalidMessage"
         :draft-cards="draftCards"
         :active-view-id="readOnlyShare?.view.id ?? activeViewId"
         :read-only="Boolean(readOnlyShare)"
@@ -598,6 +599,7 @@ const activeViewId = ref<string | null>(null)
 const filterPresets = ref<DashboardFilterPreset[]>([])
 const activeFilterPresetId = ref<string | null>(null)
 const filterPresetSourceKey = ref('')
+const filterPresetInvalidMessage = ref('')
 const draftCards = ref<DashboardCard[]>([])
 const draftAnnotations = ref<string[]>([])
 const businessEvents = ref<BusinessEventState>({ events: [], hidden: false })
@@ -873,7 +875,7 @@ function updateChartType(id: string, type: MetricChartType): void {
   shareUrl.value = ''
 }
 
-function setFilters(filters: DashboardFilters): void {
+function setFilters(filters: DashboardFilters, reportInvalidPresetOptions = false): void {
   dateColumn.value = filters.dateColumn
   selectedMeasures.value = [...filters.selectedMeasures]
   selectedDerivedMeasures.value = [...(filters.derivedMeasures ?? [])]
@@ -883,23 +885,35 @@ function setFilters(filters: DashboardFilters): void {
   period.value = filters.period
   movingAverageWindow.value = filters.smoothingWindow ?? 0
   missingDatePolicy.value = filters.missingDatePolicy ?? 'leave'
-  restoreMonthlyTargetFilters(filters.monthlyTarget, filters.dimensionColumn, filters.dimensionValue)
+  const invalidOptions = restoreMonthlyTargetFilters(filters.monthlyTarget, filters.dimensionColumn, filters.dimensionValue)
+  filterPresetInvalidMessage.value = reportInvalidPresetOptions && invalidOptions.length
+    ? `筛选预设中的业务选项已失效：${invalidOptions.join('、')}。请使用现有筛选控件重新选择。`
+    : ''
 }
 
 function restoreMonthlyTargetFilters(
   filters?: DashboardFilters['monthlyTarget'],
   requestedDimension = filters?.dimensionColumn,
   requestedDimensionValue = filters?.dimensionValue
-): void {
+): string[] {
   const availableDimensions = dimensionColumns.value
+  const invalidOptions: string[] = []
+  if (requestedDimension && !availableDimensions.includes(requestedDimension)) {
+    invalidOptions.push(`维度“${requestedDimension}”`)
+  }
   const dimension = requestedDimension === undefined
     ? availableDimensions[0] ?? ''
-    : availableDimensions.includes(requestedDimension) ? requestedDimension : ''
+    : !requestedDimension ? ''
+      : availableDimensions.includes(requestedDimension) ? requestedDimension : availableDimensions[0] ?? ''
   businessDimension.value = dimension
   const dimensionValuesForSelection = dimension
     ? [...new Set(table.value?.rows.map(row => row[dimension] ?? '').filter(Boolean))]
     : []
-  businessValue.value = requestedDimensionValue && dimensionValuesForSelection.includes(requestedDimensionValue)
+  if (requestedDimension && availableDimensions.includes(requestedDimension) && requestedDimensionValue && !dimensionValuesForSelection.includes(requestedDimensionValue)) {
+    invalidOptions.push(`“${requestedDimension}”中的值“${requestedDimensionValue}”`)
+  }
+  const requestedValueIsApplicable = !requestedDimension || availableDimensions.includes(requestedDimension)
+  businessValue.value = requestedValueIsApplicable && requestedDimensionValue && dimensionValuesForSelection.includes(requestedDimensionValue)
     ? requestedDimensionValue
     : ''
 
@@ -923,6 +937,11 @@ function restoreMonthlyTargetFilters(
   const selected = monthlyTargetRecords.value.find(target =>
     target.metricId === targetMetricId(column) && target.month === monthlyTargetMonth.value)
   monthlyTargetInput.value = selected ? String(selected.target) : ''
+  return invalidOptions
+}
+
+function clearFilterPresetInvalidWarning(): void {
+  filterPresetInvalidMessage.value = ''
 }
 
 function latestDataMonth(): string {
@@ -958,9 +977,10 @@ function importCsv(text: string, name: string): void {
   pivotTableOpen.value = false
   csvText.value = text
   fileName.value = name
-  filterPresetSourceKey.value = makeFilterPresetSourceKey(name, text)
+  filterPresetSourceKey.value = makeFilterPresetSourceKey(name)
   filterPresets.value = listDashboardFilterPresets(filterPresetSourceKey.value)
   activeFilterPresetId.value = null
+  filterPresetInvalidMessage.value = ''
   dateColumn.value = dateColumns(parsed)[0] ?? parsed.headers[0] ?? ''
   selectedMeasures.value = []
   metricTargets.value = {}
@@ -977,12 +997,8 @@ function importCsv(text: string, name: string): void {
   shareUrl.value = ''
 }
 
-function makeFilterPresetSourceKey(name: string, text: string): string {
-  let hash = 2166136261
-  for (let index = 0; index < text.length; index += 1) {
-    hash = Math.imul(hash ^ text.charCodeAt(index), 16777619)
-  }
-  return `${name.trim() || 'csv'}:${(hash >>> 0).toString(16)}`
+function makeFilterPresetSourceKey(name: string): string {
+  return name.trim() || 'csv'
 }
 
 function createFilterPreset(name: string): void {
@@ -1000,7 +1016,7 @@ function selectFilterPreset(id: string): void {
   const preset = filterPresets.value.find(item => item.id === id)
   if (!preset) return
   activeFilterPresetId.value = id
-  setFilters(preset.filters)
+  setFilters(preset.filters, true)
 }
 
 function renameFilterPreset(id: string, name: string): void {

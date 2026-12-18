@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { createWriteStream } from 'node:fs'
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -24,6 +24,18 @@ const testFiles = [
   'e2e/dashboard-pdf-export.spec.ts',
   'e2e/dashboard-csv-pdf-export.spec.ts'
 ]
+const requiredEvidence = [
+  ...[
+    'east-90-days.png', 'south-30-days.png', 'restored-after-reload.png', 'after-delete.png',
+    'views.json', 'invalid-warning.png', 'invalid-repaired.png', 'invalid-preset.json',
+    'invalid-schema-warning.png', 'invalid-schema-repaired.png', 'invalid-schema-preset.json'
+  ].map(name => join('filter-presets', name)),
+  ...['east-90', 'south-30'].flatMap(name => [
+    '.page.png', '.report.png', '.metrics.json', '.charts.json', '.pdfinfo.txt', '.pdf.txt',
+    '.pdf-page-1.png', '.pdf-page-1.svg'
+  ].map(suffix => join('csv-pdf', `${name}${suffix}`))),
+  join('csv-pdf', 'summary.json')
+]
 const metadata = {
   startedAt: new Date().toISOString(),
   workspace,
@@ -33,6 +45,9 @@ const metadata = {
   evidenceDirectory,
   resultsDirectory,
   nativePdfDirectory,
+  requiredEvidence,
+  evidenceValidated: false,
+  evidenceFiles: [],
   chromiumPath: process.env.METRICDECK_CHROMIUM_PATH ?? null,
   playwright: { workers: 1, timeoutMs: 90_000, reporter: 'list' },
   poppler: {},
@@ -119,7 +134,8 @@ try {
       ...(display ? { DISPLAY: display } : {}),
       METRICDECK_TEST_PORT: String(address.port),
       METRICDECK_TEST_PREVIEW: '0',
-      METRICDECK_PDF_NATIVE_OUTPUT: nativePdfDirectory
+      METRICDECK_PDF_NATIVE_OUTPUT: nativePdfDirectory,
+      METRICDECK_SAVED_FILTER_VIEWS_EVIDENCE_DIR: evidenceDirectory
     }
   })
 
@@ -143,6 +159,25 @@ try {
   if (exitCode !== 0) {
     log(`[已保存筛选视图烟测] Playwright 失败，退出码 ${exitCode}，信号 ${signal ?? '无'}。`)
   } else {
+    for (const relativePath of requiredEvidence) {
+      const file = await stat(join(evidenceDirectory, relativePath))
+      assert.ok(file.isFile() && file.size > 0, `烟测未保存必要证据：${relativePath}`)
+    }
+    for (const filename of ['views.json', 'invalid-preset.json', 'invalid-schema-preset.json']) {
+      const evidence = JSON.parse(await readFile(join(evidenceDirectory, 'filter-presets', filename), 'utf8'))
+      assert.deepEqual(evidence.browserErrors, { console: [], page: [], http5xx: [] }, `${filename} 不应包含浏览器运行错误。`)
+    }
+    const summary = JSON.parse(await readFile(join(evidenceDirectory, 'csv-pdf', 'summary.json'), 'utf8'))
+    assert.deepEqual(summary.runtimeErrors, [], 'CSV 筛选恢复和 PDF 导出不应包含运行错误。')
+    assert.equal(summary.exports.length, 2, '必须保留两个 CSV 筛选组合的 PDF 导出证据。')
+    for (const exported of summary.exports) {
+      assert.equal(exported.nativePrint, true, 'CSV PDF 必须来自正式入口的原生打印。')
+      assert.ok(exported.pdfPath.startsWith(`${nativePdfDirectory}/`), '原生 PDF 必须保存在本次证据目录。')
+      assert.equal((await readFile(exported.pdfPath)).subarray(0, 5).toString(), '%PDF-', '原生 PDF 文件头无效。')
+    }
+    const nativePdfNames = (await readdir(nativePdfDirectory)).filter(name => /\.pdf$/i.test(name))
+    assert.equal(nativePdfNames.length, 3, '必须实际生成工作台报告和两个 CSV 筛选报告，共三个原生 PDF。')
+    metadata.evidenceValidated = true
     log('[已保存筛选视图烟测] 筛选预设、刷新恢复、原生 PDF、截图及 PDF 指标验证通过。')
   }
 } catch (error) {
@@ -153,6 +188,7 @@ try {
   await stop(runner)
   await stop(displayServer)
   metadata.finishedAt = new Date().toISOString()
+  metadata.evidenceFiles = await collectEvidenceFiles(evidenceDirectory)
   await writeFile(metadataPath, `${JSON.stringify(metadata, null, 2)}\n`)
   log(`[已保存筛选视图烟测] 汇总日志：${join(evidenceDirectory, 'smoke.log')}`)
   log(`[已保存筛选视图烟测] Playwright 标准输出/错误：${join(evidenceDirectory, 'runner.stdout.log')} / ${join(evidenceDirectory, 'runner.stderr.log')}`)
@@ -169,6 +205,16 @@ try {
     once(combinedLog, 'close'),
     once(smokeLog, 'close')
   ])
+}
+
+async function collectEvidenceFiles(directory, prefix = '') {
+  const files = []
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const relativePath = join(prefix, entry.name)
+    if (entry.isDirectory()) files.push(...await collectEvidenceFiles(join(directory, entry.name), relativePath))
+    else if (entry.isFile()) files.push({ path: relativePath, bytes: (await stat(join(directory, entry.name))).size })
+  }
+  return files.sort((left, right) => left.path.localeCompare(right.path))
 }
 
 async function stop(child) {

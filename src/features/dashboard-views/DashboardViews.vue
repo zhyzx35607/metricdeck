@@ -124,6 +124,7 @@
         </div>
         <p>当前视图：<strong data-testid="dashboard-filter-preset-active">{{ activeFilterPresetName || '未命名筛选' }}</strong></p>
       </div>
+      <p v-if="filterPresetInvalidMessage" class="filter-preset-invalid" role="alert" data-testid="dashboard-filter-preset-invalid">{{ filterPresetInvalidMessage }}</p>
       <form class="filter-preset-save-form" @submit.prevent="saveFilterPreset">
         <label for="dashboard-filter-preset-name">保存当前日期、业务线和指标筛选</label>
         <div class="filter-preset-save-row">
@@ -378,6 +379,7 @@ const props = withDefaults(defineProps<{
   draftCards?: DashboardCard[]
   filterPresets?: DashboardFilterPreset[]
   activeFilterPresetId?: string | null
+  filterPresetInvalidMessage?: string
   activeViewId: string | null
   readOnly?: boolean
   sourceName?: string
@@ -388,7 +390,8 @@ const props = withDefaults(defineProps<{
   sourceName: '',
   shareUrl: '',
   filterPresets: () => [],
-  activeFilterPresetId: null
+  activeFilterPresetId: null,
+  filterPresetInvalidMessage: ''
 })
 
 const dashboardRoot = ref<HTMLElement | null>(null)
@@ -878,6 +881,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .filter-presets-heading h3 { margin: 3px 0 0; font-size: 13px; }
 .filter-presets-heading p { margin: 0; color: var(--view-muted); font-size: 10px; }
 .filter-presets-heading strong { color: var(--view-accent); font-size: 11px; }
+.filter-preset-invalid { margin: 0; color: var(--accent-danger, #fb7185); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
 .filter-preset-save-form { display: grid; gap: 7px; }
 .filter-preset-save-form > label { color: var(--view-muted); font-size: 10px; font-weight: 700; }
 .filter-preset-save-row { display: flex; gap: 8px; }

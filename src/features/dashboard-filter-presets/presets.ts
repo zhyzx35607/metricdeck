@@ -15,11 +15,15 @@ export interface DashboardFilterPresetOptions {
   now?: string
 }
 
+interface StoredDashboardFilterPreset extends DashboardFilterPreset {
+  sourceKeyFormat?: 'filename'
+}
+
 export const dashboardFilterPresetStorageKey = 'metricdeck.dashboard-filter-presets.v1'
 
 export function listDashboardFilterPresets(sourceKey: string): DashboardFilterPreset[] {
   const key = normalizeSourceKey(sourceKey)
-  return loadPresets().filter(preset => preset.sourceKey === key)
+  return loadPresets(key).filter(preset => preset.sourceKey === key).map(copyPreset)
 }
 
 export function createDashboardFilterPreset(
@@ -35,15 +39,16 @@ export function createDashboardFilterPreset(
   const now = options.now ?? new Date().toISOString()
   const id = options.id ?? makeId()
   if (!id.trim()) throw new Error('预设标识不能为空。')
-  const preset: DashboardFilterPreset = {
+  const preset: StoredDashboardFilterPreset = {
     id,
     name: presetName,
     sourceKey: key,
+    sourceKeyFormat: 'filename',
     filters: copyFilters(filters),
     createdAt: now,
     updatedAt: now
   }
-  const presets = loadPresets().filter(item => item.id !== preset.id || item.sourceKey !== key)
+  const presets = loadPresets(key, true).filter(item => item.id !== preset.id || item.sourceKey !== key)
   savePresets([preset, ...presets])
   return copyPreset(preset)
 }
@@ -57,7 +62,7 @@ export function renameDashboardFilterPreset(
   const key = normalizeSourceKey(sourceKey)
   const presetName = normalizeName(name)
   let renamed: DashboardFilterPreset | null = null
-  const presets = loadPresets().map(preset => {
+  const presets = loadPresets(key, true).map(preset => {
     if (preset.sourceKey !== key || preset.id !== id) return preset
     const updated = { ...preset, name: presetName, updatedAt: now }
     renamed = updated
@@ -69,47 +74,100 @@ export function renameDashboardFilterPreset(
 
 export function deleteDashboardFilterPreset(sourceKey: string, id: string): boolean {
   const key = normalizeSourceKey(sourceKey)
-  const presets = loadPresets()
+  const presets = loadPresets(key, true)
   const remaining = presets.filter(preset => preset.sourceKey !== key || preset.id !== id)
   if (remaining.length === presets.length) return false
   savePresets(remaining)
   return true
 }
 
-function loadPresets(): DashboardFilterPreset[] {
-  if (typeof localStorage === 'undefined') return []
+function loadPresets(migrateLegacyForSource: string, throwOnReadError = false): StoredDashboardFilterPreset[] {
+  let stored: string | null
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(dashboardFilterPresetStorageKey) ?? '[]')
-    return Array.isArray(saved) ? saved.filter(isDashboardFilterPreset).map(copyPreset) : []
-  } catch {
+    if (typeof localStorage === 'undefined') return []
+    stored = localStorage.getItem(dashboardFilterPresetStorageKey)
+  } catch (error) {
+    if (throwOnReadError) throw error
+    return []
+  }
+
+  try {
+    const saved: unknown = JSON.parse(stored ?? '[]')
+    if (!Array.isArray(saved)) throw new Error('筛选预设存储格式无效。')
+
+    let migrated = false
+    const presets = saved.filter(isDashboardFilterPreset).map((value): StoredDashboardFilterPreset => {
+      const preset = copyPreset(value)
+      if (value.sourceKeyFormat === 'filename') return { ...preset, sourceKeyFormat: 'filename' }
+      if (value.sourceKey !== migrateLegacyForSource && !isLegacySourceKeyFor(value.sourceKey, migrateLegacyForSource)) return preset
+      migrated = true
+      return { ...preset, sourceKey: migrateLegacyForSource, sourceKeyFormat: 'filename' }
+    })
+    if (migrated) {
+      try {
+        savePresets(presets)
+      } catch {
+        return presets
+      }
+    }
+    return presets
+  } catch (error) {
+    if (throwOnReadError) throw error
     return []
   }
 }
 
-function savePresets(presets: DashboardFilterPreset[]): void {
+function isLegacySourceKeyFor(sourceKey: string, sourceName: string): boolean {
+  const prefix = `${sourceName}:`
+  return sourceKey.startsWith(prefix) && /^[\da-f]{1,8}$/i.test(sourceKey.slice(prefix.length))
+}
+
+function savePresets(presets: StoredDashboardFilterPreset[]): void {
   localStorage.setItem(dashboardFilterPresetStorageKey, JSON.stringify(presets))
 }
 
 function copyPreset(preset: DashboardFilterPreset): DashboardFilterPreset {
-  return { ...preset, filters: copyFilters(preset.filters) }
+  return {
+    id: preset.id,
+    name: preset.name,
+    sourceKey: preset.sourceKey,
+    filters: copyFilters(preset.filters),
+    createdAt: preset.createdAt,
+    updatedAt: preset.updatedAt
+  }
 }
 
 function copyFilters(filters: DashboardFilters): DashboardFilters {
   return {
-    ...filters,
+    dateColumn: filters.dateColumn,
     selectedMeasures: [...filters.selectedMeasures],
     ...(filters.derivedMeasures ? { derivedMeasures: [...filters.derivedMeasures] } : {}),
     ...(filters.metricTargets !== undefined ? { metricTargets: copyMetricTargets(filters.metricTargets) } : {}),
     ...(filters.chartTypes !== undefined ? { chartTypes: { ...filters.chartTypes } } : {}),
-    ...(filters.monthlyTarget ? { monthlyTarget: { ...filters.monthlyTarget } } : {})
+    aggregation: filters.aggregation,
+    period: filters.period,
+    ...(filters.dimensionColumn !== undefined ? { dimensionColumn: filters.dimensionColumn } : {}),
+    ...(filters.dimensionValue !== undefined ? { dimensionValue: filters.dimensionValue } : {}),
+    ...(filters.smoothingWindow !== undefined ? { smoothingWindow: filters.smoothingWindow } : {}),
+    ...(filters.missingDatePolicy !== undefined ? { missingDatePolicy: filters.missingDatePolicy } : {}),
+    ...(filters.monthlyTarget ? {
+      monthlyTarget: {
+        metricColumn: filters.monthlyTarget.metricColumn,
+        month: filters.monthlyTarget.month,
+        dimensionColumn: filters.monthlyTarget.dimensionColumn,
+        dimensionValue: filters.monthlyTarget.dimensionValue,
+        ...(filters.monthlyTarget.targetValue !== undefined ? { targetValue: filters.monthlyTarget.targetValue } : {})
+      }
+    } : {})
   }
 }
 
-function isDashboardFilterPreset(value: unknown): value is DashboardFilterPreset {
+function isDashboardFilterPreset(value: unknown): value is StoredDashboardFilterPreset {
   if (!isRecord(value)) return false
   return typeof value.id === 'string' && value.id.length > 0 &&
     typeof value.name === 'string' && value.name.trim().length > 0 &&
     typeof value.sourceKey === 'string' && value.sourceKey.trim().length > 0 &&
+    (value.sourceKeyFormat === undefined || value.sourceKeyFormat === 'filename') &&
     typeof value.createdAt === 'string' && typeof value.updatedAt === 'string' &&
     isDashboardFilters(value.filters)
 }
