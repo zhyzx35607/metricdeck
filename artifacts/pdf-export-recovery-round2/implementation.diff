@@ -1,0 +1,403 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 682b78d..cc4e60f 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -63,7 +63,7 @@ jobs:
+       - name: Install Chromium and PDF smoke dependencies
+         run: |
+           sudo apt-get update
+-          sudo apt-get install -y poppler-utils
++          sudo apt-get install -y poppler-utils xvfb xauth
+           npx playwright install --with-deps chromium
+ 
+       - name: 验证分享链接与筛选视图恢复
+@@ -152,6 +152,19 @@ jobs:
+       - name: Verify dashboard PDF export in Chromium
+         run: npm run test:e2e -- e2e/dashboard-pdf-export.spec.ts
+ 
++      - name: 验证真实页面原生另存为 PDF 与图表渲染
++        env:
++          TMPDIR: ${{ runner.temp }}
++        run: node scripts/smoke_pdf_export_recovery.mjs
++
++      - name: 保存 PDF 下载与渲染复核证据
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: pdf-export-recovery-evidence
++          path: ${{ runner.temp }}/metricdeck-pdf-*/
++          if-no-files-found: warn
++
+       - name: 验证只读仪表盘分享、复制与撤销
+         run: npm run test:e2e -- e2e/dashboard-share-snapshot.spec.ts
+ 
+diff --git a/e2e/dashboard-pdf-export.spec.ts b/e2e/dashboard-pdf-export.spec.ts
+index db7c75d..e35ccf7 100644
+--- a/e2e/dashboard-pdf-export.spec.ts
++++ b/e2e/dashboard-pdf-export.spec.ts
+@@ -1,6 +1,8 @@
+-import { expect, test } from '@playwright/test'
+-import { readFile } from 'node:fs/promises'
++import type { Page } from '@playwright/test'
++import { expect, test, waitForNativePdf } from './fixtures/native-pdf'
++import { readFile, readdir } from 'node:fs/promises'
+ import { spawnSync } from 'node:child_process'
++import { createHash } from 'node:crypto'
+ 
+ function colorChannels(color: string): number[] {
+   const match = color.match(/rgba?\(\s*([\d.]+)(%)?\s*,\s*([\d.]+)(%)?\s*,\s*([\d.]+)(%)?/)
+@@ -28,7 +30,91 @@ function hasVectorStroke(svg: string, expectedColor: string, expectedWidth: numb
+   })
+ }
+ 
+-test('从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印 PDF', async ({ page }, testInfo) => {
++async function inspectTrendPixels(page: Page, svg: string, png: Buffer, expectedColor: string, expectedWidth: number) {
++  const analysisPage = await page.context().newPage()
++  try {
++    return await analysisPage.evaluate(async ({ svg, pngBase64, expected, expectedWidth }) => {
++      const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml')
++      const root = document.importNode(parsed.documentElement, true) as unknown as SVGSVGElement
++      root.style.position = 'absolute'
++      root.style.left = '0'
++      root.style.top = '0'
++      document.body.replaceChildren(root)
++      for (const instance of root.querySelectorAll('use')) {
++        const reference = instance.getAttribute('href') ?? instance.getAttribute('xlink:href')
++        const source = reference?.startsWith('#') ? root.querySelector(reference) : null
++        if (instance.closest('defs') || !source?.querySelector('path[stroke]')) continue
++        const group = document.createElementNS('http://www.w3.org/2000/svg', 'g')
++        for (const attribute of instance.attributes) {
++          if (!['href', 'x', 'y'].includes(attribute.localName)) group.setAttribute(attribute.name, attribute.value)
++        }
++        group.setAttribute('transform', `${instance.getAttribute('transform') ?? ''} translate(${instance.x.baseVal.value} ${instance.y.baseVal.value})`)
++        group.append(source.cloneNode(true))
++        instance.replaceWith(group)
++      }
++      const trendPath = Array.from(root.querySelectorAll('path')).find(path => {
++        const style = getComputedStyle(path)
++        const pathData = path.getAttribute('d') ?? ''
++        const actual = style.stroke.match(/[\d.]+/g)?.slice(0, 3).map(Number)
++        return !path.closest('defs') && style.fill === 'none' &&
++          (pathData.match(/[CL]/g) ?? []).length >= 4 && !/[zZ]/.test(pathData) &&
++          Math.abs(parseFloat(style.strokeWidth) - expectedWidth) < 0.1 &&
++          actual?.length === 3 && actual.every((channel, index) => Math.abs(channel - expected[index]!) < 1)
++      })
++      if (!trendPath) throw new Error('未找到与趋势曲线颜色、宽度、开放路径一致的矢量曲线')
++      const bounds = trendPath.getBBox()
++      const matrix = trendPath.getScreenCTM()
++      if (!matrix) throw new Error('无法计算趋势曲线的打印坐标变换')
++      const corners = [
++        [bounds.x, bounds.y],
++        [bounds.x + bounds.width, bounds.y],
++        [bounds.x, bounds.y + bounds.height],
++        [bounds.x + bounds.width, bounds.y + bounds.height]
++      ].map(([horizontal, vertical]) => new DOMPoint(horizontal, vertical).matrixTransform(matrix))
++      const image = new Image()
++      image.src = `data:image/png;base64,${pngBase64}`
++      await image.decode()
++      const viewport = root.getBoundingClientRect()
++      const scaleX = image.naturalWidth / viewport.width
++      const scaleY = image.naturalHeight / viewport.height
++      const padding = Math.ceil(expectedWidth * Math.max(scaleX, scaleY) * 2) + 2
++      const left = Math.max(0, Math.floor((Math.min(...corners.map(point => point.x)) - viewport.left) * scaleX) - padding)
++      const top = Math.max(0, Math.floor((Math.min(...corners.map(point => point.y)) - viewport.top) * scaleY) - padding)
++      const right = Math.min(image.naturalWidth, Math.ceil((Math.max(...corners.map(point => point.x)) - viewport.left) * scaleX) + padding)
++      const bottom = Math.min(image.naturalHeight, Math.ceil((Math.max(...corners.map(point => point.y)) - viewport.top) * scaleY) + padding)
++      const width = right - left
++      const height = bottom - top
++      if (width <= 0 || height <= 0) throw new Error('趋势曲线在 PDF 第一页中的边界为空')
++      const canvas = document.createElement('canvas')
++      canvas.width = image.naturalWidth
++      canvas.height = image.naturalHeight
++      const drawing = canvas.getContext('2d')
++      if (!drawing) throw new Error('无法创建 PDF 图片像素校验画布')
++      drawing.drawImage(image, 0, 0)
++      const pixels = drawing.getImageData(left, top, width, height).data
++      let coloredPixels = 0
++      let firstColumn = width
++      let lastColumn = -1
++      for (let offset = 0; offset < pixels.length; offset += 4) {
++        if (expected.every((channel, index) => Math.abs(pixels[offset + index]! - channel) <= 16)) {
++          coloredPixels += 1
++          const column = (offset / 4) % width
++          firstColumn = Math.min(firstColumn, column)
++          lastColumn = Math.max(lastColumn, column)
++        }
++      }
++      return {
++        bounds: { left, top, width, height },
++        coloredPixels,
++        horizontalCoverage: coloredPixels ? (lastColumn - firstColumn + 1) / width : 0
++      }
++    }, { svg, pngBase64: png.toString('base64'), expected: colorChannels(expectedColor), expectedWidth })
++  } finally {
++    await analysisPage.close()
++  }
++}
++
++test('从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印 PDF', async ({ page, nativePdfDirectory, runtimeErrors }, testInfo) => {
+   test.setTimeout(150_000)
+   await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 60_000 })
+   await page.locator('.deck-main-title').waitFor()
+@@ -116,9 +202,15 @@ test('从工作台创建仪表盘，应用日期与提醒筛选，导出所选
+   const chartDescription = '测试说明：本报告使用当前筛选下的电网负载趋势数据。'
+   await reportTrend.getByRole('textbox', { name: '电网负载 图表说明' }).fill(chartDescription)
+ 
++  await page.evaluate(() => document.fonts.ready)
++  const screenshotPath = testInfo.outputPath('报告导出前.png')
++  await page.screenshot({ path: screenshotPath, fullPage: true })
++  const previousNames = nativePdfDirectory ? await readdir(nativePdfDirectory) : []
+   await page.getByTestId('dashboard-pdf-print').click()
+-  const pdfPath = testInfo.outputPath('示例园区能源指标报告.pdf')
+-  await page.pdf({ path: pdfPath, format: 'A4', printBackground: true })
++  const pdfPath = nativePdfDirectory
++    ? await waitForNativePdf(nativePdfDirectory, previousNames)
++    : testInfo.outputPath('示例园区能源指标报告.pdf')
++  if (!nativePdfDirectory) await page.pdf({ path: pdfPath, format: 'A4', printBackground: true })
+   const pdf = await readFile(pdfPath)
+   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+   expect(pdf.byteLength).toBeGreaterThan(1000)
+@@ -127,6 +219,7 @@ test('从工作台创建仪表盘，应用日期与提醒筛选，导出所选
+   expect(pdfInfo.error, pdfInfo.error?.message).toBeUndefined()
+   expect(pdfInfo.status, pdfInfo.stderr).toBe(0)
+   expect(pdfInfo.stdout).toMatch(/Pages:\s*[1-9]\d*/)
++  const pageCount = Number(pdfInfo.stdout.match(/Pages:\s*(\d+)/)![1])
+   const pdfText = spawnSync('pdftotext', [pdfPath, '-'], { encoding: 'utf8' })
+   expect(pdfText.error, pdfText.error?.message).toBeUndefined()
+   expect(pdfText.status, pdfText.stderr).toBe(0)
+@@ -142,4 +235,27 @@ test('从工作台创建仪表盘，应用日期与提醒筛选，导出所选
+   expect(vectorResult.status, vectorResult.stderr).toBe(0)
+   const vectorSvg = await readFile(vectorBase, 'utf8')
+   expect(hasVectorStroke(vectorSvg, trendStroke, trendStrokeWidth)).toBe(true)
++
++  let renderedPngPath: string | undefined
++  if (nativePdfDirectory) {
++    const renderedBase = testInfo.outputPath('报告第一页')
++    const rendered = spawnSync('pdftocairo', ['-png', '-singlefile', '-f', '1', '-l', '1', '-r', '120', pdfPath, renderedBase], { encoding: 'utf8' })
++    expect(rendered.error, rendered.error?.message).toBeUndefined()
++    expect(rendered.status, rendered.stderr).toBe(0)
++    renderedPngPath = `${renderedBase}.png`
++    const pixels = await inspectTrendPixels(page, vectorSvg, await readFile(renderedPngPath), trendStroke, trendStrokeWidth)
++    expect(pixels.coloredPixels, `趋势曲线局部区域像素：${JSON.stringify(pixels)}`).toBeGreaterThan(50)
++    expect(pixels.horizontalCoverage, '精确趋势颜色应覆盖曲线边界内至少一半的横向范围').toBeGreaterThan(0.5)
++    console.log(`趋势曲线图片验证通过：${JSON.stringify(pixels)}`)
++  }
++  expect(runtimeErrors, '导出全程无运行时错误').toEqual([])
++  console.log([
++    `验证通过：${nativePdfDirectory ? '真实按钮 → Chromium 原生打印 → 另存为 PDF' : '常规 page.pdf 回归'}。`,
++    '已验证：图表选择、日期范围、提醒筛选、报告文字、页数与矢量趋势曲线；运行时错误为零。',
++    `网页截图：${screenshotPath}`,
++    `PDF 文件：${pdfPath}`,
++    `PDF 页数：${pageCount}；字节数：${pdf.byteLength}；SHA-256：${createHash('sha256').update(pdf).digest('hex')}`,
++    `矢量图证据：${vectorBase}`,
++    ...(renderedPngPath ? [`PDF 第一页图片：${renderedPngPath}`] : [])
++  ].join('\n'))
+ })
+diff --git a/e2e/fixtures/native-pdf.ts b/e2e/fixtures/native-pdf.ts
+new file mode 100644
+index 0000000..dc30846
+--- /dev/null
++++ b/e2e/fixtures/native-pdf.ts
+@@ -0,0 +1,117 @@
++import { chromium, expect, test as base, type BrowserContext, type Page } from '@playwright/test'
++import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
++import { isAbsolute, join } from 'node:path'
++
++const nativePdfDirectory = process.env.METRICDECK_PDF_NATIVE_OUTPUT
++
++if (nativePdfDirectory && !isAbsolute(nativePdfDirectory)) {
++  throw new Error('METRICDECK_PDF_NATIVE_OUTPUT 必须是绝对路径')
++}
++
++const browserTest = nativePdfDirectory ? base.extend({
++  context: async ({ baseURL, viewport, launchOptions }, use) => {
++    await mkdir(nativePdfDirectory, { recursive: true })
++    const profileDirectory = await mkdtemp(join(nativePdfDirectory, 'chromium-profile-'))
++    let context: BrowserContext | undefined
++    try {
++      await mkdir(join(profileDirectory, 'Default'))
++      await writeFile(join(profileDirectory, 'Default', 'Preferences'), JSON.stringify({
++        printing: {
++          print_preview_sticky_settings: {
++            appState: JSON.stringify({
++              version: 2,
++              selectedDestinationId: 'Save as PDF',
++              recentDestinations: [{ id: 'Save as PDF', origin: 'local', account: '' }],
++              isHeaderFooterEnabled: false,
++              isCssBackgroundEnabled: true,
++              isLandscapeEnabled: false,
++              mediaSize: {
++                name: 'ISO_A4',
++                custom_display_name: 'A4',
++                height_microns: 297000,
++                width_microns: 210000
++              }
++            })
++          }
++        },
++        savefile: { default_directory: nativePdfDirectory }
++      }))
++      context = await chromium.launchPersistentContext(profileDirectory, {
++        ...launchOptions,
++        env: { ...process.env, ...launchOptions.env, TMPDIR: '.' },
++        headless: false,
++        baseURL,
++        viewport,
++        args: [...(launchOptions.args ?? []), '--kiosk-printing']
++      })
++      await use(context)
++    } finally {
++      try {
++        await context?.close()
++      } finally {
++        await rm(profileDirectory, { recursive: true, force: true })
++      }
++    }
++  }
++}) : base
++
++export const test = browserTest.extend<{
++  nativePdfDirectory: string | undefined
++  runtimeErrors: string[]
++}>({
++  nativePdfDirectory: async ({}, use) => {
++    await use(nativePdfDirectory)
++  },
++  runtimeErrors: [async ({ context }, use) => {
++    const errors: string[] = []
++    const monitorPage = (page: Page) => {
++      page.on('console', message => {
++        if (message.type() === 'error') errors.push(`控制台错误：${message.text()}`)
++      })
++      page.on('pageerror', error => errors.push(`页面异常：${error.message}`))
++      page.on('response', response => {
++        if (response.status() >= 500) errors.push(`HTTP ${response.status()}：${response.url()}`)
++      })
++      page.on('crash', () => errors.push(`页面崩溃：${page.url()}`))
++    }
++    context.pages().forEach(monitorPage)
++    context.on('page', monitorPage)
++    const monitorContextClose = () => errors.push('浏览器上下文意外关闭')
++    context.on('close', monitorContextClose)
++    try {
++      await use(errors)
++    } finally {
++      context.off('page', monitorPage)
++      context.off('close', monitorContextClose)
++      expect(errors, '页面不应出现控制台错误、未捕获异常、HTTP 5xx 或崩溃').toEqual([])
++    }
++  }, { auto: true }]
++})
++
++export async function waitForNativePdf(directory: string, previousNames: string[]): Promise<string> {
++  const previous = new Set(previousNames)
++  let pdfPath = ''
++  let previousSize = -1
++  let stableReads = 0
++  await expect.poll(async () => {
++    const candidates = (await readdir(directory, { withFileTypes: true }))
++      .filter(entry => entry.isFile() && /\.pdf$/i.test(entry.name) && !previous.has(entry.name))
++    if (candidates.length !== 1) {
++      stableReads = 0
++      return `新增 PDF 数量：${candidates.length}`
++    }
++    const candidatePath = join(directory, candidates[0]!.name)
++    const candidateSize = (await stat(candidatePath)).size
++    stableReads = candidatePath === pdfPath && candidateSize === previousSize ? stableReads + 1 : 0
++    pdfPath = candidatePath
++    previousSize = candidateSize
++    return candidateSize > 1000 && stableReads >= 2 ? '原生 PDF 已完整保存' : `PDF 尚未稳定：${candidateSize} 字节`
++  }, {
++    message: '等待真实打印按钮通过 Chromium「另存为 PDF」生成唯一、稳定的文件',
++    timeout: 60_000,
++    intervals: [250, 500, 1000]
++  }).toBe('原生 PDF 已完整保存')
++  return pdfPath
++}
++
++export { expect }
+diff --git a/scripts/smoke_pdf_export_recovery.mjs b/scripts/smoke_pdf_export_recovery.mjs
+new file mode 100644
+index 0000000..540a3fc
+--- /dev/null
++++ b/scripts/smoke_pdf_export_recovery.mjs
+@@ -0,0 +1,79 @@
++import assert from 'node:assert/strict'
++import { spawn, spawnSync } from 'node:child_process'
++import { once } from 'node:events'
++import { mkdtemp } from 'node:fs/promises'
++import { createServer } from 'node:net'
++import { tmpdir } from 'node:os'
++import { join } from 'node:path'
++import { setTimeout as delay } from 'node:timers/promises'
++import { fileURLToPath } from 'node:url'
++
++const workspace = fileURLToPath(new URL('..', import.meta.url))
++const evidenceRoot = await mkdtemp(join(tmpdir(), 'metricdeck-pdf-'))
++let displayServer
++let runner
++
++try {
++  for (const command of ['pdfinfo', 'pdftotext', 'pdftocairo']) {
++    const result = spawnSync(command, ['-v'], { encoding: 'utf8' })
++    assert.equal(result.status, 0, `请先安装 Poppler 工具（缺少 ${command}）：${result.error?.message ?? result.stderr}`)
++  }
++
++  let display = process.env.DISPLAY
++  if (process.platform === 'linux' && !display) {
++    displayServer = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', '1920x1080x24', '-nolisten', 'tcp'], {
++      stdio: ['ignore', 'ignore', 'pipe', 'pipe']
++    })
++    let displayErrors = ''
++    displayServer.stderr.on('data', chunk => { displayErrors += chunk.toString() })
++    const [displayNumber] = await Promise.race([
++      once(displayServer.stdio[3], 'data'),
++      once(displayServer, 'exit').then(() => { throw new Error(`Xvfb 提前退出：${displayErrors}`) }),
++      delay(10_000).then(() => { throw new Error('Xvfb 未能在 10 秒内启动，请检查本地显示环境。') })
++    ])
++    assert.match(displayNumber.toString().trim(), /^\d+$/, 'Xvfb 未返回有效显示编号。')
++    display = `:${displayNumber.toString().trim()}`
++  }
++
++  const reservation = createServer()
++  reservation.listen(0, '127.0.0.1')
++  await once(reservation, 'listening')
++  const address = reservation.address()
++  assert.ok(address && typeof address === 'object', '无法预留本地应用端口。')
++  await new Promise((resolve, reject) => reservation.close(error => error ? reject(error) : resolve()))
++
++  console.log(`[PDF 烟测] 启动真实应用，使用隔离浏览器完成原生另存为；端口：${address.port}`)
++  runner = spawn(process.execPath, [
++    join(workspace, 'node_modules/@playwright/test/cli.js'),
++    'test', join(workspace, 'e2e/dashboard-pdf-export.spec.ts'),
++    `--config=${join(workspace, 'playwright.config.ts')}`, '--workers=1', '--reporter=list',
++    `--output=${join(evidenceRoot, 'results')}`
++  ], {
++    cwd: evidenceRoot,
++    stdio: 'inherit',
++    env: {
++      ...process.env,
++      ...(display ? { DISPLAY: display } : {}),
++      METRICDECK_TEST_PORT: String(address.port),
++      METRICDECK_TEST_PREVIEW: '0',
++      METRICDECK_PDF_NATIVE_OUTPUT: evidenceRoot
++    }
++  })
++  const [exitCode, signal] = await once(runner, 'exit')
++  assert.equal(exitCode, 0, `PDF 原生导出烟测失败（退出码 ${exitCode}，信号 ${signal ?? '无'}）。`)
++  console.log('[PDF 烟测] 真实页面另存为、PDF 解析、指标文字、图表矢量及渲染图检查全部通过。')
++} finally {
++  await stop(runner)
++  await stop(displayServer)
++  console.log(`[PDF 烟测] 独立复核证据：${evidenceRoot}`)
++}
++
++async function stop(child) {
++  if (!child || child.exitCode !== null || child.signalCode !== null || !child.pid) return
++  const exited = once(child, 'exit')
++  child.kill('SIGTERM')
++  if (!await Promise.race([exited.then(() => true), delay(2_000).then(() => false)])) {
++    child.kill('SIGKILL')
++    await exited
++  }
++}

@@ -1,0 +1,47 @@
+Chromium 诊断：本轮成功运行与历史失败分开记录
+被测 SHA：36aeb04e215030623c272ed5ccdd5d2f92954fc4
+
+一、历史启动失败（来自此前任务记录转交，并非本轮新采集原始日志）
+
+此前 error-context.md 的关键原始摘录为：
+[783239:783239:1218/021521.801207:FATAL:chrome/browser/process_singleton_posix.cc:315] Socket path too long: /data/factory-tmp/auto-20261218-metricdeck-pdf-download-recovery/org.chromium.Chromium.ktdOKV/SingletonSocket.
+<process did exit: exitCode=null, signal=SIGTRAP>
+
+记录时间：2026-12-18 02:15:21 UTC。
+此前原始文件位置：/tmp/metricdeck-native-pdf-e2e.FYs5g4/results/dashboard-pdf-export-从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印-PDF/error-context.md
+归档时该临时文件已不在磁盘；这里只保留此前任务记录的摘录，不声称当前重新读到了它，也不为取证重新制造失败。
+
+原因：Chromium persistent context 建立 SingletonSocket 时继承了过长的 factory TMPDIR。
+记录中的 socket 路径为 109 字节；本机 /usr/include/x86_64-linux-gnu/sys/un.h 声明 char sun_path[108]，路径超限，在应用页面加载前触发启动 fatal/SIGTRAP。
+当前 fixture（e2e/fixtures/native-pdf.ts:41）已有 env: { ...process.env, ...launchOptions.env, TMPDIR: '.' }。
+smoke 在隔离 evidenceRoot 中启动 Playwright，浏览器使用短相对临时路径，规避历史超长 Unix socket 路径。
+本轮完整原生 smoke 未复现该 Socket path too long / SIGTRAP 启动失败。
+
+二、本轮仍观察到的非致命诊断（不隐瞒 dump）
+
+来源：/tmp/metricdeck-pdf-wfj9CQ/.config/google-chrome-for-testing/Crash Reports/pending/2be525f3-fc0c-40cb-bf06-11e44a75f2be.dmp
+文件大小：396448 字节。
+mtime：2026-12-18 03:00:17.372 UTC。
+白名单诊断字段（此前解析结果）：
+  DumpWithoutCrashing-file = ui/base/x/x11_cursor_loader.cc
+  Logging-FATAL_MILESTONE = 163
+  Logging-DUMP_WILL_BE_CHECK_MESSAGE = x11_cursor_loader.cc:128: Check failed: abspath.IsAbsolute().
+  ptype = browser
+  Chromium = 159.0.8154.6 / Linux
+  exceptionCode = 0xffffffff
+  exceptionFlags = 0
+
+归档时再次只读安全核对：
+  文件头为 MDMP；遍历 stream directory 的 ExceptionStream（type 6），确认 exceptionCode/exceptionFlags 与上述相同。
+  Buffer.includes 逐个确认固定白名单字符串：DumpWithoutCrashing-file、ui/base/x/x11_cursor_loader.cc、DumpWithoutCrashing-line、Logging-FATAL_MILESTONE、Logging-DUMP_WILL_BE_CHECK_MESSAGE、上述完整断言消息、159.0.8154.6。全部命中。
+  没有向日志输出任意内存字符串或环境变量，没有复制原始 dump/profile。
+
+该诊断指向 X11 cursor loader 对绝对路径的检查，以 DumpWithoutCrashing 方式留存，并非历史 SingletonSocket fatal 的再次出现；仅凭安全字段不能进一步确定外部配置的精确触发条件。
+同一证据根目录下，PDF 的 CreationDate 为 2026-12-18 03:01:19 UTC，约 62 秒后原生另存为成功；完整 smoke 1 passed (1.3m)、exit 0。
+fixture 的 page crash、意外 context close、console.error、pageerror、HTTP 5xx 监控均为零。
+因此准确结论是：本轮没有复现历史致命启动失败，但仍有非致命 Chromium/X11 诊断；不能宣称没有任何 Chromium dump，也不能据 dump 文件存在就判定 PDF 导出崩溃。
+
+三、数据最小化
+
+不提交原始 minidump、Crash Reports 目录、浏览器 profile、继承环境、全量 strings 输出。
+报告只保留与问题相关的源码位置、固定断言、版本、时间和文件大小，避免泄漏环境或凭据。
