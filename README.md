@@ -32,6 +32,19 @@ npm run dev
 
 想快速体验周期比较，可在应用中点击仪表盘顶部的“CSV 指标分析”，导入 [`public/examples/period-comparison-sales.csv`](./public/examples/period-comparison-sales.csv)，再按[并排周期比较示例](#并排周期比较示例)设置两期日期。仓库样例无需连接后端即可在本地浏览器中使用。
 
+## 导出 PDF 报告
+
+1. 在主仪表盘顶部点击“导出 PDF 报告”，打开“导出打印版 PDF”窗口。
+2. 在“报告图表”中勾选需要导出的图表，可填写各图表的“图表说明”，并检查报告预览。
+3. 点击“打印 / 另存为 PDF”，在浏览器打印窗口中选择“另存为 PDF”，再选择文件名和保存位置并完成保存。这是浏览器打印流程，不是页面自动下载 PDF；打开打印窗口不代表文件已经保存。
+
+遇到问题时，可直接按以下步骤重试，无需刷新页面：
+
+- 取消打印或关闭保存窗口：回到 PDF 预览，再次点击“打印 / 另存为 PDF”并完成保存。
+- 未选择图表：至少勾选一张图表后重试；若提示当前仪表盘没有可导出的图表，关闭导出窗口，切换到有图表的仪表盘，再重新打开导出。
+- 图表为空或筛选后无数据：关闭导出窗口，调整日期范围、清除筛选或切换到有数据的仪表盘，确认页面已有数据后重新打开导出并选图。
+- 文件保存失败：在浏览器打印窗口重新选择“另存为 PDF”，改用可写的保存目录和有效文件名后重试；若打印窗口已关闭，从 PDF 预览再次点击“打印 / 另存为 PDF”。
+
 ## 日期口径
 
 日期区间按日历日计算，包含开始日和结束日。例如，2026-03-08 至 2026-03-14 共 7 天。没有记录的日期不会自动补为 0，也不会按周期天数折算指标；周期汇总会跳过无效日期以及空白或非数值的指标值。覆盖统计会将“无记录日”与“有日期记录但指标值缺失”分开计算。
@@ -369,6 +382,7 @@ npm run smoke:change-drivers # 验证变化来源拆解和分组明细
 npm run smoke:metric-detail-csv # 验证指标详情日期筛选和 CSV 导出
 npm run smoke:chart-drilldown # 验证趋势点观测明细、筛选继承、关闭和无匹配提示
 node scripts/smoke_dashboard_csv_export.mjs # 验证初始 KPI 与派生指标筛选真实下载、完整行集合、空态提示且无下载、清除恢复
+node scripts/smoke_pdf_export_recovery.mjs # 验证 PDF 原生打印与另存为，并保存 PDF、截图和渲染图证据
 npm run smoke:business-events # 验证业务事件创建、图表标记和本地持久化
 npm test -- tests/dashboard-snapshot-history.spec.ts # 验证本地快照保存、删除和指标对比
 npm run smoke:compare-periods # 验证指标详情周期对比和日期联动
@@ -381,6 +395,8 @@ npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts # 验证指标�
 ```
 
 `npm run test:e2e` 和烟测需要可用的 Chromium。Playwright 默认使用自己的浏览器缓存；若环境中已有其他 Chromium，可设置 `METRICDECK_CHROMIUM_PATH` 指向可执行文件。端到端测试默认使用 `5173` 端口，端口已被占用时可在命令前设置 `METRICDECK_TEST_PORT`，例如 `METRICDECK_TEST_PORT=5174 npm run test:e2e -- e2e/filtered-csv.spec.ts`。
+
+PDF 专用烟测 `node scripts/smoke_pdf_export_recovery.mjs` 使用已有 Chromium，以有头模式操作浏览器原生“另存为 PDF”流程，不回退到 `page.pdf()`。Linux 环境没有 `DISPLAY` 时需要 Xvfb；还需安装 Poppler 工具以检查和渲染 PDF。生成的 PDF、网页截图和 PDF 渲染图写入 `$TMPDIR` 下的临时目录（未设置时使用系统临时目录），具体路径以脚本输出为准。
 
 复现 CI 的两项周期相关 E2E 时，先构建应用，再让 Playwright 启动 Vite preview。首次准备浏览器环境可运行 `npx playwright install --with-deps chromium`，或使用上文配置的已有 Chromium。
 
