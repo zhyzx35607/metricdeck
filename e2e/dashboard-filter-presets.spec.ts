@@ -1,96 +1,205 @@
-import { test, expect } from '@playwright/test'
-import { resolve } from 'node:path'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-test('创建、切换、重命名并删除仪表盘筛选预设', async ({ page }) => {
-  const consoleErrors: string[] = []
-  const pageErrors: string[] = []
-  const serverErrors: number[] = []
+const salesCsvPath = fileURLToPath(new URL('../public/examples/region-month-sales.csv', import.meta.url))
+const evidenceRoot = process.env.METRICDECK_SAVED_FILTER_VIEWS_EVIDENCE_DIR
+const evidenceDirectory = evidenceRoot ? join(evidenceRoot, 'filter-presets') : undefined
+
+function monitorBrowser(page: Page) {
+  const errors = {
+    console: [] as string[],
+    page: [] as string[],
+    http5xx: [] as string[]
+  }
   page.on('console', message => {
-    if (message.type() === 'error') consoleErrors.push(message.text())
+    if (message.type() === 'error') errors.console.push(message.text())
   })
-  page.on('pageerror', error => pageErrors.push(error.message))
+  page.on('pageerror', error => errors.page.push(error.message))
   page.on('response', response => {
-    if (response.status() >= 500) serverErrors.push(response.status())
+    if (response.status() >= 500) errors.http5xx.push(`${response.status()} ${response.url()}`)
   })
+  return errors
+}
 
-  await page.goto('/')
-  await page.getByTestId('csv-scorecards-open').click()
-  await page.getByTestId('csv-file-input').setInputFiles(
-    resolve(process.cwd(), 'public/examples/region-month-sales.csv')
-  )
-  await expect(page.getByTestId('csv-file-name')).toContainText('region-month-sales.csv')
-
+async function configureView(page: Page, region: string) {
+  await expect(page.getByTestId('csv-file-name')).toContainText(basename(salesCsvPath))
   await page.getByTestId('csv-date-column').selectOption('月份')
   await page.getByTestId('csv-period').selectOption('90')
   await page.getByTestId('csv-measure-销售额').check()
   await page.getByTestId('csv-measure-订单数').check()
   await page.getByTestId('monthly-target-dimension').selectOption('地区')
-  await page.getByTestId('monthly-target-region').selectOption('华东')
+  await page.getByTestId('monthly-target-region').selectOption(region)
   await page.getByTestId('dashboard-view-open').click()
+}
 
-  const dashboard = page.getByTestId('dashboard-views')
-  const savePreset = async (name: string) => {
-    await dashboard.getByTestId('dashboard-filter-preset-name').fill(name)
-    await dashboard.getByTestId('dashboard-filter-preset-save').click()
-    await expect(dashboard.locator('.dashboard-filter-preset').filter({ hasText: name })).toBeVisible()
-  }
-  const applyPreset = async (name: string) => {
-    await dashboard.getByRole('button', { name: `应用筛选预设：${name}` }).click()
-    await expect(dashboard.getByTestId('dashboard-filter-preset-active')).toHaveText(name)
-  }
-  const kpiValue = (measure: string) => dashboard.getByTestId(`view-card-kpi-${measure}`).locator('.metric-value')
-  const chartPath = (measure: string) => dashboard.getByTestId(`view-card-chart-${measure}`).locator('.chart-series')
-
-  await savePreset('华东 · 90 天')
-
-  await page.getByTestId('csv-period').selectOption('30')
-  await page.getByTestId('monthly-target-region').selectOption('华南')
-  await savePreset('华南 · 30 天')
-
-  await applyPreset('华东 · 90 天')
-  await expect(kpiValue('销售额')).toHaveText('650')
-  await expect(kpiValue('订单数')).toHaveText('10')
-  const eastSalesChart = await chartPath('销售额').getAttribute('d')
-  const eastOrdersChart = await chartPath('订单数').getAttribute('d')
-  expect(eastSalesChart).toBeTruthy()
-  expect(eastOrdersChart).toBeTruthy()
-
-  await applyPreset('华南 · 30 天')
-  await expect(kpiValue('销售额')).toHaveText('150')
-  await expect(kpiValue('订单数')).toHaveText('2')
-  const southSalesChart = await chartPath('销售额').getAttribute('d')
-  const southOrdersChart = await chartPath('订单数').getAttribute('d')
-  expect(southSalesChart).not.toBe(eastSalesChart)
-  expect(southOrdersChart).not.toBe(eastOrdersChart)
-
-  await applyPreset('华东 · 90 天')
-  await expect(kpiValue('销售额')).toHaveText('650')
-  await expect(kpiValue('订单数')).toHaveText('10')
-  await expect(chartPath('销售额')).toHaveAttribute('d', eastSalesChart!)
-  await expect(chartPath('订单数')).toHaveAttribute('d', eastOrdersChart!)
-
+async function reopenView(page: Page) {
   await page.reload()
   await page.getByTestId('csv-scorecards-open').click()
   await page.getByTestId('dashboard-view-open').click()
-  const reloadedDashboard = page.getByTestId('dashboard-views')
-  await reloadedDashboard.getByRole('button', { name: '应用筛选预设：华南 · 30 天' }).click()
-  await expect(reloadedDashboard.getByTestId('dashboard-filter-preset-active')).toHaveText('华南 · 30 天')
-  await expect(reloadedDashboard.getByTestId('view-card-kpi-销售额').locator('.metric-value')).toHaveText('150')
-  await expect(reloadedDashboard.getByTestId('view-card-kpi-订单数').locator('.metric-value')).toHaveText('2')
-  await expect(reloadedDashboard.getByTestId('view-card-chart-销售额').locator('.chart-series')).toHaveAttribute('d', southSalesChart!)
-  await expect(reloadedDashboard.getByTestId('view-card-chart-订单数').locator('.chart-series')).toHaveAttribute('d', southOrdersChart!)
+}
 
-  await reloadedDashboard.getByRole('button', { name: '重命名筛选预设：华南 · 30 天' }).click()
-  await page.getByTestId('dashboard-filter-preset-rename').fill('华南 · 月度复盘')
-  await page.getByTestId('dashboard-filter-preset-rename-save').click()
-  await expect(reloadedDashboard.locator('.dashboard-filter-preset').filter({ hasText: '华南 · 月度复盘' })).toBeVisible()
-  await expect(reloadedDashboard.getByTestId('dashboard-filter-preset-active')).toHaveText('华南 · 月度复盘')
+async function savePreset(dashboard: Locator, name: string) {
+  await dashboard.getByTestId('dashboard-filter-preset-name').fill(name)
+  await dashboard.getByTestId('dashboard-filter-preset-save').click()
+  await expect(dashboard.getByRole('button', { name: `应用筛选预设：${name}` })).toBeVisible()
+}
 
-  await reloadedDashboard.getByRole('button', { name: '删除筛选预设：华东 · 90 天' }).click()
-  await expect(reloadedDashboard.locator('.dashboard-filter-preset').filter({ hasText: '华东 · 90 天' })).toHaveCount(0)
-  await expect(reloadedDashboard.locator('.dashboard-filter-preset')).toHaveCount(1)
+async function readMetrics(dashboard: Locator, expected: Record<string, string>) {
+  const metrics: Record<string, { value: string; chartPath: string | null }> = {}
+  for (const [measure, value] of Object.entries(expected)) {
+    const kpi = dashboard.getByTestId(`view-card-kpi-${measure}`).locator('.metric-value')
+    const chart = dashboard.getByTestId(`view-card-chart-${measure}`).getByRole('img')
+    const chartSeries = chart.locator('.chart-series')
+    await expect(kpi).toHaveText(value)
+    await expect(chart).toBeVisible()
+    await expect(chartSeries).toHaveAttribute('d', /^M\d/)
+    metrics[measure] = { value: await kpi.innerText(), chartPath: await chartSeries.getAttribute('d') }
+  }
+  return metrics
+}
 
-  expect(consoleErrors).toEqual([])
-  expect(pageErrors).toEqual([])
-  expect(serverErrors).toEqual([])
+async function screenshot(target: Locator, name: string) {
+  if (!evidenceDirectory) return
+  await target.screenshot({ path: join(evidenceDirectory, name), animations: 'disabled' })
+}
+
+async function writeEvidence(name: string, data: unknown) {
+  if (!evidenceDirectory) return
+  await writeFile(join(evidenceDirectory, name), `${JSON.stringify(data, null, 2)}\n`)
+}
+
+test.beforeEach(async () => {
+  if (evidenceDirectory) await mkdir(evidenceDirectory, { recursive: true })
+})
+
+test('创建、切换、重命名并删除仪表盘筛选预设', async ({ page }) => {
+  const browserErrors = monitorBrowser(page)
+  await page.goto('/')
+  await page.getByTestId('csv-scorecards-open').click()
+  await page.getByTestId('csv-file-input').setInputFiles(salesCsvPath)
+  await configureView(page, '华东')
+
+  const dashboard = page.getByTestId('dashboard-views')
+  const activePreset = dashboard.getByTestId('dashboard-filter-preset-active')
+  const periodFilter = page.getByTestId('csv-period')
+  const regionFilter = page.getByTestId('monthly-target-region')
+  const applyPreset = (name: string) => dashboard.getByRole('button', { name: `应用筛选预设：${name}` })
+  const readView = async (name: string, region: string, period: string, kpis: Record<string, string>) => {
+    await expect(activePreset).toHaveText(name)
+    await expect(periodFilter).toHaveValue(period)
+    await expect(regionFilter).toHaveValue(region)
+    await expect(page.getByTestId('csv-date-column')).toHaveValue('月份')
+    await expect(page.getByTestId('monthly-target-dimension')).toHaveValue('地区')
+    return {
+      name: await activePreset.innerText(),
+      periodDays: Number(await periodFilter.inputValue()),
+      region: await regionFilter.inputValue(),
+      metrics: await readMetrics(dashboard, kpis)
+    }
+  }
+
+  const eastName = '华东 · 90 天'
+  const southName = '华南 · 30 天'
+  const eastKpis = { 销售额: '650', 订单数: '10' }
+  const southKpis = { 销售额: '150', 订单数: '2' }
+  await savePreset(dashboard, eastName)
+
+  await periodFilter.selectOption('30')
+  await regionFilter.selectOption('华南')
+  await savePreset(dashboard, southName)
+
+  await page.getByTestId('csv-measure-订单数').uncheck()
+  await applyPreset(eastName).click()
+  await expect(page.getByTestId('csv-measure-订单数')).toBeChecked()
+  const east = await readView(eastName, '华东', '90', eastKpis)
+  await screenshot(dashboard, 'east-90-days.png')
+
+  await applyPreset(southName).click()
+  const south = await readView(southName, '华南', '30', southKpis)
+  for (const measure of Object.keys(southKpis)) {
+    expect(south.metrics[measure].chartPath).not.toBe(east.metrics[measure].chartPath)
+  }
+  await screenshot(dashboard, 'south-30-days.png')
+
+  await applyPreset(eastName).click()
+  expect(await readView(eastName, '华东', '90', eastKpis)).toEqual(east)
+
+  await reopenView(page)
+  const restored = await readView(eastName, '华东', '90', eastKpis)
+  expect(restored).toEqual(east)
+  await screenshot(dashboard, 'restored-after-reload.png')
+
+  await applyPreset(southName).click()
+  expect(await readView(southName, '华南', '30', southKpis)).toEqual(south)
+
+  const renamedSouth = '华南 · 月度复盘'
+  await dashboard.getByRole('button', { name: `重命名筛选预设：${southName}` }).click()
+  await dashboard.getByTestId('dashboard-filter-preset-rename').fill(renamedSouth)
+  await dashboard.getByTestId('dashboard-filter-preset-rename-save').click()
+  await expect(applyPreset(renamedSouth)).toBeVisible()
+  await expect(applyPreset(southName)).toHaveCount(0)
+  await expect(activePreset).toHaveText(renamedSouth)
+
+  await dashboard.getByRole('button', { name: `删除筛选预设：${eastName}` }).click()
+  await expect(applyPreset(eastName)).toHaveCount(0)
+  await reopenView(page)
+  const remainingPresets = dashboard.getByRole('button', { name: /^应用筛选预设：/ })
+  await expect(remainingPresets).toHaveCount(1)
+  await expect(applyPreset(eastName)).toHaveCount(0)
+  await expect(applyPreset(renamedSouth)).toBeVisible()
+  const afterDelete = await readView(renamedSouth, '华南', '30', southKpis)
+  expect(afterDelete.metrics).toEqual(south.metrics)
+  await screenshot(dashboard, 'after-delete.png')
+
+  expect(browserErrors).toEqual({ console: [], page: [], http5xx: [] })
+  await writeEvidence('views.json', { east, south, restored, afterDelete, browserErrors })
+})
+
+test('筛选预设中的失效业务选项会指出具体内容并可从现有控件修复', async ({ page }) => {
+  const browserErrors = monitorBrowser(page)
+  const csv = await readFile(salesCsvPath, 'utf8')
+  await page.goto('/')
+  await page.getByTestId('csv-scorecards-open').click()
+  const csvInput = page.getByTestId('csv-file-input')
+  await csvInput.setInputFiles({
+    name: basename(salesCsvPath),
+    mimeType: 'text/csv',
+    buffer: Buffer.from(csv.replaceAll('华东', '华中'))
+  })
+  await configureView(page, '华中')
+
+  const dashboard = page.getByTestId('dashboard-views')
+  const presetName = '旧区域筛选'
+  await savePreset(dashboard, presetName)
+
+  await csvInput.setInputFiles(salesCsvPath)
+  const regionFilter = page.getByTestId('monthly-target-region')
+  await expect(regionFilter.locator('option[value="华中"]')).toHaveCount(0)
+  await expect(regionFilter.locator('option[value="华东"]')).toHaveCount(1)
+  await expect(regionFilter).toHaveValue('')
+  await dashboard.getByRole('button', { name: `应用筛选预设：${presetName}` }).click()
+
+  const warning = page.getByTestId('dashboard-filter-preset-invalid')
+  await expect(warning).toBeVisible()
+  await expect(warning).toHaveRole('alert')
+  await expect(warning).toContainText('地区')
+  await expect(warning).toContainText('华中')
+  await expect(warning).toContainText('失效')
+  const warningText = await warning.innerText()
+  const workspace = page.getByTestId('csv-dashboard')
+  await screenshot(workspace, 'invalid-warning.png')
+
+  await regionFilter.selectOption('华东')
+  await expect(regionFilter).toHaveValue('华东')
+  await expect(warning).toBeHidden()
+  const repaired = {
+    region: await regionFilter.inputValue(),
+    metrics: await readMetrics(dashboard, { 销售额: '650', 订单数: '10' })
+  }
+  await screenshot(workspace, 'invalid-repaired.png')
+
+  expect(browserErrors).toEqual({ console: [], page: [], http5xx: [] })
+  await writeEvidence('invalid-preset.json', { presetName, warning: warningText, repaired, browserErrors })
 })

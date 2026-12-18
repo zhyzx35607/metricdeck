@@ -165,6 +165,19 @@ jobs:
           path: ${{ runner.temp }}/metricdeck-pdf-*/
           if-no-files-found: warn
 
+      - name: 验证已保存的筛选视图与 PDF 下载
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: node scripts/smoke_saved_filter_views.mjs
+
+      - name: 保存筛选视图与 PDF 下载烟测证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: saved-filter-views-evidence
+          path: ${{ runner.temp }}/metricdeck-saved-filter-views-*/
+          if-no-files-found: warn
+
       - name: 验证只读仪表盘分享、复制与撤销
         run: npm run test:e2e -- e2e/dashboard-share-snapshot.spec.ts
 

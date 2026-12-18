@@ -15,7 +15,7 @@ MetricDeck 是一个使用 Vue 3 和 TypeScript 构建的经营分析工作台�
 - 保存筛选预设、分析视图和会议备注，下载当前看板观测、筛选明细、趋势数据或指标详情时间序列 CSV，导出可离线查看的 HTML 报告。
 - 保存当前仪表盘的本地指标快照，并比较最近两次存档；也可创建只读分享快照，让他人查看创建时的指标和图表。
 
-导入的 CSV 在浏览器中读取。筛选预设、保存的视图、本地指标快照和分享链接管理信息保存在当前浏览器中。只读分享快照保存在提供分享 API 的服务端；任何获得链接的人都可以查看快照，请勿分享敏感数据。
+导入的 CSV 在浏览器中读取，CSV 分析工作台会将 CSV 文本和相关设置保存在当前浏览器的站点本地存储中，以便恢复工作区。筛选预设、保存的视图、本地指标快照和分享链接管理信息也保存在当前浏览器中。只读分享快照保存在提供分享 API 的服务端；任何获得链接的人都可以查看快照，请勿分享敏感数据。
 
 ## 快速启动
 
@@ -354,7 +354,11 @@ npm run smoke:dashboard-period-compare
 
 ### 保存筛选预设
 
-在“CSV 指标分析”中导入数据并选好日期范围、业务线和指标，然后打开仪表盘视图。在“筛选预设”面板中输入名称并保存，之后可选择预设切换筛选条件，也可重命名或删除预设。预设保存在当前浏览器中，并与导入的 CSV 文件关联。页面重载后，重新导入同一文件即可继续使用。
+在“CSV 指标分析”中导入 CSV，设置日期范围、维度和指标后，点击页面顶部的“已保存的视图”，打开仪表盘视图中的“筛选预设”面板。输入名称后点击“保存筛选预设”。点击列表中的名称可应用预设，点击“重命名”或“删除”可管理预设。
+
+刷新后，重新进入“CSV 指标分析”即可恢复上次导入的 CSV 和最近一次保存的工作区设置。打开“已保存的视图”，可在“当前视图”中查看仍然生效的预设。预设按 CSV 文件名关联。重新导入更新后的同名 CSV 后，可点击预设名称应用。若原有筛选中的字段或选项在新文件中已不可用，页面会提示失效项并应用可用的设置。
+
+预设记录保存在当前浏览器的站点本地存储中，使用 `metricdeck.dashboard-filter-presets.v1` 键。记录包含名称、数据源文件名、筛选设置及创建和更新时间。筛选设置包括日期列、最近天数、维度列和值、指标与派生指标、指标目标、图表类型、聚合方式、移动平均与缺失日期规则，以及设置过的月度目标条件。此前按文件名和内容指纹关联的预设可继续使用。CSV 原始文本和最近一次保存的工作区设置存于 `metricdeck.csv-scorecards.v1`，用于刷新恢复。两项数据限当前浏览器和站点使用，清除站点数据会删除本地记录和工作区恢复数据。
 
 ## 示例数据
 
@@ -364,7 +368,7 @@ npm run smoke:dashboard-period-compare
 
 仓库中的 CSV 样例仅用于演示和验证功能。示例中的日期、业务维度和指标值经过脱敏或为构造数据，不代表真实客户或实际经营结果。烟测生成的截图保存在本机临时目录，不会自动加入仓库或公开发布；如需对外发布演示截图，请使用脱敏或构造样例，并检查图表、表格、筛选条件及其他可见信息，避免暴露真实客户或生产数据。
 
-导入的 CSV 在浏览器中读取；筛选预设、视图和本地快照保存在当前浏览器。只读分享快照会保存到提供分享 API 的服务端，任何获得链接的人都可以查看快照内容，因此分享前应确认其中的数据适合公开给链接接收者。
+导入的 CSV 在浏览器中读取，CSV 文本和工作区设置会保存在当前浏览器的站点本地存储中；筛选预设、视图和本地快照也保存在本地。只读分享快照会保存到提供分享 API 的服务端，任何获得链接的人都可以查看快照内容，因此分享前应确认其中的数据适合公开给链接接收者。
 
 ## 验证命令
 
@@ -383,6 +387,7 @@ npm run smoke:metric-detail-csv # 验证指标详情日期筛选和 CSV 导出
 npm run smoke:chart-drilldown # 验证趋势点观测明细、筛选继承、关闭和无匹配提示
 node scripts/smoke_dashboard_csv_export.mjs # 验证初始 KPI 与派生指标筛选真实下载、完整行集合、空态提示且无下载、清除恢复
 node scripts/smoke_pdf_export_recovery.mjs # 验证 PDF 原生打印与另存为，并保存 PDF、截图和渲染图证据
+node scripts/smoke_saved_filter_views.mjs # 验证 CSV 筛选预设生命周期、刷新恢复与原生 PDF 导出
 npm run smoke:business-events # 验证业务事件创建、图表标记和本地持久化
 npm test -- tests/dashboard-snapshot-history.spec.ts # 验证本地快照保存、删除和指标对比
 npm run smoke:compare-periods # 验证指标详情周期对比和日期联动
@@ -397,6 +402,8 @@ npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts # 验证指标�
 `npm run test:e2e` 和烟测需要可用的 Chromium。Playwright 默认使用自己的浏览器缓存；若环境中已有其他 Chromium，可设置 `METRICDECK_CHROMIUM_PATH` 指向可执行文件。端到端测试默认使用 `5173` 端口，端口已被占用时可在命令前设置 `METRICDECK_TEST_PORT`，例如 `METRICDECK_TEST_PORT=5174 npm run test:e2e -- e2e/filtered-csv.spec.ts`。
 
 PDF 专用烟测 `node scripts/smoke_pdf_export_recovery.mjs` 使用已有 Chromium，以有头模式操作浏览器原生“另存为 PDF”流程，不回退到 `page.pdf()`。Linux 环境没有 `DISPLAY` 时需要 Xvfb；还需安装 Poppler 工具以检查和渲染 PDF。生成的 PDF、网页截图和 PDF 渲染图写入 `$TMPDIR` 下的临时目录（未设置时使用系统临时目录），具体路径以脚本输出为准。
+
+`node scripts/smoke_saved_filter_views.mjs` 会启动本地 Vite 开发服务，运行筛选预设和两种仪表盘的 PDF 测试。脚本使用已有 Chromium，需要 Poppler 的 `pdfinfo`、`pdftotext` 和 `pdftocairo`。Linux 没有 `DISPLAY` 时，脚本会启动 Xvfb。运行日志、Playwright 附件和原生 PDF 验证产物写入系统临时目录下的 `metricdeck-saved-filter-views-*`，具体位置以终端输出为准。
 
 复现 CI 的两项周期相关 E2E 时，先构建应用，再让 Playwright 启动 Vite preview。首次准备浏览器环境可运行 `npx playwright install --with-deps chromium`，或使用上文配置的已有 Chromium。
 
