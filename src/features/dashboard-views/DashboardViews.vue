@@ -228,6 +228,7 @@
         class="canvas-card"
         :class="card.kind === 'chart' ? 'chart-card' : card.kind === 'kpi' ? 'kpi-card' : 'segment-change-card'"
         :data-testid="`view-card-${card.kind}-${card.id}`"
+        :data-chart-points="card.kind === 'chart' ? JSON.stringify(chartTrend(card.id)) : undefined"
         :data-drag-card="cardKey(card)"
         :draggable="!readOnly && !isDisplayMode"
         @dragstart="startDrag($event, cardKey(card))"
@@ -262,6 +263,23 @@
               <select v-if="!readOnly && !isDisplayMode" :value="chartType(card.id)" :data-testid="`dashboard-chart-type-${card.id}`" :aria-label="`${metricFor(card.id)?.column ?? card.id}图表类型`" @change="emit('chart-type-change', card.id, ($event.target as HTMLSelectElement).value as MetricChartType)">
                 <option value="line">折线图</option><option value="bar">柱状图</option>
               </select>
+              <button
+                type="button"
+                class="secondary-button chart-download"
+                data-testid="dashboard-chart-data-toggle"
+                :aria-label="`${openDataMetricId === card.id ? '收起' : '查看'} ${metricFor(card.id)?.column ?? card.id} 图表数据`"
+                :aria-expanded="openDataMetricId === card.id"
+                :aria-controls="`chart-data-${index}`"
+                @click="openDataMetricId = openDataMetricId === card.id ? null : card.id"
+              >{{ openDataMetricId === card.id ? '收起数据' : '查看数据' }}</button>
+              <button
+                type="button"
+                class="secondary-button chart-download"
+                data-testid="dashboard-chart-data-download"
+                :aria-label="`下载 ${metricFor(card.id)?.column ?? card.id} 图表 CSV`"
+                :disabled="!hasChartData(card.id)"
+                @click="downloadChartCsv(card.id)"
+              >下载 CSV</button>
               <button
                 v-if="hasChartData(card.id)"
                 type="button"
@@ -312,6 +330,20 @@
           </svg>
           <p v-if="targetFor(card.id) && !hasChartData(card.id)" class="no-chart-data">暂无有效数据，目标线将保留显示。</p>
           <p v-else-if="!hasChartData(card.id)" class="no-chart-data">此统计期间内没有数据。</p>
+          <section v-if="openDataMetricId === card.id && openChartData" :id="`chart-data-${index}`" class="chart-data" data-testid="dashboard-chart-data" :aria-label="`${metricFor(card.id)?.column ?? card.id}图表数据`">
+            <p class="chart-data-help">图表聚合数据（非原始明细），与当前图中数据点一致；不包含目标线或移动平均。数值保留原始精度，缺失值留空，不补为 0。</p>
+            <p v-if="isScenarioMetric(card.id)" class="chart-data-help">此图为场景派生指标，沿用场景计算结果，不受导入 CSV 的业务筛选影响；无日期时保留周期标签。</p>
+            <p v-else-if="filters.period > 45 && !filters.smoothingWindow" class="chart-data-help">当前按月聚合，日期为当月 1 日，表示整月数据而非当天明细。</p>
+            <p v-if="metricFor(card.id)?.format === 'percent'" class="chart-data-help">百分比沿用图表刻度，例如数值 25 表示 25%，不再次换算。</p>
+            <p v-else-if="metricFor(card.id)?.format === 'currency'" class="chart-data-help">货币数值的单位与图表一致，表格和 CSV 不附加货币符号。</p>
+            <p v-if="!hasChartData(card.id)" class="no-chart-data" data-testid="dashboard-chart-data-empty" role="status">当前图表暂无有效数据，请调整筛选或时间范围。</p>
+            <div v-if="openChartData.rows.length" class="chart-data-scroll" tabindex="0" :aria-label="`${metricFor(card.id)?.column ?? card.id}数据表，可横向滚动`">
+              <table data-testid="dashboard-chart-data-table" :aria-label="`${metricFor(card.id)?.column ?? card.id}图表聚合数据`">
+                <thead><tr><th v-for="(header, headerIndex) in openChartData.headers" :key="headerIndex" scope="col">{{ header }}</th></tr></thead>
+                <tbody><tr v-for="(row, rowIndex) in openChartData.rows" :key="rowIndex"><td v-for="(cell, cellIndex) in row" :key="cellIndex">{{ cell }}</td></tr></tbody>
+              </table>
+            </div>
+          </section>
         </template>
         <template v-else>
           <div class="card-heading">
@@ -361,6 +393,7 @@ import { normalizeBusinessEventState, type BusinessEvent, type BusinessEventStat
 import type { BusinessEventPoint } from '../chart-annotations/geometry'
 import type { DashboardCard, DashboardFilters, DashboardView } from './views'
 import { defaultCards } from './views'
+import { buildChartDataCsv, buildChartDataTable, type ChartDataTable } from './chart-data'
 import { useDashboardDisplayMode } from '../dashboard-display-mode/useDashboardDisplayMode'
 import { useDashboardPresentation } from '../dashboard-presentation/useDashboardPresentation'
 import type { DashboardFilterPreset } from '../dashboard-filter-presets/presets'
@@ -427,6 +460,8 @@ const draggedCard = ref<string | null>(null)
 const selectedEventId = ref<string | null>(null)
 const locatedEventId = ref<string | null>(null)
 const chartDownloadError = ref<{ id: string; message: string } | null>(null)
+const openDataMetricId = ref<string | null>(null)
+const openChartData = computed(() => openDataMetricId.value === null ? null : chartData(openDataMetricId.value))
 const readonlyEventsHiddenOverride = ref<boolean | null>(null)
 const currentView = computed(() => props.views.find(view => view.id === props.activeViewId) ?? null)
 const presentation = useDashboardPresentation(
@@ -450,6 +485,7 @@ const eventMetricOptions = computed(() => props.metrics.map(metric => ({ id: met
 const latestChartDate = computed(() => props.metrics.flatMap(metric => metric.chartTrend?.map(point => point.date) ?? []).sort().at(-1))
 
 watch(() => props.activeViewId, () => {
+  openDataMetricId.value = null
   selectedEventId.value = null
   locatedEventId.value = null
   readonlyEventsHiddenOverride.value = null
@@ -612,6 +648,37 @@ function chartTrend(id: string): CanvasTrendPoint[] {
   if (!locatedEvent.value) return points
   const focused = eventFocusedPoints(points, locatedEvent.value)
   return focused.length ? focused : points
+}
+
+function isScenarioMetric(id: string): boolean {
+  const metric = metricFor(id)
+  return Boolean(metric?.format && metric.chartTrend === undefined)
+}
+
+function chartData(id: string): ChartDataTable {
+  const scenario = isScenarioMetric(id)
+  const { dateColumn, aggregation, dimensionColumn, dimensionValue } = props.filters
+  return buildChartDataTable(chartTrend(id), {
+    metricName: metricFor(id)?.column ?? id,
+    dateColumn: scenario ? '' : dateColumn,
+    aggregation: scenario ? '派生计算（场景指标）' : aggregation === 'sum' ? '求和' : aggregation === 'count' ? '计数' : '平均值',
+    dimensionColumn: scenario ? '不适用（场景指标）' : dimensionColumn,
+    dimensionValue: scenario ? '不适用（场景指标）' : dimensionValue
+  })
+}
+
+function downloadChartCsv(id: string): void {
+  if (!hasChartData(id)) return
+  const csv = buildChartDataCsv(chartData(id))
+  const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = blobUrl
+  const filename = (metricFor(id)?.column ?? id).replace(/[\\/:*?"<>|]/g, '-').slice(0, 80) || '图表'
+  link.download = `${filename}-图表数据.csv`
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
 }
 
 function eventFocusedPoints(points: CanvasTrendPoint[], event: BusinessEvent): CanvasTrendPoint[] {
@@ -923,6 +990,13 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .chart-actions select { border: 1px solid var(--view-border); border-radius: 6px; padding: 5px; color: var(--view-soft); background: var(--view-raised); font: inherit; font-size: 10px; }
 .chart-download { padding: 5px 7px; white-space: nowrap; }
 .chart-download-error { margin: 4px 0; color: var(--accent-danger, #fb7185); font-size: 11px; }
+.chart-data { margin-top: 12px; border-top: 1px solid var(--view-border); padding-top: 10px; }
+.chart-data-help { margin: 0 0 8px; color: var(--view-muted); font-size: 11px; line-height: 1.6; }
+.chart-data-scroll { max-height: 320px; overflow: auto; border: 1px solid var(--view-border); border-radius: 6px; }
+.chart-data table { width: 100%; border-collapse: collapse; color: var(--view-soft); font-size: 11px; white-space: pre; }
+.chart-data th,.chart-data td { padding: 8px 10px; border-bottom: 1px solid var(--view-border); text-align: left; font-variant-numeric: tabular-nums; }
+.chart-data th { position: sticky; top: 0; background: var(--view-raised); }
+.chart-data td:nth-child(4) { text-align: right; }
 .chart-eyebrow { font-size: 8px; }
 .chart-card svg { display: block; width: 100%; height: auto; overflow: visible; }
 .segment-change-card .card-heading > div { display: grid; gap: 4px; min-width: 0; }
