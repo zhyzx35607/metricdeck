@@ -150,7 +150,17 @@ jobs:
         run: npm run test:e2e -- e2e/formula-builder.spec.ts
 
       - name: Verify dashboard PDF export in Chromium
-        run: npm run test:e2e -- e2e/dashboard-pdf-export.spec.ts
+        run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-pdf-export.spec.ts
+
+      - name: 保留看板 PDF 导出的浏览器验证证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-pdf-export-browser-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
 
       - name: 验证只读仪表盘分享、复制与撤销
         run: npm run test:e2e -- e2e/dashboard-share-snapshot.spec.ts

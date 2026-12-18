@@ -100,10 +100,10 @@ CSV 表头为 `日期,指标,指标值,单位`，每行是一项指标的一条�
 ## 导出主仪表盘 PDF 报告
 
 1. 在主仪表盘选择业务场景，按需调整日期范围和图表，再点击顶部工具栏的“导出 PDF 报告”。
-2. 在“报告图表”中勾选至少一个要放入报告的图表，按需在预览中编辑“图表说明”。
-3. 点击“打印 / 另存为 PDF”，在浏览器的打印窗口中选择“另存为 PDF”并保存。
+2. 在“报告图表”中勾选至少一个要放入报告的图表；可在预览中编辑各图表的“图表说明”。
+3. 点击“打印 / 另存为 PDF”打开浏览器打印窗口，选择“另存为 PDF”并保存。
 
-报告记录打开导出窗口时的仪表盘标题、日期范围和指标名称，并保留所选图表当时的显示内容。可用下方的 [PDF 报告烟测](#pdf-报告烟测)验证导出结果。
+报告记录打开导出窗口时的仪表盘标题、日期范围和指标名称，并保留所选图表当时的显示内容；取消所有图表选择后，打印按钮不可用。可用下方的 [PDF 报告烟测](#pdf-报告烟测)复核报告预览和生成的 PDF。
 
 ## 查看趋势点观测明细
 
@@ -403,18 +403,34 @@ METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-compariso
 
 ### PDF 报告烟测
 
-安装项目依赖后，确保本机有可用的 Chromium、支持中文的字体，以及 Poppler 的 `pdfinfo`、`pdftotext` 和 `pdftocairo`。在 Ubuntu 上可安装 `fonts-noto-cjk` 和 `poppler-utils`。已有 Playwright 浏览器缓存时，沿用 `PLAYWRIGHT_BROWSERS_PATH`；已有独立 Chromium 时，可设置 `METRICDECK_CHROMIUM_PATH`，无需重复安装浏览器。仅在尚未准备浏览器时运行 `npx playwright install --with-deps chromium`。
+先安装项目依赖，并准备可用的 Chromium、支持中文的字体，以及 Poppler 提供的 `pdfinfo`、`pdftotext` 和 `pdftocairo`。例如，在 Ubuntu 上可安装中文字体和 Poppler 工具：
 
-运行 `npm run smoke:dashboard-pdf` 会构建应用，再启动预览服务执行烟测。也可在项目目录中按顺序运行以下命令。
+```bash
+npm ci
+sudo apt-get install -y fonts-noto-cjk poppler-utils
+```
+
+已有 Playwright 浏览器缓存时直接沿用 `PLAYWRIGHT_BROWSERS_PATH`，不要重复下载；仅在尚未准备浏览器时运行 `npx playwright install --with-deps chromium`。如要使用已有 Chromium，可设置 `METRICDECK_CHROMIUM_PATH`，例如：
+
+```bash
+METRICDECK_CHROMIUM_PATH=/path/to/chromium npm run smoke:dashboard-pdf
+```
+
+运行 `npm run smoke:dashboard-pdf` 会先执行生产构建，再在随机本地端口启动 Vite 预览并执行烟测；服务会在测试结束后自动关闭。也可在项目目录按顺序运行等效命令：
 
 ```bash
 npm run build
 node scripts/smoke_dashboard_pdf_export.mjs
 ```
 
-烟测使用随机本地端口启动生产预览服务，在 Chromium 中完成工作台创建、日期与提醒筛选、图表选择和说明编辑，并确认真实打印按钮触发打印事件。生成 PDF 后核对文件头、页数、中文报告文字和趋势线的矢量输出，同时要求浏览器错误与 HTTP 5xx 为零。结束时自动停止服务。
+烟测运行 `e2e/dashboard-pdf-export.spec.ts`：它覆盖报告图表在屏幕和打印布局中的高度、从工作台创建仪表盘、通过 JSON 编辑器设置固定日期数据并核对报告日期范围、提醒筛选、图表选择与说明编辑，以及真实打印按钮触发打印事件。生成 PDF 后会核对 PDF 文件头、页数、中文报告文字和趋势线矢量输出，并要求浏览器运行错误与 HTTP 5xx 均为零。也可单独运行该 Playwright 用例；先构建，再令 Playwright 使用生产预览：
 
-脚本会打印本次运行的产物目录，默认在系统临时目录（遵循 `TMPDIR`）下创建 `metricdeck-dashboard-pdf-*` 子目录。可用 `METRICDECK_SMOKE_ARTIFACT_DIR` 指定上级目录。产物包含 `playwright-report.json`，生成的 PDF 和 SVG 位于 `test-results/` 下；终端同时输出 PDF 页数、字节数和验证结果。
+```bash
+npm run build
+METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-pdf-export.spec.ts
+```
+
+烟测会打印本次运行的产物目录，默认在系统临时目录（遵循 `TMPDIR`）下创建 `metricdeck-dashboard-pdf-*` 子目录。可用 `METRICDECK_SMOKE_ARTIFACT_DIR` 指定产物上级目录；其中包含 `playwright-report.json`，生成的 PDF 和 SVG 位于 `test-results/` 下。终端会输出 PDF 页数、字节数和验证结果。
 
 ## 许可证
 
