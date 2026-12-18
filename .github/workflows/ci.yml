@@ -5,13 +5,20 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+concurrency:
+  group: metricdeck-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  test-and-build:
+  quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     steps:
       - name: Validate pull request head SHA
         if: github.event_name == 'pull_request'
@@ -60,6 +67,57 @@ jobs:
       - name: Typecheck & build production bundle
         run: npm run build
 
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  browser-foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Validate pull request head SHA
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Pull request head SHA is missing or invalid"
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify checked-out revision
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          if [[ "$actual_sha" != "$EXPECTED_SHA" ]]; then
+            echo "::error::Expected checkout $EXPECTED_SHA, got $actual_sha"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle for preview smoke tests
+        run: npm run build
+
       - name: Install Chromium and PDF smoke dependencies
         run: |
           sudo apt-get update
@@ -94,18 +152,59 @@ jobs:
             playwright-report/
           if-no-files-found: warn
 
+  browser-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Validate pull request head SHA
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Pull request head SHA is missing or invalid"
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify checked-out revision
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          if [[ "$actual_sha" != "$EXPECTED_SHA" ]]; then
+            echo "::error::Expected checkout $EXPECTED_SHA, got $actual_sha"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle for preview smoke tests
+        run: npm run build
+
+      - name: Install Chromium and PDF smoke dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils xvfb xauth
+          npx playwright install --with-deps chromium
+
       - name: Verify indexed trend comparison in Chromium
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/indexed-trends.spec.ts
-
-      - name: Upload indexed trend browser results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: indexed-trend-browser-results
-          path: |
-            test-results/
-            playwright-report/
-          if-no-files-found: warn
 
       - name: 验证仪表盘逐卡演示与自动轮播
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-present-mode.spec.ts
@@ -121,6 +220,67 @@ jobs:
 
       - name: 验证指标详情自选周期比较
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts
+
+      - name: Upload indexed trend browser results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: indexed-trend-browser-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+
+  browser-events-goals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Validate pull request head SHA
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Pull request head SHA is missing or invalid"
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify checked-out revision
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          if [[ "$actual_sha" != "$EXPECTED_SHA" ]]; then
+            echo "::error::Expected checkout $EXPECTED_SHA, got $actual_sha"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle for preview smoke tests
+        run: npm run build
+
+      - name: Install Chromium and PDF smoke dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils xvfb xauth
+          npx playwright install --with-deps chromium
 
       - name: Verify business event annotations in Chromium
         run: npm run test:e2e:business-events
@@ -139,6 +299,57 @@ jobs:
 
       - name: 验证周/月指标目标保存、恢复与仪表盘展示
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-goals.spec.ts
+
+  chart-data-csv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Validate pull request head SHA
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Pull request head SHA is missing or invalid"
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify checked-out revision
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          if [[ "$actual_sha" != "$EXPECTED_SHA" ]]; then
+            echo "::error::Expected checkout $EXPECTED_SHA, got $actual_sha"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle for preview smoke tests
+        run: npm run build
+
+      - name: Install Chromium and PDF smoke dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils xvfb xauth
+          npx playwright install --with-deps chromium
 
       - name: 验证当前看板筛选结果 CSV 下载
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-csv-export.spec.ts --workers=1
@@ -162,6 +373,57 @@ jobs:
       - name: 验证计算指标创建、保存与日期筛选
         run: npm run test:e2e -- e2e/formula-builder.spec.ts
 
+  pdf-and-sharing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Validate pull request head SHA
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Pull request head SHA is missing or invalid"
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify checked-out revision
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          if [[ "$actual_sha" != "$EXPECTED_SHA" ]]; then
+            echo "::error::Expected checkout $EXPECTED_SHA, got $actual_sha"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle for preview smoke tests
+        run: npm run build
+
+      - name: Install Chromium and PDF smoke dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils xvfb xauth
+          npx playwright install --with-deps chromium
+
       - name: Verify dashboard PDF export in Chromium
         run: npm run test:e2e -- e2e/dashboard-pdf-export.spec.ts
 
@@ -181,16 +443,17 @@ jobs:
       - name: 验证只读仪表盘分享、复制与撤销
         run: npm run test:e2e -- e2e/dashboard-share-snapshot.spec.ts
 
-      - name: Upload Pages artifact
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
   deploy-pages:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: test-and-build
+    needs:
+      - quality
+      - browser-foundation
+      - browser-comparison
+      - browser-events-goals
+      - chart-data-csv
+      - pdf-and-sharing
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     permissions:
       contents: read
       pages: write
