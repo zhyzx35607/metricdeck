@@ -29,3 +29,4 @@ playwright-report/
 test-results/
 .playwright-browsers/
 .tmp/
+.tmp-or-runner-temp/
