@@ -119,6 +119,9 @@ jobs:
       - name: 验证周期比较样例、即时刷新与空数据提示
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/period-comparison.spec.ts
 
+      - name: 验证仪表盘双时间段比较与中文空状态
+        run: node scripts/smoke_metric_range_compare.mjs
+
       - name: 验证指标详情自选周期比较
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts
 
