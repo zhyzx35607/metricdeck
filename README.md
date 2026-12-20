@@ -407,6 +407,7 @@ npm test            # 运行单元与组件测试
 npm run lint        # 检查代码风格
 npm run build       # 检查类型并构建生产版本
 npm run test:e2e    # 运行 Playwright 浏览器端到端测试
+node scripts/smoke-current-ci-recovery.mjs # 串行复验目标、公式及 CSV 导出路径
 npm run smoke:metric-targets # 验证主仪表盘目标设置、进度及应用重启后的保存恢复
 npm run smoke:change-drivers # 验证变化来源拆解和分组明细
 npm run smoke:metric-detail-csv # 验证指标详情日期筛选和 CSV 导出
@@ -426,6 +427,8 @@ npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts # 验证指标�
 ```
 
 `npm run test:e2e` 和烟测需要可用的 Chromium。Playwright 默认使用自己的浏览器缓存；若环境中已有其他 Chromium，可设置 `METRICDECK_CHROMIUM_PATH` 指向可执行文件。端到端测试默认使用 `5173` 端口，端口已被占用时可在命令前设置 `METRICDECK_TEST_PORT`，例如 `METRICDECK_TEST_PORT=5174 npm run test:e2e -- e2e/filtered-csv.spec.ts`。
+
+当前 CI 恢复烟测串行复用四个已有 Playwright 测试文件中的五个用例，覆盖 CSV 指标目标、公式指标、筛选明细 CSV 和看板 CSV 导出。完成 `npm ci` 并确保 Playwright Chromium 可用后，在项目根目录运行上述命令即可。烟测会自动启动并关闭 Vite 开发服务，默认将运行产物写入系统临时目录；可用 `METRICDECK_SMOKE_ARTIFACT_DIR` 指定目录。失败调查和复验记录见[目标与公式 CI 回归证据](./artifacts/goals-formulas-ci-repair/README.md)。
 
 PDF 专用烟测 `node scripts/smoke_pdf_export_recovery.mjs` 使用已有 Chromium，以有头模式操作浏览器原生“另存为 PDF”流程，不回退到 `page.pdf()`。Linux 环境没有 `DISPLAY` 时需要 Xvfb；还需安装 Poppler 工具以检查和渲染 PDF。生成的 PDF、网页截图和 PDF 渲染图写入 `$TMPDIR` 下的临时目录（未设置时使用系统临时目录），具体路径以脚本输出为准。
 
