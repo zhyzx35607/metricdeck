@@ -1,0 +1,23 @@
+{
+  "status": "passed",
+  "requestedSignal": null,
+  "runnerExitCode": 0,
+  "runnerExitSignal": null,
+  "port": 36667,
+  "portReleased": true,
+  "allProcessesReleased": true,
+  "processes": {
+    "vite": {
+      "pid": 2423825,
+      "released": true
+    },
+    "browser": {
+      "pid": 2424394,
+      "released": true
+    },
+    "runner": {
+      "pid": 2424489,
+      "released": true
+    }
+  }
+}

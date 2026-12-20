@@ -1,0 +1,61 @@
+{
+  "recordType": "automated-browser-session-resume-replay",
+  "interactionSource": "Playwright Chromium UI interactions; not a human-authored observation",
+  "startedAt": "2026-12-20T15:48:46.174Z",
+  "events": [
+    {
+      "observedAt": "2026-12-20T15:48:56.361Z",
+      "action": "筛选完成，准备离开分析页",
+      "route": "/#csv-scorecards",
+      "expectedRows": 7,
+      "expectedSalesTotal": 420
+    },
+    {
+      "observedAt": "2026-12-20T15:48:58.736Z",
+      "action": "浏览器后退，中断 CSV 分析页会话",
+      "route": "/",
+      "expectedRows": null,
+      "expectedSalesTotal": null
+    },
+    {
+      "observedAt": "2026-12-20T15:49:01.061Z",
+      "action": "浏览器前进，恢复筛选会话",
+      "route": "/#csv-scorecards",
+      "expectedRows": 7,
+      "expectedSalesTotal": 420
+    },
+    {
+      "observedAt": "2026-12-20T15:49:04.243Z",
+      "action": "刷新页面，恢复筛选会话",
+      "route": "/#csv-scorecards",
+      "expectedRows": 7,
+      "expectedSalesTotal": 420
+    },
+    {
+      "observedAt": "2026-12-20T15:49:07.248Z",
+      "action": "清除筛选并核对控件、汇总与明细",
+      "route": "/#csv-scorecards",
+      "expectedRows": 42,
+      "expectedSalesTotal": 1260
+    },
+    {
+      "observedAt": "2026-12-20T15:49:10.238Z",
+      "action": "点击返回经营看板，结束 CSV 分析会话",
+      "route": "/",
+      "expectedRows": null,
+      "expectedSalesTotal": null
+    }
+  ],
+  "status": "passed",
+  "expectedRecordCounts": {
+    "independentlyCalculatedFrom": "public/examples/change-drivers-sales.csv",
+    "filteredSevenDaysOnline": {
+      "rows": 7,
+      "salesTotal": 420
+    },
+    "clearedThirtyDaysAllChannels": {
+      "rows": 42,
+      "salesTotal": 1260
+    }
+  }
+}

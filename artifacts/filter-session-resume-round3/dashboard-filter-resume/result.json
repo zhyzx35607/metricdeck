@@ -1,0 +1,39 @@
+{
+  "status": "passed",
+  "fixture": "public/examples/change-drivers-sales.csv",
+  "expectedRecordCounts": {
+    "independentlyCalculatedFrom": "public/examples/change-drivers-sales.csv",
+    "filteredSevenDaysOnline": {
+      "rows": 7,
+      "salesTotal": 420
+    },
+    "clearedThirtyDaysAllChannels": {
+      "rows": 42,
+      "salesTotal": 1260
+    }
+  },
+  "artifactDirectory": "/data/factory-workspaces/auto-20261220-metricdeck-filter-session-resume/artifacts/filter-session-resume-round3/dashboard-filter-resume",
+  "artifacts": {
+    "screenshots": [
+      "dashboard-initial.png",
+      "filtered-seven-days-online.png",
+      "history-back-dashboard.png",
+      "history-forward-restored-filters.png",
+      "refresh-restored-filters.png",
+      "cleared-filters.png",
+      "dashboard-after-return.png"
+    ],
+    "downloads": [
+      "filtered-details-initial.csv",
+      "filtered-details-after-history-resume.csv",
+      "filtered-details-after-refresh.csv",
+      "filtered-details-after-clear.csv"
+    ],
+    "records": [
+      "session-resume-record.json"
+    ]
+  },
+  "runtimeErrors": [],
+  "failure": null,
+  "previewOutput": "  ➜  Local:   http://127.0.0.1:42611/\n"
+}
