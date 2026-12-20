@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { readFile, mkdtemp } from 'node:fs/promises'
+import { mkdir, readFile, mkdtemp, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,7 +9,10 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { chromium, errors, expect } from '@playwright/test'
 
 const workspace = process.cwd()
-const tempRoot = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), 'metricdeck-filtered-csv-smoke-'))
+const tempRoot = process.env.METRICDECK_SMOKE_ARTIFACT_DIR
+  ? process.env.METRICDECK_SMOKE_ARTIFACT_DIR
+  : await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), 'metricdeck-filtered-csv-smoke-'))
+await mkdir(tempRoot, { recursive: true })
 const runtimeErrors = []
 const contexts = []
 const dashboardStorageKey = 'metricdeck.business-event-dashboard.v1'
@@ -53,15 +56,16 @@ try {
     ['2026-10-31', '季度访客', '33333', '人'],
     ['2026-10-31', '季度收入', '280000', '$']
   ]
-  const ascendingCsv = await downloadCsv(sourcePage, exportButton)
+  const ascendingCsv = await downloadCsv(sourcePage, exportButton, 'dashboard-filtered-ascending.csv')
   assert.equal(ascendingCsv.download.suggestedFilename(), 'metricdeck-Northstar-收入与成本目标-2026-10-01_2026-10-31.csv')
   const ascendingRows = readDashboardCsv(ascendingCsv.contents)
   assert.equal(ascendingRows.length, 7, '日期筛选后的升序 CSV 应恰好包含七条观测。')
   assert.deepEqual(ascendingRows, expectedAscendingRows, '升序 CSV 应只包含筛选范围内的观测。')
+  await sourcePage.screenshot({ path: join(tempRoot, 'dashboard-filtered-date-range.png'), fullPage: true })
   await exportButton.screenshot({ path: join(tempRoot, 'filtered-csv-export-control.png') })
 
   await sortControl.selectOption('date-desc')
-  const descendingCsv = await downloadCsv(sourcePage, exportButton)
+  const descendingCsv = await downloadCsv(sourcePage, exportButton, 'dashboard-filtered-descending.csv')
   const expectedDescendingRows = [
     ...expectedAscendingRows.filter(([date]) => date === '2026-10-31'),
     ...expectedAscendingRows.filter(([date]) => date === '2026-10-12'),
@@ -90,7 +94,7 @@ try {
   await expect(recipientPage.getByTestId('derived-date-end')).toHaveValue('2026-10-31')
   const recipientExportButton = recipientPage.getByTestId('dashboard-csv-export')
   await expect(recipientExportButton).toBeEnabled()
-  const recipientCsv = await downloadCsv(recipientPage, recipientExportButton)
+  const recipientCsv = await downloadCsv(recipientPage, recipientExportButton, 'dashboard-share-restored.csv')
   assert.equal(recipientCsv.download.suggestedFilename(), 'metricdeck-Northstar-收入与成本目标-2026-10-01_2026-10-31.csv')
   const recipientRows = readDashboardCsv(recipientCsv.contents)
   assert.equal(recipientRows.length, 7, '分享链接首次打开后的 CSV 应恰好包含七条筛选观测。')
@@ -142,9 +146,10 @@ try {
   await specialPage.getByTestId('derived-date-end').fill('2026-10-31')
   const specialExportButton = specialPage.getByTestId('dashboard-csv-export')
   await expect(specialExportButton).toBeEnabled()
-  const specialCsv = await downloadCsv(specialPage, specialExportButton)
+  const specialCsv = await downloadCsv(specialPage, specialExportButton, 'dashboard-special-text.csv')
   const parsedSpecialRows = readDashboardCsv(specialCsv.contents)
   assert.deepEqual(sortRows(parsedSpecialRows), sortRows(specialExpectedRows), 'CSV 应正确引用并转义特殊文本，同时为公式前缀添加安全前缀。')
+  await specialPage.screenshot({ path: join(tempRoot, 'dashboard-special-text.png'), fullPage: true })
   for (const row of parsedSpecialRows) {
     assert.ok(row[1].startsWith("'"), `指标标签公式前缀未被中和：${JSON.stringify(row[1])}`)
     assert.ok(row[3].startsWith("'"), `单位公式前缀未被中和：${JSON.stringify(row[3])}`)
@@ -157,6 +162,7 @@ try {
   await expect(emptyStatus).toBeVisible()
   await expect(emptyStatus).toHaveAttribute('role', 'status')
   await expect(emptyStatus).toContainText('当前日期范围内没有可导出的有日期观测')
+  await sourcePage.screenshot({ path: join(tempRoot, 'dashboard-zero-results.png'), fullPage: true })
   await emptyStatus.screenshot({ path: join(tempRoot, 'filtered-csv-empty-status.png') })
   await Promise.all([
     expect(sourcePage.waitForEvent('download', { timeout: 500 })).rejects.toThrow(errors.TimeoutError),
@@ -263,11 +269,13 @@ function monitorContext(browserContext) {
   browserContext.on('page', monitorPage)
 }
 
-async function downloadCsv(page, button) {
+async function downloadCsv(page, button, archiveName) {
   const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
   const downloadPath = await download.path()
   assert.ok(downloadPath, '浏览器下载文件应可读取。')
-  return { download, contents: await readFile(downloadPath, 'utf8') }
+  const contents = await readFile(downloadPath, 'utf8')
+  await writeFile(join(tempRoot, archiveName), contents, 'utf8')
+  return { download, contents }
 }
 
 function readDashboardCsv(csv) {

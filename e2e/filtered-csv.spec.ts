@@ -34,6 +34,7 @@ test('按最近 7 天和渠道筛选销售记录，下载并核对明细 CSV', a
   await expect(page.locator('[aria-labelledby="preview-title"] thead')).toContainText('日期（日期）')
   await expect(page.locator('[aria-labelledby="preview-title"] thead')).toContainText('指标值（销售额）')
   await expect(page.locator('[aria-labelledby="preview-title"] tbody')).toContainText('线上商城')
+  await page.screenshot({ path: testInfo.outputPath('filtered-sales-details.png'), fullPage: true })
 
   const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()])
   expect(download.suggestedFilename()).toBe('change-drivers-sales-filtered-details.csv')
@@ -54,7 +55,7 @@ test('按最近 7 天和渠道筛选销售记录，下载并核对明细 CSV', a
   expect(browserErrors).toEqual([])
 })
 
-test('指标详情时间序列 CSV 按本期导出样例观测', async ({ page }) => {
+test('指标详情时间序列 CSV 按本期导出样例观测', async ({ page }, testInfo) => {
   const browserErrors = monitorBrowserErrors(page)
   await page.clock.setFixedTime(new Date('2026-12-14T12:00:00Z'))
   await page.goto('/')
@@ -70,7 +71,9 @@ test('指标详情时间序列 CSV 按本期导出样例观测', async ({ page }
   async function expectDownload(filename: string, rows: string[]) {
     const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()])
     expect(download.suggestedFilename()).toBe(filename)
-    const bytes = await readFile(await download.path())
+    const path = testInfo.outputPath(filename)
+    await download.saveAs(path)
+    const bytes = await readFile(path)
     expect(bytes).toEqual(Buffer.from(['\uFEFF日期,指标值', ...rows].join('\r\n'), 'utf8'))
   }
 
@@ -100,14 +103,60 @@ test('指标详情时间序列 CSV 按本期导出样例观测', async ({ page }
   await page.getByTestId('metric-detail-open-metric-cost-per-order').click()
   await expectDownload('metricdeck-每单成本-2026-12-14_2026-12-14.csv', ['2026-12-14,12.4'])
 
-  await currentEnd.fill('2026-12-16')
+  await currentStart.fill('')
+  await currentEnd.fill('')
   await currentStart.fill('2026-12-15')
+  await currentEnd.fill('2026-12-16')
   await expect(observations).toHaveCount(0)
   await expect(exportButton).toBeDisabled()
   await expect(dialog.getByTestId('metric-detail-export-empty')).toHaveText('当前日期范围内没有带日期的观测记录，无法导出时间序列。')
+  await page.screenshot({ path: testInfo.outputPath('metric-detail-zero-results.png'), fullPage: true })
   await Promise.all([
     expect(page.waitForEvent('download', { timeout: 500 })).rejects.toThrow(errors.TimeoutError),
     exportButton.evaluate(button => (button as HTMLButtonElement).click())
   ])
   expect(browserErrors).toEqual([])
+})
+
+test('指标详情继承看板日期筛选并将导出同步到看板', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await page.getByTestId('scenario-revenue-example').click()
+
+  const dashboardStart = page.getByTestId('derived-date-start')
+  const dashboardEnd = page.getByTestId('derived-date-end')
+  await dashboardStart.fill('2026-10-01')
+  await dashboardEnd.fill('2026-10-31')
+
+  await page.getByTestId('metric-detail-open-metric-revenue').click()
+  const dialog = page.getByTestId('metric-detail-dialog')
+  const currentStart = dialog.getByTestId('comparison-current-start')
+  const currentEnd = dialog.getByTestId('comparison-current-end')
+  const exportButton = dialog.getByTestId('metric-detail-export-csv')
+  const observations = dialog.getByRole('region', { name: '指标观测历史' }).locator('tbody tr')
+
+  await expect(currentStart).toHaveValue('2026-10-01')
+  await expect(currentEnd).toHaveValue('2026-10-31')
+  await expect(observations.locator('td:first-child')).toHaveText(['2026-10-01', '2026-10-31'])
+  await page.screenshot({ path: testInfo.outputPath('filtered-detail-2026-10.png'), fullPage: true })
+  await expectDownload('metricdeck-季度收入-2026-10-01_2026-10-31.csv', [
+    '2026-10-01,0',
+    '2026-10-31,280000'
+  ])
+
+  await currentStart.fill('2026-11-30')
+  await currentEnd.fill('2026-11-30')
+  await expect(dashboardStart).toHaveValue('2026-11-30')
+  await expect(dashboardEnd).toHaveValue('2026-11-30')
+  await expect(observations.locator('td:first-child')).toHaveText(['2026-11-30'])
+  await page.screenshot({ path: testInfo.outputPath('filtered-detail-2026-11.png'), fullPage: true })
+  await expectDownload('metricdeck-季度收入-2026-11-30_2026-11-30.csv', ['2026-11-30,640000'])
+
+  async function expectDownload(filename: string, rows: string[]) {
+    const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()])
+    expect(download.suggestedFilename()).toBe(filename)
+    const path = testInfo.outputPath(filename)
+    await download.saveAs(path)
+    const bytes = await readFile(path)
+    expect(bytes).toEqual(Buffer.from(['\uFEFF日期,指标值', ...rows].join('\r\n'), 'utf8'))
+  }
 })

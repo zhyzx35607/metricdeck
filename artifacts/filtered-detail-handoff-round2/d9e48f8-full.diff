@@ -1,0 +1,231 @@
+diff --git a/README.md b/README.md
+index 2b2e135..7d0449b 100644
+--- a/README.md
++++ b/README.md
+@@ -218,6 +218,19 @@ CSV 导出当前指标在“本期”范围内的观测，包含开始日和结
+ npm run smoke:metric-detail-csv
+ ```
+ 
++#### 核对仪表盘筛选与详情 CSV 导出
++
++在内置的 `revenue-example` 场景中，可用“季度收入”核对仪表盘日期筛选传递到指标详情，并连续导出两次：
++
++1. 将仪表盘日期范围设为 `2026-10-01` 至 `2026-10-31`，打开“季度收入”指标详情。详情“本期”应同步该日期范围，历史观测应显示 `2026-10-01` 的 `0` 和 `2026-10-31` 的 `280000`。点击“导出时间序列 CSV”，文件应包含 `日期,指标值` 表头及 `2026-10-01,0`、`2026-10-31,280000` 两行。
++2. 将详情“本期”开始和结束日期都改为 `2026-11-30`。仪表盘日期范围应同步更新，历史观测只显示 `640000`。再次点击“导出时间序列 CSV”，文件应包含 `日期,指标值` 表头及 `2026-11-30,640000` 一行。
++
++可运行以下烟测自动核对筛选传递、详情历史观测，以及上述两次 CSV 下载：
++
++```bash
++npm run smoke:filtered-detail-handoff
++```
++
+ ### 从指标详情维护业务事件
+ 
+ 首次启动时，在项目根目录安装依赖并启动开发服务器；之后再次使用时只需启动服务器：
+@@ -397,6 +410,7 @@ npm run test:e2e    # 运行 Playwright 浏览器端到端测试
+ npm run smoke:metric-targets # 验证主仪表盘目标设置、进度及应用重启后的保存恢复
+ npm run smoke:change-drivers # 验证变化来源拆解和分组明细
+ npm run smoke:metric-detail-csv # 验证指标详情日期筛选和 CSV 导出
++npm run smoke:filtered-detail-handoff # 验证看板日期筛选传递、详情历史观测和两次 CSV 下载
+ npm run smoke:chart-drilldown # 验证趋势点观测明细、筛选继承、关闭和无匹配提示
+ node scripts/smoke_dashboard_csv_export.mjs # 验证初始 KPI 与派生指标筛选真实下载、完整行集合、空态提示且无下载、清除恢复
+ node scripts/smoke_pdf_export_recovery.mjs # 验证 PDF 原生打印与另存为，并保存 PDF、截图和渲染图证据
+diff --git a/e2e/filtered-csv.spec.ts b/e2e/filtered-csv.spec.ts
+index 57fdfb4..c67c710 100644
+--- a/e2e/filtered-csv.spec.ts
++++ b/e2e/filtered-csv.spec.ts
+@@ -111,3 +111,42 @@ test('指标详情时间序列 CSV 按本期导出样例观测', async ({ page }
+   ])
+   expect(browserErrors).toEqual([])
+ })
++
++test('指标详情继承看板日期筛选并将导出同步到看板', async ({ page }) => {
++  await page.goto('/')
++  await page.getByTestId('scenario-revenue-example').click()
++
++  const dashboardStart = page.getByTestId('derived-date-start')
++  const dashboardEnd = page.getByTestId('derived-date-end')
++  await dashboardStart.fill('2026-10-01')
++  await dashboardEnd.fill('2026-10-31')
++
++  await page.getByTestId('metric-detail-open-metric-revenue').click()
++  const dialog = page.getByTestId('metric-detail-dialog')
++  const currentStart = dialog.getByTestId('comparison-current-start')
++  const currentEnd = dialog.getByTestId('comparison-current-end')
++  const exportButton = dialog.getByTestId('metric-detail-export-csv')
++  const observations = dialog.getByRole('region', { name: '指标观测历史' }).locator('tbody tr')
++
++  await expect(currentStart).toHaveValue('2026-10-01')
++  await expect(currentEnd).toHaveValue('2026-10-31')
++  await expect(observations.locator('td:first-child')).toHaveText(['2026-10-01', '2026-10-31'])
++  await expectDownload('metricdeck-季度收入-2026-10-01_2026-10-31.csv', [
++    '2026-10-01,0',
++    '2026-10-31,280000'
++  ])
++
++  await currentStart.fill('2026-11-30')
++  await currentEnd.fill('2026-11-30')
++  await expect(dashboardStart).toHaveValue('2026-11-30')
++  await expect(dashboardEnd).toHaveValue('2026-11-30')
++  await expect(observations.locator('td:first-child')).toHaveText(['2026-11-30'])
++  await expectDownload('metricdeck-季度收入-2026-11-30_2026-11-30.csv', ['2026-11-30,640000'])
++
++  async function expectDownload(filename: string, rows: string[]) {
++    const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()])
++    expect(download.suggestedFilename()).toBe(filename)
++    const bytes = await readFile(await download.path())
++    expect(bytes).toEqual(Buffer.from(['\uFEFF日期,指标值', ...rows].join('\r\n'), 'utf8'))
++  }
++})
+diff --git a/package.json b/package.json
+index b6ce739..65855bc 100644
+--- a/package.json
++++ b/package.json
+@@ -39,6 +39,7 @@
+     "smoke:metric-detail-csv": "node scripts/smoke-metric-detail-csv.mjs",
+     "smoke:chart-drilldown": "node scripts/smoke_chart_drilldown.mjs",
+     "smoke:filtered-csv": "node scripts/smoke_filtered_csv_export.mjs",
++    "smoke:filtered-detail-handoff": "node scripts/smoke-filtered-detail-handoff.mjs",
+     "smoke:change-drivers": "node scripts/smoke-change-drivers.mjs",
+     "smoke:compare-periods": "npm run build && node scripts/smoke_period_comparison.mjs",
+     "smoke:date-period-comparison": "node scripts/smoke_date_period_comparison.mjs --bootstrap",
+diff --git a/scripts/smoke-filtered-detail-handoff.mjs b/scripts/smoke-filtered-detail-handoff.mjs
+new file mode 100644
+index 0000000..545ed53
+--- /dev/null
++++ b/scripts/smoke-filtered-detail-handoff.mjs
+@@ -0,0 +1,33 @@
++import { spawn } from 'node:child_process'
++import { once } from 'node:events'
++import { mkdtemp } from 'node:fs/promises'
++import { createServer } from 'node:net'
++import { tmpdir } from 'node:os'
++import { join } from 'node:path'
++import { fileURLToPath } from 'node:url'
++
++const workspace = fileURLToPath(new URL('..', import.meta.url))
++const artifactDirectory = await mkdtemp(join(tmpdir(), 'metricdeck-filtered-detail-handoff-'))
++console.log(`看板筛选与指标详情交接烟测产物保存在 ${artifactDirectory}`)
++
++const listener = createServer().listen(0, '127.0.0.1')
++await once(listener, 'listening')
++const { port } = listener.address()
++const closed = once(listener, 'close')
++listener.close()
++await closed
++
++const playwright = spawn(process.execPath, [
++  'node_modules/@playwright/test/cli.js',
++  'test', 'e2e/filtered-csv.spec.ts',
++  '--grep', '指标详情继承看板日期筛选',
++  '--reporter', 'list',
++  '--output', artifactDirectory
++], {
++  cwd: workspace,
++  env: { ...process.env, METRICDECK_TEST_PORT: String(port) },
++  stdio: 'inherit'
++})
++
++const [code] = await once(playwright, 'close')
++process.exitCode = code ?? 1
+diff --git a/src/App.vue b/src/App.vue
+index d9418db..eca62af 100644
+--- a/src/App.vue
++++ b/src/App.vue
+@@ -440,7 +440,7 @@
+           <table>
+             <thead><tr><th scope="col">日期</th><th scope="col">观测值</th></tr></thead>
+             <tbody>
+-              <tr v-for="observation in selectedMetric.observations ?? []" :key="observation.date">
++              <tr v-for="observation in selectedMetricObservations" :key="observation.date">
+                 <td>{{ observation.date }}</td><td>{{ formatMetricPeriodValue(observation.value, selectedMetric) }}</td>
+               </tr>
+             </tbody>
+@@ -733,7 +733,7 @@ import DashboardComparison from './features/dashboard-comparison/DashboardCompar
+ import DashboardPeriodComparison from './features/period-comparison/DashboardPeriodComparison.vue'
+ import MetricGoalPanel from './features/metric-goals/ui/MetricGoalPanel.vue'
+ import MetricGoalCard from './features/metric-goals/ui/MetricGoalCard.vue'
+-import { buildMetricTimeSeriesCsv } from './features/metric-detail/export'
++import { buildMetricTimeSeriesCsv, getMetricTimeSeriesObservations } from './features/metric-detail/export'
+ import { compareMetricPeriods, type MetricPeriodComparison, type MetricPeriodRange } from './features/period-comparison/metric-comparison'
+ import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
+ import DashboardPdfExport, { type DashboardPdfChart } from './features/dashboard-pdf-export/DashboardPdfExport.vue'
+@@ -1074,6 +1074,7 @@ function selectTrendDrilldown(point: TrendPoint): void {
+   }
+ }
+ const selectedMetric = computed(() => derivedDatasetForRange.value.kpis.find(metric => metric.id === selectedMetricId.value))
++const selectedMetricObservations = computed(() => getMetricTimeSeriesObservations(selectedMetric.value, activeDerivedDateRange.value))
+ const selectedMetricCsvExport = computed(() => buildMetricTimeSeriesCsv(selectedMetric.value, activeDerivedDateRange.value))
+ const dashboardCsvExportStatus = ref('')
+ const dashboardCsvSort = ref<'date-asc' | 'date-desc'>('date-asc')
+diff --git a/src/features/metric-detail/export.ts b/src/features/metric-detail/export.ts
+index 24fe876..5abd690 100644
+--- a/src/features/metric-detail/export.ts
++++ b/src/features/metric-detail/export.ts
+@@ -7,6 +7,20 @@ export interface MetricTimeSeriesCsv {
+   emptyMessage: string
+ }
+ 
++export function getMetricTimeSeriesObservations(
++  metric: KpiMetric | undefined,
++  range: MetricPeriodRange
++): NonNullable<KpiMetric['observations']> {
++  const { startDate, endDate } = range
++  if ((startDate && !isCalendarDate(startDate)) || (endDate && !isCalendarDate(endDate))) return []
++  if (startDate && endDate && startDate > endDate) return []
++
++  return (metric?.observations ?? [])
++    .filter(({ date }) => isCalendarDate(date) && (!startDate || date >= startDate) && (!endDate || date <= endDate))
++    .slice()
++    .sort((left, right) => left.date.localeCompare(right.date))
++}
++
+ export function buildMetricTimeSeriesCsv(
+   metric: KpiMetric | undefined,
+   range: MetricPeriodRange
+@@ -19,9 +33,7 @@ export function buildMetricTimeSeriesCsv(
+     return { csv: null, rowCount: 0, emptyMessage: '开始日期不能晚于结束日期，请调整本期日期范围后再导出。' }
+   }
+ 
+-  const observations = (metric?.observations ?? [])
+-    .filter(({ date }) => isCalendarDate(date) && (!startDate || date >= startDate) && (!endDate || date <= endDate))
+-    .sort((left, right) => left.date.localeCompare(right.date))
++  const observations = getMetricTimeSeriesObservations(metric, range)
+ 
+   if (observations.length === 0) {
+     return { csv: null, rowCount: 0, emptyMessage: '当前日期范围内没有带日期的观测记录，无法导出时间序列。' }
+diff --git a/tests/metric-detail-csv.spec.ts b/tests/metric-detail-csv.spec.ts
+index 10f1ca5..3017263 100644
+--- a/tests/metric-detail-csv.spec.ts
++++ b/tests/metric-detail-csv.spec.ts
+@@ -1,5 +1,5 @@
+ import { describe, expect, it } from 'vitest'
+-import { buildMetricTimeSeriesCsv } from '../src/features/metric-detail/export'
++import { buildMetricTimeSeriesCsv, getMetricTimeSeriesObservations } from '../src/features/metric-detail/export'
+ import type { KpiMetric } from '../src/types/dashboard'
+ 
+ function metricWithObservations(observations: KpiMetric['observations']): KpiMetric {
+@@ -15,6 +15,23 @@ function metricWithObservations(observations: KpiMetric['observations']): KpiMet
+ }
+ 
+ describe('metric detail time-series CSV', () => {
++  it('provides the same valid, range-limited, sorted observations for the detail history', () => {
++    const metric = metricWithObservations([
++      { date: '2026-03-15', value: 999 },
++      { date: 'not-a-date', value: 1000 },
++      { date: '2026-03-14', value: -1234.56789 },
++      { date: '2026-03-08', value: 0 }
++    ])
++
++    expect(getMetricTimeSeriesObservations(metric, { startDate: '2026-03-08', endDate: '2026-03-14' })).toEqual([
++      { date: '2026-03-08', value: 0 },
++      { date: '2026-03-14', value: -1234.56789 }
++    ])
++    expect(metric.observations?.map(({ date }) => date)).toEqual([
++      '2026-03-15', 'not-a-date', '2026-03-14', '2026-03-08'
++    ])
++  })
++
+   it('exports raw values within inclusive dates using UTF-8 BOM and CRLF', () => {
+     const metric = metricWithObservations([
+       { date: '2026-03-15', value: 999 },

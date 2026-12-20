@@ -440,7 +440,7 @@
           <table>
             <thead><tr><th scope="col">日期</th><th scope="col">观测值</th></tr></thead>
             <tbody>
-              <tr v-for="observation in selectedMetric.observations ?? []" :key="observation.date">
+              <tr v-for="observation in selectedMetricObservations" :key="observation.date">
                 <td>{{ observation.date }}</td><td>{{ formatMetricPeriodValue(observation.value, selectedMetric) }}</td>
               </tr>
             </tbody>
@@ -733,7 +733,7 @@ import DashboardComparison from './features/dashboard-comparison/DashboardCompar
 import DashboardPeriodComparison from './features/period-comparison/DashboardPeriodComparison.vue'
 import MetricGoalPanel from './features/metric-goals/ui/MetricGoalPanel.vue'
 import MetricGoalCard from './features/metric-goals/ui/MetricGoalCard.vue'
-import { buildMetricTimeSeriesCsv } from './features/metric-detail/export'
+import { buildMetricTimeSeriesCsv, getMetricTimeSeriesObservations } from './features/metric-detail/export'
 import { compareMetricPeriods, type MetricPeriodComparison, type MetricPeriodRange } from './features/period-comparison/metric-comparison'
 import FormulaBuilder from './features/formula-builder/FormulaBuilder.vue'
 import DashboardPdfExport, { type DashboardPdfChart } from './features/dashboard-pdf-export/DashboardPdfExport.vue'
@@ -1074,6 +1074,7 @@ function selectTrendDrilldown(point: TrendPoint): void {
   }
 }
 const selectedMetric = computed(() => derivedDatasetForRange.value.kpis.find(metric => metric.id === selectedMetricId.value))
+const selectedMetricObservations = computed(() => getMetricTimeSeriesObservations(selectedMetric.value, activeDerivedDateRange.value))
 const selectedMetricCsvExport = computed(() => buildMetricTimeSeriesCsv(selectedMetric.value, activeDerivedDateRange.value))
 const dashboardCsvExportStatus = ref('')
 const dashboardCsvSort = ref<'date-asc' | 'date-desc'>('date-asc')
