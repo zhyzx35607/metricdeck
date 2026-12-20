@@ -9,7 +9,7 @@
       <p>请向发布者索取有效的仪表盘分享链接。</p>
       <a :href="appBaseUrl">返回 MetricDeck</a>
     </main>
-    <CsvScorecards v-else-if="csvScorecardsOpen" :derived-metrics="derivedViewMetrics" @close="closeCsvScorecards" />
+    <CsvScorecards v-else-if="csvScorecardsRoute" :key="csvScorecardsRoute" :derived-metrics="derivedViewMetrics" @close="closeCsvScorecards" />
     <DashboardComparison
       v-else-if="dashboardComparisonOpen"
       :dashboards="comparisonDashboards"
@@ -107,7 +107,7 @@
                 type="button"
                 class="ctrl-btn"
                 data-testid="csv-scorecards-open"
-                @click="csvScorecardsOpen = true"
+                @click="openCsvScorecards"
               >
                 CSV 指标分析
               </button>
@@ -917,7 +917,7 @@ const dashboardShareDraft = ref<DashboardShareSnapshotDraft>({
 const dashboardShareMessage = ref('')
 const dashboardShareBusyAction = ref<'publish' | 'update' | 'duplicate' | 'revoke' | null>(null)
 let dashboardShareLoadRequest = 0
-const csvScorecardsOpen = ref(typeof window !== 'undefined' && window.location.hash.startsWith('#dashboard-view='))
+const csvScorecardsRoute = ref(typeof window !== 'undefined' && isCsvScorecardsRoute(window.location.hash) ? window.location.hash : '')
 const dashboardComparisonOpen = ref(false)
 const themeMode = ref<ThemeMode>('cyber-dark')
 const scaleMode = ref<ScaleMode>('fit')
@@ -1898,11 +1898,11 @@ async function syncDashboardShareRoute(): Promise<void> {
   dashboardShareSnapshot.value = null
   dashboardShareLoading.value = dashboardShareRoute.value
   if (!dashboardShareRoute.value) {
-    csvScorecardsOpen.value = window.location.hash.startsWith('#dashboard-view=')
+    csvScorecardsRoute.value = isCsvScorecardsRoute(window.location.hash) ? window.location.hash : ''
     restoreDashboardViewFromUrl()
     return
   }
-  csvScorecardsOpen.value = false
+  csvScorecardsRoute.value = ''
 
   const shareId = dashboardShareIdFromUrl(window.location.hash)
   if (!shareId) {
@@ -2319,9 +2319,18 @@ function handleApplyCustomDataset(custom: DashboardDataset): void {
   activeScenario.value = scenarioIdFor(dataset.value)
 }
 
+function isCsvScorecardsRoute(hash: string): boolean {
+  return hash === '#csv-scorecards' || hash.startsWith('#dashboard-view=')
+}
+
+function openCsvScorecards(): void {
+  window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#csv-scorecards`)
+  csvScorecardsRoute.value = '#csv-scorecards'
+}
+
 function closeCsvScorecards(): void {
-  csvScorecardsOpen.value = false
-  if (window.location.hash.startsWith('#dashboard-view=')) {
+  csvScorecardsRoute.value = ''
+  if (isCsvScorecardsRoute(window.location.hash)) {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
   }
 }

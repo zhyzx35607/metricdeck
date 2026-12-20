@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import CsvScorecards from '../src/features/csv-scorecards/CsvScorecards.vue'
 import { dateValue, parseCsv, summarizeMetric, type CsvTable } from '../src/features/csv-scorecards/data'
+import { createDashboardView, serializeDashboardView } from '../src/features/dashboard-views/views'
 
 describe('CSV scorecard calculations', () => {
   it('严格校验 ISO 日历日期并保留时间戳的 UTC 日期归一化', () => {
@@ -135,5 +136,117 @@ describe('筛选明细 CSV 下载', () => {
     expect(panel.get('[data-testid="csv-export-filtered-details"]').attributes('disabled')).toBeDefined()
     expect(createObjectURL).not.toHaveBeenCalled()
     expect(click).not.toHaveBeenCalled()
+  })
+})
+
+describe('CSV 筛选重置', () => {
+  const storageKey = 'metricdeck.csv-scorecards.v1'
+  const targetStorageKey = 'metricdeck.monthly-targets.v1'
+
+  afterEach(() => {
+    localStorage.removeItem(storageKey)
+    localStorage.removeItem(targetStorageKey)
+  })
+
+  it.each([7, 90])('将最近 %i 天和业务筛选恢复为最近 30 天及全部业务数据，并保留配置至下次打开', async (reportingPeriod) => {
+    const csv = [
+      '交易日,统计日,地区,销售额,订单,成本',
+      '2026-01-01,2025-12-01,华东,1000,100,500',
+      '2026-01-02,2026-01-01,华东,100,10,50',
+      '2026-01-03,2026-01-06,华南,80,8,40',
+      '2026-01-04,2026-01-08,华东,50,5,25',
+      '2026-01-05,2026-01-11,华南,70,7,35'
+    ].join('\n')
+    let panel = mount(CsvScorecards)
+    onTestFinished(() => panel.unmount())
+    const input = panel.get('[data-testid="csv-file-input"]')
+    Object.defineProperty(input.element, 'files', { value: [{ name: 'sales.csv', text: async () => csv }] })
+    await input.trigger('change')
+    await flushPromises()
+    await panel.get('[data-testid="csv-date-column"]').setValue('统计日')
+    await panel.get('[data-testid="csv-measure-销售额"]').setValue(true)
+    await panel.get('[data-testid="csv-measure-订单"]').setValue(true)
+    await panel.get('[data-testid="csv-aggregation"]').setValue('count')
+    await panel.get('[data-testid="csv-moving-average-window"]').setValue('7')
+    await panel.get('[data-testid="csv-missing-date-policy"]').setValue('zero')
+    await panel.get('[data-testid="csv-period"]').setValue(String(reportingPeriod))
+    await panel.get('[data-testid="monthly-target-dimension"]').setValue('地区')
+    await panel.get('[data-testid="monthly-target-region"]').setValue('华东')
+    await panel.get('[data-testid="monthly-target-metric"]').setValue('订单')
+    await panel.get('[data-testid="monthly-target-month"]').setValue('2026-01')
+    await panel.get('[data-testid="monthly-target-value"]').setValue('100')
+    await panel.get('.monthly-target-form').trigger('submit')
+    await panel.get('[data-testid="monthly-target-value"]').setValue('125')
+    await panel.get('.monthly-target-form').trigger('submit')
+    await flushPromises()
+    expect(panel.get('[data-testid="csv-kpi-销售额"] .metric-value').text()).toBe(reportingPeriod === 7 ? '1' : '3')
+    const previousSettings = JSON.parse(localStorage.getItem(storageKey)!)
+    const previousTargets = localStorage.getItem(targetStorageKey)
+    expect(previousTargets).not.toBeNull()
+
+    expect(panel.get('[data-testid="csv-clear-filters"]').text()).toBe('清除筛选')
+    expect(panel.get('#csv-clear-filters-hint').text()).toBe('恢复最近 30 天和全部业务数据，保留数据集、指标、算法和目标配置。')
+    await panel.get('[data-testid="csv-clear-filters"]').trigger('click')
+    const clearedSettings = {
+      ...previousSettings,
+      period: 30,
+      monthlyTarget: { ...previousSettings.monthlyTarget, dimensionColumn: '', dimensionValue: '' }
+    }
+    expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(clearedSettings)
+    expect(localStorage.getItem(targetStorageKey)).toBe(previousTargets)
+
+    for (let mountIndex = 0; mountIndex < 2; mountIndex += 1) {
+      for (const [testId, value] of [
+        ['csv-date-column', '统计日'],
+        ['csv-aggregation', 'count'],
+        ['csv-moving-average-window', '7'],
+        ['csv-missing-date-policy', 'zero'],
+        ['csv-period', '30'],
+        ['monthly-target-dimension', ''],
+        ['monthly-target-metric', '订单'],
+        ['monthly-target-month', '2026-01'],
+        ['monthly-target-value', '125']
+      ]) {
+        expect((panel.get(`[data-testid="${testId}"]`).element as HTMLInputElement | HTMLSelectElement).value).toBe(value)
+      }
+      expect(panel.get('[data-testid="csv-file-name"]').text()).toBe('sales.csv · 5 行')
+      expect((panel.get('[data-testid="csv-measure-销售额"]').element as HTMLInputElement).checked).toBe(true)
+      expect((panel.get('[data-testid="csv-measure-订单"]').element as HTMLInputElement).checked).toBe(true)
+      expect((panel.get('[data-testid="csv-measure-成本"]').element as HTMLInputElement).checked).toBe(false)
+      expect(panel.find('[data-testid="monthly-target-region"]').exists()).toBe(false)
+      expect(panel.get('[data-testid="csv-kpi-销售额"] .metric-value').text()).toBe('4')
+      expect(panel.get('[data-testid="monthly-target-actual"]').text()).toBe('30')
+      expect(panel.get('[data-testid="monthly-target-completion"]').text()).toBe('24.0%')
+      expect(panel.findAll('.data-preview tbody tr').map(row => row.findAll('td')[0]!.text())).toEqual([
+        '2026-01-01', '2026-01-06', '2026-01-08', '2026-01-11'
+      ])
+      expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(clearedSettings)
+      expect(localStorage.getItem(targetStorageKey)).toBe(previousTargets)
+      if (mountIndex === 0) {
+        panel.unmount()
+        panel = mount(CsvScorecards)
+        await flushPromises()
+      }
+    }
+  }, 15000)
+
+  it('只读分享中不显示清除筛选按钮', async () => {
+    const originalUrl = window.location.href
+    onTestFinished(() => window.history.replaceState(null, '', originalUrl))
+    const hash = serializeDashboardView({
+      view: createDashboardView({
+        name: '只读视图',
+        filters: { dateColumn: 'date', selectedMeasures: ['revenue'], aggregation: 'sum', period: 7 }
+      }, { id: 'read-only' }),
+      sourceName: 'sales.csv',
+      metrics: []
+    })
+    window.history.replaceState(null, '', hash)
+    const panel = mount(CsvScorecards)
+    onTestFinished(() => panel.unmount())
+    await flushPromises()
+
+    expect(panel.get('h1').text()).toBe('只读视图')
+    expect(panel.find('[data-testid="csv-clear-filters"]').exists()).toBe(false)
   })
 })

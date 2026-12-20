@@ -107,6 +107,19 @@ jobs:
             playwright-report/
           if-no-files-found: warn
 
+      - name: 验证筛选会话返回、刷新与清除
+        env:
+          METRICDECK_SMOKE_ARTIFACT_DIR: ${{ runner.temp }}/metricdeck-dashboard-filter-resume
+        run: npm run smoke:dashboard-filter-resume
+
+      - name: 保存筛选会话返回、刷新与清除浏览器证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-filter-resume-smoke-evidence
+          path: ${{ runner.temp }}/metricdeck-dashboard-filter-resume/
+          if-no-files-found: warn
+
       - name: Verify indexed trend comparison in Chromium
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/indexed-trends.spec.ts
 
@@ -158,6 +171,20 @@ jobs:
 
       - name: 验证筛选明细 CSV 下载
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/filtered-csv.spec.ts
+
+      - name: 验证筛选看板与指标详情核对及 CSV 下载交接
+        env:
+          METRICDECK_TEST_PREVIEW: '1'
+          METRICDECK_SMOKE_ARTIFACT_DIR: ${{ runner.temp }}/metricdeck-filtered-detail-handoff
+        run: npm run smoke:filtered-detail-handoff
+
+      - name: 保存筛选明细交接浏览器结果
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: filtered-detail-handoff-smoke-evidence
+          path: ${{ runner.temp }}/metricdeck-filtered-detail-handoff/
+          if-no-files-found: warn
 
       - name: 验证计算指标创建、保存与日期筛选
         run: npm run test:e2e -- e2e/formula-builder.spec.ts

@@ -154,6 +154,10 @@
           <p class="field-hint smoothing-help" data-testid="moving-average-method">
             {{ smoothingDescription }}
           </p>
+          <div class="filter-reset-row">
+            <button class="back-button" type="button" data-testid="csv-clear-filters" aria-describedby="csv-clear-filters-hint" @click="clearFilters">清除筛选</button>
+            <p id="csv-clear-filters-hint" class="field-hint">恢复最近 30 天和全部业务数据，保留数据集、指标、算法和目标配置。</p>
+          </div>
         </section>
 
         <section class="monthly-target-panel" data-testid="monthly-target-panel" aria-labelledby="monthly-target-title">
@@ -176,6 +180,7 @@
             <div v-if="dimensionColumns.length" class="config-field">
               <label for="monthly-target-dimension">业务筛选字段</label>
               <select id="monthly-target-dimension" v-model="businessDimension" data-testid="monthly-target-dimension">
+                <option value="">全部业务数据</option>
                 <option v-for="column in dimensionColumns" :key="column" :value="column">{{ column }}</option>
               </select>
             </div>
@@ -884,6 +889,13 @@ function setFilters(filters: DashboardFilters): void {
   movingAverageWindow.value = filters.smoothingWindow ?? 0
   missingDatePolicy.value = filters.missingDatePolicy ?? 'leave'
   restoreMonthlyTargetFilters(filters.monthlyTarget, filters.dimensionColumn, filters.dimensionValue)
+}
+
+function clearFilters(): void {
+  if (readOnlyShare.value) return
+  period.value = 30
+  businessDimension.value = ''
+  businessValue.value = ''
 }
 
 function restoreMonthlyTargetFilters(
@@ -1873,6 +1885,7 @@ async function handlePresentationChange(active: boolean): Promise<void> {
 .error-message { color: var(--accent-danger, #fb7185); }
 
 .configuration-panel { display: grid; grid-template-columns: minmax(140px, 190px) minmax(120px, 160px) minmax(150px, 180px) minmax(300px, 1fr); align-items: start; gap: 18px; padding: 18px 20px; }
+.filter-reset-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .monthly-target-panel { display: grid; gap: 12px; padding: 18px 20px; }
 .monthly-target-panel .section-heading { margin-bottom: 0; }
 .monthly-target-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); align-items: end; gap: 14px; }

@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App.vue'
 import { cloneScenarioDataset } from '../src/data/presets'
+import { createDashboardView, serializeDashboardView } from '../src/features/dashboard-views/views'
 import type { ScenarioId } from '../src/types/dashboard'
 
 const dateRangeStorageKey = 'metricdeck.derived-date-ranges.v1'
@@ -171,5 +172,153 @@ describe('main dashboard view links', () => {
     expect((wrapper.get('[data-testid="comparison-current-end"]').element as HTMLInputElement).value).toBe('2026-12-01')
     expect((wrapper.get('[data-testid="comparison-previous-start"]').element as HTMLInputElement).value).toBe('2026-10-01')
     expect((wrapper.get('[data-testid="comparison-previous-end"]').element as HTMLInputElement).value).toBe('2026-10-31')
+  })
+})
+
+describe('local CSV analysis routing', () => {
+  it('keeps the editable CSV workspace and its saved filters after refresh without putting business data in the URL', async () => {
+    localStorage.setItem('metricdeck.csv-scorecards.v1', JSON.stringify({
+      version: 1,
+      csvText: [
+        '日期,渠道,销售额',
+        '2026-12-01,线上商城,100',
+        '2026-12-08,线上商城,30',
+        '2026-12-08,门店,200',
+        '2026-12-14,线上商城,40'
+      ].join('\n'),
+      fileName: 'sales.csv',
+      dateColumn: '日期',
+      selectedMeasures: ['销售额'],
+      aggregation: 'sum',
+      period: 7,
+      monthlyTarget: { metricColumn: '销售额', month: '2026-12', dimensionColumn: '渠道', dimensionValue: '线上商城' }
+    }))
+    let wrapper = await mountDashboard(`workspaces/metrics${sharedQuery}#overview`)
+
+    await wrapper.get('[data-testid="csv-scorecards-open"]').trigger('click')
+    await flushPromises()
+
+    expect(window.location.pathname).toBe('/workspaces/metrics')
+    expect(window.location.search).toBe(sharedQuery)
+    expect(window.location.hash).toBe('#csv-scorecards')
+    const csvUrl = window.location.href
+
+    wrapper.unmount()
+    dashboard = undefined
+    wrapper = await mountDashboard(`${window.location.pathname.slice(1)}${window.location.search}${window.location.hash}`)
+    await flushPromises()
+
+    expect(window.location.href).toBe(csvUrl)
+    expect(wrapper.find('[data-testid="dashboard-cockpit"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="csv-file-input"]').exists()).toBe(true)
+    expect((wrapper.get('[data-testid="csv-period"]').element as HTMLSelectElement).value).toBe('7')
+    expect((wrapper.get('[data-testid="monthly-target-dimension"]').element as HTMLSelectElement).value).toBe('渠道')
+    expect((wrapper.get('[data-testid="monthly-target-region"]').element as HTMLSelectElement).value).toBe('线上商城')
+    expect(wrapper.get('[data-testid="csv-kpi-销售额"] .metric-value').text()).toBe('70')
+
+    await wrapper.get('.back-button').trigger('click')
+
+    expect(window.location.pathname).toBe('/workspaces/metrics')
+    expect(window.location.search).toBe(sharedQuery)
+    expect(window.location.hash).toBe('')
+    expect(wrapper.find('[data-testid="csv-dashboard"]').exists()).toBe(false)
+    assertRevenuePerOrder(wrapper, '91.43', '季度收入 640,000 ÷ 季度订单 7,000')
+
+    wrapper.unmount()
+    dashboard = undefined
+    wrapper = await mountDashboard(`workspaces/metrics${sharedQuery}`)
+    expect(wrapper.find('[data-testid="csv-dashboard"]').exists()).toBe(false)
+    assertRevenuePerOrder(wrapper, '91.43', '季度收入 640,000 ÷ 季度订单 7,000')
+  })
+
+  it('follows browser Back and Forward between the main dashboard and the local CSV workspace', async () => {
+    const wrapper = await mountDashboard(sharedQuery)
+    await wrapper.get('[data-testid="csv-scorecards-open"]').trigger('click')
+
+    const backNavigation = new Promise<void>(resolve => window.addEventListener('popstate', () => resolve(), { once: true }))
+    window.history.back()
+    await backNavigation
+    await flushPromises()
+
+    expect(window.location.hash).toBe('')
+    expect(wrapper.find('[data-testid="csv-dashboard"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="dashboard-cockpit"]').exists()).toBe(true)
+
+    const forwardNavigation = new Promise<void>(resolve => window.addEventListener('popstate', () => resolve(), { once: true }))
+    window.history.forward()
+    await forwardNavigation
+    await flushPromises()
+
+    expect(window.location.hash).toBe('#csv-scorecards')
+    expect(wrapper.find('[data-testid="csv-dashboard"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="dashboard-cockpit"]').exists()).toBe(false)
+  })
+
+  it('leaves an unrelated hash intact when the CSV workspace closes', async () => {
+    const wrapper = await mountDashboard(`${sharedQuery}#csv-scorecards`)
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#overview`)
+
+    await wrapper.get('.back-button').trigger('click')
+
+    expect(window.location.search).toBe(sharedQuery)
+    expect(window.location.hash).toBe('#overview')
+    expect(wrapper.find('[data-testid="dashboard-cockpit"]').exists()).toBe(true)
+  })
+
+  it('switches between local CSV workspaces and read-only CSV view links without stale permissions', async () => {
+    const shareHash = serializeDashboardView({
+      view: createDashboardView({
+        name: '只读 CSV 视图',
+        filters: { dateColumn: '日期', selectedMeasures: [], aggregation: 'sum', period: 7 }
+      }),
+      sourceName: 'shared.csv',
+      metrics: []
+    })
+    const wrapper = await mountDashboard(shareHash)
+
+    expect(window.location.hash).toBe(shareHash)
+    expect(wrapper.get('[data-testid="csv-dashboard"] h1').text()).toBe('只读 CSV 视图')
+    expect(wrapper.find('[data-testid="csv-file-input"]').exists()).toBe(false)
+    expect(wrapper.find('.back-button').exists()).toBe(false)
+
+    await navigateToHash('#csv-scorecards')
+
+    expect(wrapper.get('[data-testid="csv-dashboard"] h1').text()).toBe('CSV 指标分析')
+    expect(wrapper.find('[data-testid="csv-file-input"]').exists()).toBe(true)
+    expect(wrapper.find('.back-button').exists()).toBe(true)
+
+    await navigateToHash(shareHash)
+
+    expect(wrapper.get('[data-testid="csv-dashboard"] h1').text()).toBe('只读 CSV 视图')
+    expect(wrapper.find('[data-testid="csv-file-input"]').exists()).toBe(false)
+    expect(wrapper.find('.back-button').exists()).toBe(false)
+
+    await navigateToHash(serializeDashboardView({
+      view: createDashboardView({
+        name: '另一个只读 CSV 视图',
+        filters: { dateColumn: '日期', selectedMeasures: [], aggregation: 'sum', period: 30 }
+      }),
+      sourceName: 'another-shared.csv',
+      metrics: []
+    }))
+
+    expect(wrapper.get('[data-testid="csv-dashboard"] h1').text()).toBe('另一个只读 CSV 视图')
+    expect(wrapper.find('[data-testid="csv-file-input"]').exists()).toBe(false)
+    expect(wrapper.find('.back-button').exists()).toBe(false)
+
+    async function navigateToHash(hash: string): Promise<void> {
+      const navigation = new Promise<void>(resolve => window.addEventListener('hashchange', () => resolve(), { once: true }))
+      window.location.hash = hash
+      await navigation
+      await flushPromises()
+    }
+  })
+
+  it('keeps dashboard share links separate from CSV analysis routes', async () => {
+    const wrapper = await mountDashboard('#dashboard-share=')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="dashboard-share-unavailable"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="csv-dashboard"]').exists()).toBe(false)
   })
 })
