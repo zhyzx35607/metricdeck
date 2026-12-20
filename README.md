@@ -45,7 +45,9 @@ npm run dev
 npm run smoke:first-dashboard
 ```
 
-此烟测会启动真实 Vite 开发服务器，并通过隔离的 Playwright Chromium 从首页执行 CSV 导入、默认指标核对和周期切换；需先安装项目依赖及 Playwright Chromium（例如 `npx playwright install chromium`）。断言包括实际指标值、SVG 折线及原始数据点，并检查浏览器错误和外部网络请求。两张全页截图只使用仓库合成样例数据，默认保存在系统临时目录；如需指定保存位置，可设置 `METRICDECK_SMOKE_ARTIFACT_DIR`。CI 会保存烟测截图和浏览器结果。
+此烟测会启动真实 Vite 开发服务器，并通过隔离的 Playwright Chromium 从首页执行 CSV 导入、默认指标核对和周期切换；需先安装项目依赖及 Playwright Chromium（例如 `npx playwright install chromium`）。断言包括实际指标值、SVG 折线及原始数据点，并检查浏览器错误和外部网络请求。两张全页截图只使用仓库合成样例数据，默认保存在系统临时目录；如需指定保存位置，可设置 `METRICDECK_SMOKE_ARTIFACT_DIR`。CI 会保存烟测截图、浏览器结果和进程结果。
+
+同一产物目录下的 `first-dashboard-process-result.json` 记录退出状态、信号及端口/进程组释放检查；烟测 runner 收到 `SIGINT` 或 `SIGTERM` 后，会尝试终止 Playwright（非 Windows 平台同时清理其进程组），检查清理结果并以非零状态退出，清理失败也不会报告通过。
 
 ## 导出 PDF 报告
 

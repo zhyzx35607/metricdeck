@@ -1,19 +1,33 @@
 import { test, expect } from '@playwright/test'
+import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 test('imports the local sample on the home path and updates a real scorecard chart', async ({ page, baseURL }) => {
   const browserErrors: string[] = []
   const externalRequests: string[] = []
+  const browserResult = { consoleErrors: 0, pageErrors: 0, http5xx: 0, externalRequests: 0 }
   const applicationOrigin = new URL(baseURL!).origin
-  page.on('pageerror', error => browserErrors.push(error.message))
+  page.on('pageerror', error => {
+    browserResult.pageErrors += 1
+    browserErrors.push(error.message)
+  })
   page.on('console', message => {
-    if (message.type() === 'error') browserErrors.push(message.text())
+    if (message.type() === 'error') {
+      browserResult.consoleErrors += 1
+      browserErrors.push(message.text())
+    }
   })
   page.on('response', response => {
-    if (response.status() >= 500) browserErrors.push(`HTTP ${response.status()}`)
+    if (response.status() >= 500) {
+      browserResult.http5xx += 1
+      browserErrors.push(`HTTP ${response.status()}`)
+    }
   })
   page.on('request', request => {
-    if (new URL(request.url()).origin !== applicationOrigin) externalRequests.push(request.url())
+    if (new URL(request.url()).origin !== applicationOrigin) {
+      browserResult.externalRequests += 1
+      externalRequests.push(request.url())
+    }
   })
 
   await page.goto('/')
@@ -52,6 +66,7 @@ test('imports the local sample on the home path and updates a real scorecard cha
   expect(points.reduce((total, point) => total + point.value, 0)).toBeCloseTo(6794.4, 6)
   if (artifactDirectory) {
     await page.screenshot({ path: resolve(artifactDirectory, 'first-dashboard-filtered-7-days.png'), fullPage: true })
+    await writeFile(resolve(artifactDirectory, 'first-dashboard-browser-result.json'), `${JSON.stringify(browserResult, null, 2)}\n`)
   }
 
   expect(browserErrors).toEqual([])
