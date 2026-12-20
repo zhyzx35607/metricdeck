@@ -1,0 +1,15 @@
+STEP=Validate pull request head SHA
+START_UTC=2026-12-20T05:25:06.825014+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+set -euo pipefail
+if [[ ! "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "::error::Pull request head SHA is missing or invalid"
+  exit 1
+fi
+
+COMMAND_END
+
+
+END_UTC=2026-12-20T05:25:06.830561+00:00
+EXIT_CODE=0

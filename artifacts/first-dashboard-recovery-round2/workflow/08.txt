@@ -1,0 +1,31 @@
+STEP=验证首页首次导入本地 CSV 与指标筛选
+START_UTC=2026-12-20T05:29:45.996247+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+npm run smoke:first-dashboard
+COMMAND_END
+
+
+> metricdeck@2.0.0 smoke:first-dashboard
+> node scripts/smoke-first-dashboard.mjs
+
+[首次看板烟测] 启动真实 Vite dev 应用，端口 40581。
+[首次看板烟测] 脱敏截图目录：/data/factory-workspaces/auto-20261220-metricdeck-first-dashboard-recovery/artifacts/first-dashboard-recovery-round2
+[WebServer] (node:156766) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:156941) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[首次看板烟测] 210 行；默认30天 monthly_revenue 求和=28,393；切换7天=6,794.4；真实 SVG 路径与7个原始点已断言。
+[首次看板烟测] console.error、pageerror、HTTP 5xx、外部请求均为0；截图仅含仓库合成样例。
+  ✓  1 e2e/first-dashboard.spec.ts:4:1 › imports the local sample on the home path and updates a real scorecard chart (14.5s)
+
+  1 passed (20.8s)
+[首次看板烟测] PASS；实际首页导入、指标计算、周期切换与图表断言全部通过。
+[首次看板烟测] 截图：/data/factory-workspaces/auto-20261220-metricdeck-first-dashboard-recovery/artifacts/first-dashboard-recovery-round2/first-dashboard-default-30-days.png
+[首次看板烟测] 截图：/data/factory-workspaces/auto-20261220-metricdeck-first-dashboard-recovery/artifacts/first-dashboard-recovery-round2/first-dashboard-filtered-7-days.png
+
+END_UTC=2026-12-20T05:30:11.823800+00:00
+EXIT_CODE=0

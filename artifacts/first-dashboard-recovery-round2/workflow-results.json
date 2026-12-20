@@ -1,0 +1,263 @@
+{
+  "baseline_head": "447f17a8a711a12aa2c338397f9cdb4370acd715",
+  "workflow_sha256": "15721f320fb9b94b1a0f130cd713fde56df83a5c4f57c454b51d7fc34677540c",
+  "local_runner_temp": "/tmp",
+  "results": [
+    {
+      "number": 1,
+      "name": "Validate pull request head SHA",
+      "command": "set -euo pipefail\nif [[ ! \"$PR_HEAD_SHA\" =~ ^[0-9a-f]{40}$ ]]; then\n  echo \"::error::Pull request head SHA is missing or invalid\"\n  exit 1\nfi\n",
+      "exit_code": 0,
+      "seconds": 0.01,
+      "log": "workflow/01.txt"
+    },
+    {
+      "number": 2,
+      "name": "Verify checked-out revision",
+      "command": "set -euo pipefail\nactual_sha=\"$(git rev-parse HEAD)\"\nif [[ \"$actual_sha\" != \"$EXPECTED_SHA\" ]]; then\n  echo \"::error::Expected checkout $EXPECTED_SHA, got $actual_sha\"\n  exit 1\nfi\n",
+      "exit_code": 0,
+      "seconds": 0.06,
+      "log": "workflow/02.txt"
+    },
+    {
+      "number": 3,
+      "name": "Install dependencies",
+      "command": "npm ci",
+      "exit_code": 0,
+      "seconds": 56.43,
+      "log": "workflow/03.txt"
+    },
+    {
+      "number": 4,
+      "name": "Run unit tests",
+      "command": "npm test",
+      "exit_code": 0,
+      "seconds": 80.77,
+      "log": "workflow/04.txt"
+    },
+    {
+      "number": 5,
+      "name": "Lint source and tests",
+      "command": "npm run lint",
+      "exit_code": 0,
+      "seconds": 89.1,
+      "log": "workflow/05.txt"
+    },
+    {
+      "number": 6,
+      "name": "Typecheck & build production bundle",
+      "command": "npm run build",
+      "exit_code": 0,
+      "seconds": 26.82,
+      "log": "workflow/06.txt"
+    },
+    {
+      "number": 7,
+      "name": "Install Chromium and PDF smoke dependencies",
+      "command": "sudo apt-get update\nsudo apt-get install -y poppler-utils xvfb xauth\nnpx playwright install --with-deps chromium\n",
+      "exit_code": 0,
+      "seconds": 25.97,
+      "log": "workflow/07.txt"
+    },
+    {
+      "number": 8,
+      "name": "验证首页首次导入本地 CSV 与指标筛选",
+      "command": "npm run smoke:first-dashboard",
+      "exit_code": 0,
+      "seconds": 25.83,
+      "log": "workflow/08.txt"
+    },
+    {
+      "number": 9,
+      "name": "验证分享链接与筛选视图恢复",
+      "command": "node scripts/smoke_shareable_dashboard_view.mjs",
+      "exit_code": 0,
+      "seconds": 52.09,
+      "log": "workflow/09.txt"
+    },
+    {
+      "number": 10,
+      "name": "验证本地指标快照保存与对比",
+      "command": "METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-local-snapshot.spec.ts --workers=1",
+      "exit_code": 0,
+      "seconds": 22.69,
+      "log": "workflow/10.txt"
+    },
+    {
+      "number": 11,
+      "name": "验证真实看板快照端到端烟测",
+      "command": "node scripts/smoke_dashboard_snapshot.mjs",
+      "exit_code": 0,
+      "seconds": 13.77,
+      "log": "workflow/11.txt"
+    },
+    {
+      "number": 12,
+      "name": "Verify dashboard chart image export in Chromium",
+      "command": "METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-chart-image-export.spec.ts",
+      "exit_code": 0,
+      "seconds": 12.16,
+      "log": "workflow/12.txt"
+    },
+    {
+      "number": 13,
+      "name": "Verify dashboard display mode in Chromium",
+      "command": "METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-display-mode.spec.ts",
+      "exit_code": 0,
+      "seconds": 23.63,
+      "log": "workflow/13.txt"
+    },
+    {
+      "number": 14,
+      "name": "验证仪表盘筛选预设创建、切换与重载",
+      "command": "METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-filter-presets.spec.ts",
+      "exit_code": 0,
+      "seconds": 18.32,
+      "log": "workflow/14.txt"
+    },
+    {
+      "number": 15,
+      "name": "Verify indexed trend comparison in Chromium",
+      "command": "METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/indexed-trends.spec.ts",
+      "exit_code": 0,
+      "seconds": 15.21,
+      "log": "workflow/15.txt"
+    },
+    {
+      "number": 16,
+      "name": "验证仪表盘逐卡演示与自动轮播",
+      "command": "METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-present-mode.spec.ts",
+      "exit_code": 0,
+      "seconds": 38.09,
+      "log": "workflow/16.txt"
+    },
+    {
+      "number": 17,
+      "name": "验证演示后的会议备注保存与历史回看",
+      "command": "METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-notes.spec.ts",
+      "exit_code": 0,
+      "seconds": 16.33,
+      "log": "workflow/17.txt"
+    },
+    {
+      "number": 18,
+      "name": "验证两个仪表盘趋势比较与日期范围切换",
+      "command": "METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-comparison.spec.ts",
+      "exit_code": 0,
+      "seconds": 22.35,
+      "log": "workflow/18.txt"
+    },
+    {
+      "number": 19,
+      "name": "验证周期比较样例、即时刷新与空数据提示",
+      "command": "METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/period-comparison.spec.ts",
+      "exit_code": 0,
+      "seconds": 44.01,
+      "log": "workflow/19.txt"
+    },
+    {
+      "number": 20,
+      "name": "验证指标详情自选周期比较",
+      "command": "METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts",
+      "exit_code": 0,
+      "seconds": 36.51,
+      "log": "workflow/20.txt"
+    },
+    {
+      "number": 21,
+      "name": "Verify business event annotations in Chromium",
+      "command": "npm run test:e2e:business-events",
+      "exit_code": 0,
+      "seconds": 61.41,
+      "log": "workflow/21.txt"
+    },
+    {
+      "number": 22,
+      "name": "Verify dashboard trend event annotations in Chromium",
+      "command": "npm run test:e2e:dashboard-business-events",
+      "exit_code": 0,
+      "seconds": 37.0,
+      "log": "workflow/22.txt"
+    },
+    {
+      "number": 23,
+      "name": "验证指标上下限与异常趋势",
+      "command": "npm run test:e2e -- e2e/metric-alerts.spec.ts --workers=1",
+      "exit_code": 0,
+      "seconds": 78.0,
+      "log": "workflow/23.txt"
+    },
+    {
+      "number": 24,
+      "name": "验证真实看板阈值保存与筛选高亮",
+      "command": "node scripts/smoke_dashboard_threshold_highlights.mjs",
+      "exit_code": 0,
+      "seconds": 26.98,
+      "log": "workflow/24.txt"
+    },
+    {
+      "number": 25,
+      "name": "验证目标线设置、真实 CSV、保存恢复与图片导出",
+      "command": "METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/chart-goal-lines.spec.ts e2e/csv-metric-targets.spec.ts --workers=1",
+      "exit_code": 0,
+      "seconds": 93.98,
+      "log": "workflow/25.txt"
+    },
+    {
+      "number": 26,
+      "name": "验证周/月指标目标保存、恢复与仪表盘展示",
+      "command": "METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-goals.spec.ts",
+      "exit_code": 0,
+      "seconds": 29.62,
+      "log": "workflow/26.txt"
+    },
+    {
+      "number": 27,
+      "name": "验证当前看板筛选结果 CSV 下载",
+      "command": "METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-csv-export.spec.ts --workers=1",
+      "exit_code": 0,
+      "seconds": 27.22,
+      "log": "workflow/27.txt"
+    },
+    {
+      "number": 28,
+      "name": "验证筛选明细 CSV 下载",
+      "command": "METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/filtered-csv.spec.ts",
+      "exit_code": 0,
+      "seconds": 19.3,
+      "log": "workflow/28.txt"
+    },
+    {
+      "number": 29,
+      "name": "验证计算指标创建、保存与日期筛选",
+      "command": "npm run test:e2e -- e2e/formula-builder.spec.ts",
+      "exit_code": 0,
+      "seconds": 44.76,
+      "log": "workflow/29.txt"
+    },
+    {
+      "number": 30,
+      "name": "Verify dashboard PDF export in Chromium",
+      "command": "npm run test:e2e -- e2e/dashboard-pdf-export.spec.ts",
+      "exit_code": 0,
+      "seconds": 56.41,
+      "log": "workflow/30.txt"
+    },
+    {
+      "number": 31,
+      "name": "验证真实页面原生另存为 PDF 与图表渲染",
+      "command": "node scripts/smoke_pdf_export_recovery.mjs",
+      "exit_code": 0,
+      "seconds": 108.69,
+      "log": "workflow/31.txt"
+    },
+    {
+      "number": 32,
+      "name": "验证只读仪表盘分享、复制与撤销",
+      "command": "npm run test:e2e -- e2e/dashboard-share-snapshot.spec.ts",
+      "exit_code": 0,
+      "seconds": 103.79,
+      "log": "workflow/32.txt"
+    }
+  ]
+}

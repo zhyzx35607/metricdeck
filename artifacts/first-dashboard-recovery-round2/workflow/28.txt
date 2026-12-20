@@ -1,0 +1,27 @@
+STEP=验证筛选明细 CSV 下载
+START_UTC=2026-12-20T05:41:21.239192+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/filtered-csv.spec.ts
+COMMAND_END
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/filtered-csv.spec.ts
+
+[WebServer] (node:196777) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 2 tests using 2 workers
+
+(node:196837) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:196843) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/filtered-csv.spec.ts:17:1 › 按最近 7 天和渠道筛选销售记录，下载并核对明细 CSV (6.1s)
+  ✓  2 e2e/filtered-csv.spec.ts:57:1 › 指标详情时间序列 CSV 按本期导出样例观测 (11.5s)
+
+  2 passed (16.7s)
+
+END_UTC=2026-12-20T05:41:40.543576+00:00
+EXIT_CODE=0

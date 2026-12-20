@@ -1,0 +1,26 @@
+STEP=验证目标线设置、真实 CSV、保存恢复与图片导出
+START_UTC=2026-12-20T05:38:50.412918+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/chart-goal-lines.spec.ts e2e/csv-metric-targets.spec.ts --workers=1
+COMMAND_END
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/chart-goal-lines.spec.ts e2e/csv-metric-targets.spec.ts --workers=1
+
+[WebServer] (node:188518) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 3 tests using 1 worker
+
+(node:188676) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/chart-goal-lines.spec.ts:5:1 › 命名趋势目标线显示达标差距、刷新恢复并导出图片 (36.0s)
+  ✓  2 e2e/csv-metric-targets.spec.ts:60:1 › 真实 CSV 的目标设置、保存刷新与折线/柱状图 PNG 保持一致 (30.5s)
+  ✓  3 e2e/csv-metric-targets.spec.ts:124:1 › 零目标使用最新有效值，当前范围暂无数据时保留目标线 (12.4s)
+
+  3 passed (1.5m)
+
+END_UTC=2026-12-20T05:40:24.389776+00:00
+EXIT_CODE=0

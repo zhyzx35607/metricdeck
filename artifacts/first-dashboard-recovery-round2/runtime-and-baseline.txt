@@ -1,0 +1,23 @@
+UTC=2026-12-20T05:28:05Z
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+NODE=v22.23.1
+NPM=10.9.8
+OS=Linux 6.8.0-155-generic
+
+BASELINE_SCRIPT_TRACKING
+
+BASELINE_PACKAGE_COMMAND
+    "smoke:first-dashboard": "node scripts/smoke-first-dashboard.mjs"
+
+BASELINE_CHANGE_SCOPE
+447f17a feat(continuous_business_upgrades): 修通首次启动到首张指标看板的默认使用路径
+ README.md    | 13 +++++++++++++
+ package.json |  3 ++-
+ 2 files changed, 15 insertions(+), 1 deletion(-)
+
+SYNTHETIC_SAMPLE_SHA256
+3f6dce69f48ca8d7acc55b17116170ad8016b73ce0f771fe50f5a20d3641c391  public/examples/subscription-metrics.csv
+
+SCREENSHOT_IDENTITY
+default screenshot: baseline and repaired smoke are byte-identical
+filtered screenshot: baseline and repaired smoke are byte-identical

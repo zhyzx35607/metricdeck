@@ -1,0 +1,24 @@
+STEP=验证本地指标快照保存与对比
+START_UTC=2026-12-20T05:31:03.920842+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-local-snapshot.spec.ts --workers=1
+COMMAND_END
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-local-snapshot.spec.ts --workers=1
+
+[WebServer] (node:163172) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:163263) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-local-snapshot.spec.ts:4:1 › 本地快照跨刷新保留真实指标，并比较后续变化 (15.0s)
+
+  1 passed (19.5s)
+
+END_UTC=2026-12-20T05:31:26.606219+00:00
+EXIT_CODE=0

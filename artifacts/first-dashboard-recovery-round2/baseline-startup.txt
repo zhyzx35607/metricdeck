@@ -1,0 +1,21 @@
+UTC=2026-12-20T05:32:11.800Z
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+未修改应用源码；本轮变更仅为 smoke、E2E、CI 和文档。
+COMMAND=npm run dev -- --host 127.0.0.1 --port 38437 --strictPort
+
+
+> metricdeck@2.0.0 dev
+> vite --host 127.0.0.1 --port 38437 --strictPort
+
+
+  VITE v6.4.6  ready in 1285 ms
+
+  ➜  Local:   http://127.0.0.1:38437/
+
+首页 HTTP=200；实际 Vite HTML 包含 #app。
+本地样例 HTTP=200；CSV=210 行。
+STARTUP_EXIT_CODE=0
+CLEANUP=仅停止本次自启的应用进程组
+5:32:14 AM [vite] Pre-transform error: The service is no longer running
+  Plugin: vite:esbuild
+  File: /data/factory-workspaces/auto-20261220-metricdeck-first-dashboard-recovery/src/main.ts

@@ -1,0 +1,7 @@
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+WORKFLOWS=.github/workflows/ci.yml（唯一 .yml）
+BASELINE_RUN_BLOCKS=31
+CURRENT_RUN_BLOCKS=32
+全部既有步骤逐项相同且顺序保留；新增首次看板 smoke 和 always artifact 上传。
+全部既有命令原文不变；deploy-pages 原文不变；无 continue-on-error。
+EXIT_CODE=0

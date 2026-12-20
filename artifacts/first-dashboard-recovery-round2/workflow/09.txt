@@ -1,0 +1,15 @@
+STEP=验证分享链接与筛选视图恢复
+START_UTC=2026-12-20T05:30:11.825891+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+node scripts/smoke_shareable_dashboard_view.mjs
+COMMAND_END
+
+[smoke] Vite started: pid=158920 port=46693
+[smoke] Shareable dashboard view passed: clipboard URL restores scenario, date range, and focused metric despite conflicting local state; invalid and duplicate query parameters fall back safely.
+[smoke] Source page state/storage remained unchanged; browser console/page errors and HTTP 5xx: none.
+[smoke] Vite exit: code=143 signal=null
+[smoke] Vite stopped: code=143 signal=null
+
+END_UTC=2026-12-20T05:31:03.918651+00:00
+EXIT_CODE=0

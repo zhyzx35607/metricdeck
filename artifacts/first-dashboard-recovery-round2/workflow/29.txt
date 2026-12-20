@@ -1,0 +1,24 @@
+STEP=验证计算指标创建、保存与日期筛选
+START_UTC=2026-12-20T05:41:40.544775+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+npm run test:e2e -- e2e/formula-builder.spec.ts
+COMMAND_END
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/formula-builder.spec.ts
+
+[WebServer] (node:197861) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:197933) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/formula-builder.spec.ts:3:1 › creates, previews, saves, places, and reloads a derived revenue metric (35.2s)
+
+  1 passed (42.1s)
+
+END_UTC=2026-12-20T05:42:25.301309+00:00
+EXIT_CODE=0

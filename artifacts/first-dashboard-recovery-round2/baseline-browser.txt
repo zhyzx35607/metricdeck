@@ -1,0 +1,8 @@
+UTC: 2026-12-20T05:12:43.002Z
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+SERVER_COMMAND=npm run dev -- --host 127.0.0.1 --port 47138 --strictPort
+首页 HTTP 200；隔离浏览器，无预填 localStorage、网络 mock 或后端服务。
+导入 210 行；date / monthly_revenue / sum；默认30天 KPI=28,393，真实 SVG 路径30个点。
+切换7天 KPI=6,794.4；图表路径变化；7个真实点，2025-07-23..2025-07-29，原始值合计6,794.4。
+浏览器 console.error / pageerror / HTTP5xx：0；外部网络请求：0。
+截图仅包含仓库合成样例，无真实用户数据。BASELINE_BROWSER_EXIT_CODE=0

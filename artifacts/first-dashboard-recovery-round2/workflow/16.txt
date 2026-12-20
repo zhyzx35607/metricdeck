@@ -1,0 +1,27 @@
+STEP=验证仪表盘逐卡演示与自动轮播
+START_UTC=2026-12-20T05:32:49.706864+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-present-mode.spec.ts
+COMMAND_END
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-present-mode.spec.ts
+
+[WebServer] (node:168440) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 2 tests using 2 workers
+
+(node:168747) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:168738) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 e2e/dashboard-present-mode.spec.ts:104:1 › 逐卡演示保留趋势图注释、业务事件和阈值异常 (8.6s)
+  ✓  1 e2e/dashboard-present-mode.spec.ts:4:1 › 主仪表盘逐卡演示保留筛选，全屏浏览并退出恢复编辑状态 (26.9s)
+
+  2 passed (35.8s)
+
+END_UTC=2026-12-20T05:33:27.800850+00:00
+EXIT_CODE=0

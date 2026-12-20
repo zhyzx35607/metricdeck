@@ -1,0 +1,15 @@
+STEP=验证真实看板快照端到端烟测
+START_UTC=2026-12-20T05:31:26.607440+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+node scripts/smoke_dashboard_snapshot.mjs
+COMMAND_END
+
+[smoke] Vite started: pid=164020 port=39573
+[smoke] Dashboard snapshots passed: formula metric saved for October and December ranges, with 720,000 current, 280,000 previous, +440,000 delta, and increased status.
+[smoke] Browser console/page errors and HTTP 5xx: none.
+[smoke] Vite exit: code=143 signal=null
+[smoke] Vite stopped: code=143 signal=null
+
+END_UTC=2026-12-20T05:31:40.372736+00:00
+EXIT_CODE=0

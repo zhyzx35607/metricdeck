@@ -66,6 +66,19 @@ jobs:
           sudo apt-get install -y poppler-utils xvfb xauth
           npx playwright install --with-deps chromium
 
+      - name: 验证首页首次导入本地 CSV 与指标筛选
+        env:
+          METRICDECK_SMOKE_ARTIFACT_DIR: ${{ runner.temp }}/metricdeck-first-dashboard
+        run: npm run smoke:first-dashboard
+
+      - name: 保存首次指标看板脱敏截图与浏览器结果
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-dashboard-smoke-evidence
+          path: ${{ runner.temp }}/metricdeck-first-dashboard/
+          if-no-files-found: warn
+
       - name: 验证分享链接与筛选视图恢复
         run: node scripts/smoke_shareable_dashboard_view.mjs
 

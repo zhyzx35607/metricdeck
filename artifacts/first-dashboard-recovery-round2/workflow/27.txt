@@ -1,0 +1,25 @@
+STEP=验证当前看板筛选结果 CSV 下载
+START_UTC=2026-12-20T05:40:54.015632+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-csv-export.spec.ts --workers=1
+COMMAND_END
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-csv-export.spec.ts --workers=1
+
+[WebServer] (node:194969) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 2 tests using 1 worker
+
+(node:195028) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-csv-export.spec.ts:18:1 › dashboard-csv-export downloads current filtered KPI and derived observations (14.1s)
+  ✓  2 e2e/dashboard-csv-export.spec.ts:165:1 › dashboard-csv-export restores a shared filtered view before its first export (4.7s)
+
+  2 passed (23.9s)
+
+END_UTC=2026-12-20T05:41:21.237931+00:00
+EXIT_CODE=0

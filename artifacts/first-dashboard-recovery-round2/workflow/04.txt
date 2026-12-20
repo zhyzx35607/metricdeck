@@ -1,0 +1,93 @@
+STEP=Run unit tests
+START_UTC=2026-12-20T05:26:03.320121+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+npm test
+COMMAND_END
+
+
+> metricdeck@2.0.0 test
+> vitest run
+
+
+ RUN  v2.1.9 /data/factory-workspaces/auto-20261220-metricdeck-first-dashboard-recovery
+
+ ✓ tests/period-comparison-metric-comparison.spec.ts (25 tests) 376ms
+ ✓ tests/metric-goals.spec.ts (15 tests) 584ms
+ ✓ tests/period-comparison-calculations.spec.ts (10 tests) 137ms
+ ✓ tests/dashboard-views.spec.ts (9 tests) 761ms
+ ✓ tests/dashboard-period-comparison.spec.ts (12 tests) 3041ms
+   ✓ 看板周期对比 > 完整自然月默认对比前一自然月 833ms
+   ✓ 看板周期对比 > 无日期观测时明确说明原因，不使用指标卡汇总值替代 337ms
+   ✓ 看板周期对比 > 无效周期显示提示，修正后恢复自动上期及比较值 761ms
+ ✓ tests/dashboard-sharing.spec.ts (8 tests) 329ms
+ ✓ tests/chart-goal-lines.spec.ts (7 tests) 1007ms
+   ✓ 趋势图目标线进度 > 指标卡展示最新有效趋势值、差额、零目标与暂无数据 340ms
+   ✓ 趋势图目标线进度 > 表单保存命名目标并在 SVG、零目标提示和无数据状态中使用 579ms
+ ✓ tests/period-comparison-component.spec.ts (7 tests) 3204ms
+   ✓ 周期比较状态提示 > 区分仅本期有值与两期均无值 836ms
+   ✓ 周期比较状态提示 > 对照期实际为零时说明变化百分比不适用 567ms
+   ✓ 周期比较变化来源 > 支持从分组变化进入筛选明细并返回 501ms
+   ✓ 周期比较变化来源 > changing the dimension preserves the selected ranges and measure 569ms
+ ✓ tests/metric-goal-panel.spec.ts (6 tests) 1292ms
+   ✓ 指标目标设置面板 > 尚未设置目标时明确标记建议值为待保存预览 583ms
+   ✓ 指标目标设置面板 > 拒绝空值和非有限目标值 302ms
+ ✓ tests/monthly-target-export.spec.ts (6 tests) 298ms
+ ✓ tests/studio-model.spec.ts (33 tests) 1068ms
+ ✓ tests/formula-builder.spec.ts (7 tests) 263ms
+ ✓ tests/indexed-trends.spec.ts (3 tests) 29ms
+ ✓ tests/csv-scorecards.spec.ts (6 tests) 2953ms
+   ✓ 筛选明细 CSV 下载 > 按记分卡的地区和最近 7 天范围保留逐行明细，正确转义中文、逗号、引号和空值 1831ms
+   ✓ 筛选明细 CSV 下载 > 筛选后没有有效日期时提示用户且不触发下载 962ms
+ ✓ tests/business-event-annotations.spec.ts (5 tests) 89ms
+ ✓ tests/period-comparison-export.spec.ts (6 tests) 23ms
+ ✓ tests/components.spec.ts (9 tests) 3621ms
+   ✓ MetricDeck visualization components > updates the scorecard, chart region, and transition explanation when a threshold changes 2293ms
+ ✓ tests/dashboard-snapshot.spec.ts (4 tests) 15ms
+ ✓ tests/dashboard-filter-presets.spec.ts (3 tests) 19ms
+ ✓ tests/dashboard-snapshot-history.spec.ts (2 tests) 116ms
+ ✓ tests/geometry.spec.ts (11 tests) 85ms
+ ✓ tests/advanced-components.spec.ts (7 tests) 1336ms
+   ✓ native chart interactions > replaces and removes cards and restores them through undo and redo 631ms
+ ✓ tests/advanced-geometry.spec.ts (30 tests) 106ms
+ ✓ tests/telemetry.spec.ts (10 tests) 135ms
+ ✓ tests/metric-detail-csv.spec.ts (11 tests) 81ms
+ ✓ tests/validator.spec.ts (6 tests) 421ms
+   ✓ Dashboard JSON Schema validator & presets > preserves threshold bounds and legacy alert rules when restoring saved JSON 371ms
+ ✓ tests/trend-smoothing.spec.ts (3 tests) 171ms
+ ✓ tests/metric-targets.spec.ts (4 tests) 208ms
+ ✓ tests/segment-change-calculations.spec.ts (2 tests) 89ms
+ ✓ tests/monthly-target.spec.ts (4 tests) 317ms
+ ✓ tests/dashboard-view-links.spec.ts (13 tests) 23374ms
+   ✓ main dashboard view links > applies shared filters before the first dashboard render 3205ms
+   ✓ main dashboard view links > restores scenario, dates, and focused metric over persisted state and after remount 4837ms
+   ✓ main dashboard view links > clears omitted filters when restoring over a saved smart-campus dashboard 1281ms
+   ✓ main dashboard view links > clears omitted filters when restoring over a saved revenue-example dashboard 1009ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=unknown 703ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&scenario=smart-campus 1063ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&startDate=2026-02-30 1033ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&startDate=2026-10-31&startDate=2026-11-01 1781ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&startDate=2026-12-01&endDate=2026-10-01 2304ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&focusedTrendMetricId=unknown 1599ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&focusedTrendMetricId=metric-visitors&focusedTrendMetricId=metric-visitors 1911ms
+   ✓ main dashboard view links > copies only the current view filters and omits filters after they are cleared 1282ms
+   ✓ main dashboard view links > restores a shared metric comparison over persisted date ranges 1184ms
+ ✓ tests/snapshot.spec.ts (3 tests) 482ms
+   ✓ stage snapshots > serializes SVG marks and titles in design-space dimensions and omits editor controls 400ms
+ ✓ tests/scale.spec.ts (6 tests) 14ms
+ ✓ tests/metric-alerts-thresholds.spec.ts (3 tests) 210ms
+ ✓ tests/pivot-table.spec.ts (3 tests) 189ms
+ ✓ tests/dashboard-notes.spec.ts (1 test) 13ms
+ ✓ tests/chart-drilldown.spec.ts (1 test) 598ms
+   ✓ 趋势图数据点钻取 > 点击、按 Enter 或 Space 打开数据点并原样 emit 趋势数据 596ms
+ ✓ tests/metric-alerts-annotations.spec.ts (1 test) 379ms
+ ✓ tests/schema-goal-line.spec.ts (1 test) 72ms
+
+ Test Files  39 passed (39)
+      Tests  303 passed (303)
+   Start at  05:26:06
+   Duration  76.61s (transform 65.56s, setup 0ms, collect 159.70s, tests 47.51s, environment 177.83s, prepare 34.49s)
+
+
+END_UTC=2026-12-20T05:27:24.090119+00:00
+EXIT_CODE=0
