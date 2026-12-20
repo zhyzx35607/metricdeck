@@ -1,0 +1,89 @@
+{
+  "head_sha": "d9e48f880483dec5c2bc58de6b4fe3dcef31c339",
+  "workflow_sha256": "15721f320fb9b94b1a0f130cd713fde56df83a5c4f57c454b51d7fc34677540c",
+  "source": ".github/workflows/ci.yml run blocks in source order; commands reused only after SHA-256 equality with workflow source",
+  "local_runner_temp": "/tmp",
+  "results": [
+    {
+      "number": 1,
+      "name": "Validate pull request head SHA",
+      "command": "set -euo pipefail\nif [[ ! \"$PR_HEAD_SHA\" =~ ^[0-9a-f]{40}$ ]]; then\n  echo \"::error::Pull request head SHA is missing or invalid\"\n  exit 1\nfi\n",
+      "exit_code": 0,
+      "signal": null,
+      "seconds": 0.01,
+      "log": "workflow/01.log"
+    },
+    {
+      "number": 2,
+      "name": "Verify checked-out revision",
+      "command": "set -euo pipefail\nactual_sha=\"$(git rev-parse HEAD)\"\nif [[ \"$actual_sha\" != \"$EXPECTED_SHA\" ]]; then\n  echo \"::error::Expected checkout $EXPECTED_SHA, got $actual_sha\"\n  exit 1\nfi\n",
+      "exit_code": 0,
+      "signal": null,
+      "seconds": 0.08,
+      "log": "workflow/02.log"
+    },
+    {
+      "number": 3,
+      "name": "Install dependencies",
+      "command": "npm ci",
+      "exit_code": 0,
+      "signal": null,
+      "seconds": 71.53,
+      "log": "workflow/03.log"
+    },
+    {
+      "number": 4,
+      "name": "Run unit tests",
+      "command": "npm test",
+      "exit_code": 0,
+      "signal": null,
+      "seconds": 109.8,
+      "log": "workflow/04.log"
+    },
+    {
+      "number": 5,
+      "name": "Lint source and tests",
+      "command": "npm run lint",
+      "exit_code": 0,
+      "signal": null,
+      "seconds": 63.28,
+      "log": "workflow/05.log"
+    },
+    {
+      "number": 6,
+      "name": "Typecheck & build production bundle",
+      "command": "npm run build",
+      "exit_code": 0,
+      "signal": null,
+      "seconds": 64.23,
+      "log": "workflow/06.log"
+    },
+    {
+      "number": 7,
+      "name": "Install Chromium and PDF smoke dependencies",
+      "command": "sudo apt-get update\nsudo apt-get install -y poppler-utils xvfb xauth\nnpx playwright install --with-deps chromium\n",
+      "exit_code": 0,
+      "signal": null,
+      "seconds": 56.88,
+      "log": "workflow/07.log"
+    },
+    {
+      "number": 8,
+      "name": "验证首页首次导入本地 CSV 与指标筛选",
+      "command": "npm run smoke:first-dashboard",
+      "exit_code": 0,
+      "signal": null,
+      "seconds": 45.82,
+      "log": "workflow/08.log"
+    },
+    {
+      "number": 9,
+      "name": "验证分享链接与筛选视图恢复",
+      "command": "node scripts/smoke_shareable_dashboard_view.mjs",
+      "exit_code": 0,
+      "signal": null,
+      "seconds": 91.76,
+      "log": "workflow/09.log"
+    }
+  ]
+}

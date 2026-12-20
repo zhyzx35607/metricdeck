@@ -1,0 +1,8 @@
+dashboard ascending rows=7; date range=2026-10-01..2026-10-31; sorted ASC=PASS
+dashboard descending rows=7; sorted DESC=PASS; data multiset matches ASC=PASS
+share-restored rows=7; exact row/order equality with ASC=PASS
+special-text rows=4; Chinese/comma/quote/embedded-newline parsed=PASS; formula neutralization=PASS
+embedded-newline roundtrip='\'=SUM(1,2)，中文逗号, "引号"\n换行'
+metric-detail October records=2; independently summed value=280000
+metric-detail November records=1; independently summed value=640000
+zero-result download=blocked by browser assertions (disabled button/no download); see zero-result screenshots and E2E log

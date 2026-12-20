@@ -1,13 +1,16 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp } from 'node:fs/promises'
+import { mkdir, mkdtemp } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const workspace = fileURLToPath(new URL('..', import.meta.url))
-const artifactDirectory = await mkdtemp(join(tmpdir(), 'metricdeck-filtered-detail-handoff-'))
+const artifactDirectory = process.env.METRICDECK_SMOKE_ARTIFACT_DIR
+  ? process.env.METRICDECK_SMOKE_ARTIFACT_DIR
+  : await mkdtemp(join(tmpdir(), 'metricdeck-filtered-detail-handoff-'))
+await mkdir(artifactDirectory, { recursive: true })
 console.log(`看板筛选与指标详情交接烟测产物保存在 ${artifactDirectory}`)
 
 const listener = createServer().listen(0, '127.0.0.1')

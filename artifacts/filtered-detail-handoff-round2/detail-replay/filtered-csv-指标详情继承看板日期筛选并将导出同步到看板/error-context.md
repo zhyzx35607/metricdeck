@@ -1,0 +1,454 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: filtered-csv.spec.ts >> 指标详情继承看板日期筛选并将导出同步到看板
+- Location: e2e/filtered-csv.spec.ts:121:1
+
+# Error details
+
+```
+Test timeout of 30000ms exceeded.
+```
+
+# Page snapshot
+
+```yaml
+- generic [ref=e3]:
+  - main [ref=e6]:
+    - generic [ref=e7]:
+      - generic [ref=e8]:
+        - generic [ref=e9]: MD
+        - generic [ref=e10]:
+          - generic [ref=e11]: Northstar · 收入运营
+          - heading "Northstar 收入与成本目标" [level=1] [ref=e12]
+      - group "切换仪表盘场景" [ref=e13]:
+        - button "智慧生态园区" [ref=e14] [cursor=pointer]
+        - button "AI 算力集群" [ref=e15] [cursor=pointer]
+        - button "供应链" [ref=e16] [cursor=pointer]
+        - button "市场风险" [ref=e17] [cursor=pointer]
+        - button "智能体评测" [ref=e18] [cursor=pointer]
+        - button "收入与成本目标" [pressed] [ref=e19] [cursor=pointer]
+      - generic [ref=e20]:
+        - generic [ref=e21]: 静态快照 · 10:15:00 UTC
+        - button "赛博暗色" [ref=e24] [cursor=pointer]
+        - button "缩放：适配" [ref=e25] [cursor=pointer]
+        - button "⛶ 全屏演示" [ref=e26] [cursor=pointer]
+        - button "逐卡演示" [ref=e27] [cursor=pointer]
+        - button "CSV 指标分析" [ref=e28] [cursor=pointer]
+        - generic [ref=e29]:
+          - button "导出看板 CSV（7 条）" [ref=e30] [cursor=pointer]
+          - generic [ref=e31]:
+            - text: 导出顺序
+            - combobox "导出顺序" [ref=e32]:
+              - option "日期升序" [selected]
+              - option "日期降序"
+        - button "比较仪表盘" [ref=e33] [cursor=pointer]
+        - button "看板周期对比" [ref=e34] [cursor=pointer]
+        - button "导出 PDF 报告" [ref=e35] [cursor=pointer]
+        - button "创建公式指标" [ref=e36] [cursor=pointer]
+        - button "业务事件" [ref=e37] [cursor=pointer]
+        - button "会议备注" [ref=e38] [cursor=pointer]
+        - button "保存快照" [ref=e39] [cursor=pointer]
+        - button "快照对比" [ref=e40] [cursor=pointer]
+        - button "分享快照" [ref=e41] [cursor=pointer]
+        - generic [ref=e42]:
+          - button "复制当前视图链接" [ref=e43] [cursor=pointer]
+          - status
+        - button "键盘快捷键" [ref=e44] [cursor=pointer]: "?"
+        - button "编辑布局" [ref=e45] [cursor=pointer]
+        - button "⚙ 实时工作台" [ref=e46] [cursor=pointer]
+    - region "关键绩效指标" [ref=e47]:
+      - article [ref=e48]:
+        - generic [ref=e49]:
+          - generic [ref=e50]: 季度收入
+          - generic [ref=e51]:
+            - generic [ref=e52]: ▲
+            - text: 18.4%
+        - generic [ref=e53]:
+          - generic [ref=e54]:
+            - generic [ref=e55]: 280,000
+            - generic [ref=e56]: $
+          - img "季度收入 迷你趋势图" [ref=e57]
+        - status [ref=e61]: 尚未设置本周或本月目标，请点击“设置目标”配置。
+        - generic [ref=e62]:
+          - generic [ref=e63]: 累计指标
+          - button "设置目标" [ref=e64] [cursor=pointer]
+        - generic "280,000 $在已配置的阈值范围内。" [ref=e65]:
+          - strong [ref=e66]: 正常
+      - article [ref=e67]:
+        - generic [ref=e68]:
+          - generic [ref=e69]: 季度订单
+          - generic [ref=e70]:
+            - generic [ref=e71]: ▲
+            - text: 12.6%
+        - generic [ref=e72]:
+          - generic [ref=e73]:
+            - generic [ref=e74]: 3,050
+            - generic [ref=e75]: 单
+          - img "季度订单 迷你趋势图" [ref=e76]
+        - status [ref=e80]: 尚未设置本周或本月目标，请点击“设置目标”配置。
+        - generic [ref=e81]:
+          - generic [ref=e82]: 累计指标
+          - button "设置目标" [ref=e83] [cursor=pointer]
+        - generic "变化 12.6% 在已配置的上升阈值范围内。" [ref=e84]:
+          - strong [ref=e85]: 正常
+      - article [ref=e86]:
+        - generic [ref=e87]:
+          - generic [ref=e88]: 季度访客
+          - generic [ref=e89]:
+            - generic [ref=e90]: ▲
+            - text: 9.8%
+        - generic [ref=e91]:
+          - generic [ref=e92]:
+            - generic [ref=e93]: 33,333
+            - generic [ref=e94]: 人
+          - img "季度访客 迷你趋势图" [ref=e95]
+        - status [ref=e99]: 尚未设置本周或本月目标，请点击“设置目标”配置。
+        - generic [ref=e100]:
+          - generic [ref=e101]: 累计指标
+          - button "设置目标" [ref=e102] [cursor=pointer]
+        - generic "33,333 人在已配置的阈值范围内。" [ref=e103]:
+          - strong [ref=e104]: 正常
+      - article [ref=e105]:
+        - generic [ref=e106]:
+          - generic [ref=e107]: 每单成本
+          - generic [ref=e108]:
+            - generic [ref=e109]: ▼
+            - text: 4.2%
+        - generic [ref=e110]:
+          - generic [ref=e111]:
+            - generic [ref=e112]: —
+            - generic [ref=e113]: $ / 单
+          - img "每单成本 迷你趋势图" [ref=e114]
+        - status [ref=e115]: 尚未设置本周或本月目标，请点击“设置目标”配置。
+        - generic [ref=e116]:
+          - generic [ref=e117]: 当前指标值
+          - button "设置目标" [ref=e118] [cursor=pointer]
+          - generic [ref=e119]: 最低 0 · 最高 0
+        - generic "连续 1 次未收到数据（达到 1 次触发预警）。" [ref=e120]:
+          - strong [ref=e121]: 警告
+    - region "指标告警与注释" [ref=e123]:
+      - generic [ref=e124]:
+        - generic [ref=e125]:
+          - generic [ref=e126]: 指标状态
+          - strong [ref=e127]: 预警
+          - paragraph [ref=e128]: 1 项指标 · 预警 · 连续 1 次未收到数据（达到 1 次触发预警）。
+        - paragraph [ref=e129]: 10:45:01 UTC · 每单成本状态由正常变为警告：连续 1 次未收到数据（达到 1 次触发预警）。
+        - generic "当前异常指标" [ref=e130]:
+          - button "每单成本，当前值 暂无数值，连续 1 次未收到数据（达到 1 次触发预警）。，查看趋势" [ref=e131] [cursor=pointer]:
+            - strong [ref=e132]: 每单成本
+            - generic [ref=e133]: 当前 暂无数值
+            - generic [ref=e134]: 连续 1 次未收到数据（达到 1 次触发预警）。
+            - generic [ref=e135]: 查看趋势 →
+      - generic [ref=e136]:
+        - group [ref=e137]:
+          - generic "配置阈值" [ref=e138] [cursor=pointer]
+          - option "数值" [selected]
+          - option "变化百分比"
+          - option "数据缺失"
+          - option "高于" [selected]
+          - option "低于"
+          - option "数值"
+          - option "变化百分比" [selected]
+          - option "数据缺失"
+          - option "高于" [selected]
+          - option "低于"
+          - option "数值" [selected]
+          - option "变化百分比"
+          - option "数据缺失"
+          - option "高于" [selected]
+          - option "低于"
+          - option "数值"
+          - option "变化百分比"
+          - option "数据缺失" [selected]
+          - option "数值" [selected]
+          - option "变化百分比"
+          - option "数据缺失"
+          - option "高于" [selected]
+          - option "低于"
+        - group [ref=e139]:
+          - generic "添加注释" [ref=e140] [cursor=pointer]
+          - option "整个仪表盘" [selected]
+          - option "季度收入"
+          - option "季度订单"
+          - option "季度访客"
+          - option "每单成本"
+          - option "平均订单金额"
+        - button "导出注释 CSV" [ref=e141] [cursor=pointer]
+    - generic [ref=e143]:
+      - generic [ref=e144]: 趋势日期范围
+      - generic [ref=e145]:
+        - text: 开始日期
+        - textbox "开始日期" [ref=e146]: 2026-10-01
+      - generic [ref=e147]:
+        - text: 结束日期
+        - textbox "结束日期" [ref=e148]: 2026-10-31
+      - button "清除筛选" [ref=e149] [cursor=pointer]
+      - generic [ref=e150]: 按日期范围内的观测快照重新计算卡片和趋势；累计指标展示范围内最新快照。
+    - region "仪表盘网格" [ref=e151]:
+      - generic [ref=e152]:
+        - generic [ref=e156]:
+          - generic [ref=e157]:
+            - generic [ref=e158]:
+              - heading "季度收入与订单趋势" [level=3] [ref=e159]
+              - paragraph [ref=e160]: 当前季度累计收入与订单量
+            - generic [ref=e161]:
+              - generic [ref=e162]: 季度收入 ($)
+              - generic [ref=e164]: 季度订单 (单)
+              - generic [ref=e166]: 阈值 700000 $
+              - button "业务事件" [ref=e167] [cursor=pointer]
+              - button "下载图片" [ref=e168] [cursor=pointer]
+          - generic [ref=e170]:
+            - button "基准对比" [ref=e171] [cursor=pointer]
+            - generic [ref=e172]:
+              - generic [ref=e173]: 基准日
+              - combobox "基准日" [ref=e174]:
+                - option "2026-10-01" [selected]
+                - option "2026-10-31"
+            - generic [ref=e175]: 各指标基准日均设为 100
+          - generic [ref=e176]:
+            - generic [ref=e177]:
+              - generic [ref=e178]: 标线名称
+              - textbox "目标标线名称" [ref=e179]:
+                - /placeholder: 目标线
+                - text: 目标线
+            - generic [ref=e180]:
+              - generic [ref=e181]: 目标值
+              - spinbutton "趋势图目标值" [ref=e182]
+            - generic [ref=e183]:
+              - generic [ref=e184]: 指标
+              - combobox "目标指标" [ref=e185]:
+                - option "季度收入" [selected]
+                - option "季度订单"
+            - generic [ref=e186]:
+              - generic [ref=e187]: 达标方向
+              - combobox "达标方向" [ref=e188]:
+                - option "越高越好" [selected]
+                - option "越低越好"
+            - button "保存目标" [disabled] [ref=e189]
+          - generic [ref=e190]:
+            - strong [ref=e191]: 警告
+            - generic [ref=e192]: 连续 1 次未收到数据（达到 1 次触发预警）。，有 1 项指标告警。
+          - img "季度收入与订单趋势" [ref=e194]:
+            - generic [ref=e195]:
+              - generic [ref=e196]: "784000"
+              - generic [ref=e197]: "3416"
+            - generic [ref=e198]:
+              - generic [ref=e199]: "588000"
+              - generic [ref=e200]: "2562"
+            - generic [ref=e201]:
+              - generic [ref=e202]: "392000"
+              - generic [ref=e203]: "1708"
+            - generic [ref=e204]:
+              - generic [ref=e205]: "196000"
+              - generic [ref=e206]: "854"
+            - generic [ref=e207]:
+              - generic [ref=e208]: "0.0"
+              - generic [ref=e209]: "0"
+            - generic [ref=e210]: 警戒 700000 $
+            - generic [ref=e215]:
+              - generic [ref=e216]: 2026-10-01
+              - button "查看 2026-10-01 趋势明细，季度收入 0 $，季度订单 0 单" [ref=e220] [cursor=pointer]
+            - generic [ref=e221]:
+              - generic [ref=e222]: 2026-10-31
+              - button "查看 2026-10-31 趋势明细，季度收入 280000 $，季度订单 3050 单" [ref=e226] [cursor=pointer]
+            - generic "业务事件标记"
+        - article [ref=e229]:
+          - generic [ref=e231]:
+            - text: 目标进度
+            - heading "本期指标目标" [level=2] [ref=e232]
+          - paragraph [ref=e233]: 打开指标详情即可设置周目标或月目标。
+        - generic [ref=e236]:
+          - generic [ref=e237]:
+            - generic [ref=e238]:
+              - heading "运行日志" [level=3] [ref=e239]
+              - paragraph [ref=e240]: 1 条提醒符合当前筛选条件
+            - tablist "提醒级别筛选" [ref=e241]:
+              - button "全部 1" [ref=e242] [cursor=pointer]:
+                - text: 全部
+                - generic [ref=e243]: "1"
+              - button "严重 0" [ref=e244] [cursor=pointer]:
+                - text: 严重
+                - generic [ref=e245]: "0"
+              - button "警告 1" [ref=e246] [cursor=pointer]:
+                - text: 警告
+                - generic [ref=e247]: "1"
+              - button "提示 0" [ref=e248] [cursor=pointer]:
+                - text: 提示
+                - generic [ref=e249]: "0"
+          - list [ref=e250]:
+            - listitem [ref=e251]:
+              - generic [ref=e252]:
+                - generic [ref=e253]: 警告
+                - generic [ref=e254]: 交易撮合
+                - time [ref=e255]: 10:12:03
+              - paragraph [ref=e256]: 撮合尾部延迟超出模拟预算。
+        - article [ref=e259]:
+          - heading "SLA 达标率 · 多环仪表" [level=2] [ref=e261]
+          - img "SLA 仪表组" [ref=e262]:
+            - button "收入接入：99.98% · SLA ≥ 99.95% · 符合要求" [ref=e263] [cursor=pointer]:
+              - generic: 收入接入 · 99.98% / 99.95% SLA
+            - button "销售管道：97.2% · SLA ≥ 95% · 符合要求" [ref=e266] [cursor=pointer]:
+              - generic: 销售管道 · 97.2% / 95% SLA
+            - button "订单预订：96.5% · SLA ≥ 99% · 低于目标" [ref=e269] [cursor=pointer]:
+              - generic: 订单预订 · 96.5% / 99% SLA
+          - status [ref=e272]: 聚焦或选择图表标记以查看详情
+        - article [ref=e275]:
+          - heading "延迟百分位 · 箱线与小提琴图" [level=2] [ref=e277]
+          - img "箱线图和小提琴图" [ref=e278]:
+            - button "销售管道 · 第 50 百分位 19.55 · 第 90 百分位 29.00 · 第 95 百分位 49.30 · 第 99 百分位 59.94" [ref=e279] [cursor=pointer]:
+              - generic: 销售管道
+            - button "订单预订 · 第 50 百分位 37.55 · 第 90 百分位 47.00 · 第 95 百分位 75.30 · 第 99 百分位 85.94" [ref=e285] [cursor=pointer]:
+              - generic: 订单预订
+            - button "收入台账 · 第 50 百分位 55.55 · 第 90 百分位 65.00 · 第 95 百分位 101.30 · 第 99 百分位 111.94" [ref=e291] [cursor=pointer]:
+              - generic: 收入台账
+          - status [ref=e297]: 聚焦或选择图表标记以查看详情
+        - article [ref=e300]:
+          - heading "流向路径 · 桑基图" [level=2] [ref=e302]
+          - img "桑基流向图" [ref=e303]:
+            - 'button "收入接入 → 销售管道: 28" [ref=e304] [cursor=pointer]'
+            - 'button "收入接入 → 订单预订: 58" [ref=e305] [cursor=pointer]'
+            - 'button "销售管道 → 收入台账: 28" [ref=e306] [cursor=pointer]'
+            - 'button "订单预订 → 收入台账: 58" [ref=e307] [cursor=pointer]'
+            - generic [ref=e308]: 收入接入
+            - generic [ref=e310]: 销售管道
+            - generic [ref=e312]: 订单预订
+            - generic [ref=e314]: 收入台账
+          - status [ref=e316]: 聚焦或选择图表标记以查看详情
+    - region "仪表盘会议备注" [ref=e317]:
+      - region "仪表盘 Northstar 收入与成本目标 的会议备注" [ref=e318]:
+        - generic [ref=e319]:
+          - generic [ref=e320]:
+            - heading "会议备注" [level=2] [ref=e321]
+            - paragraph [ref=e322]: 记录本次复盘结论、负责人和后续行动
+          - generic [ref=e323]:
+            - button "新增备注" [ref=e324] [cursor=pointer]
+            - button "历史记录（0）" [ref=e325] [cursor=pointer]
+  - dialog "季度收入" [ref=e326]:
+    - banner [ref=e327]:
+      - generic [ref=e328]:
+        - paragraph [ref=e329]: 指标目标
+        - heading "季度收入" [level=2] [ref=e330]
+      - button "关闭指标详情" [active] [ref=e331] [cursor=pointer]: ×
+    - region "指标观测历史" [ref=e332]:
+      - generic [ref=e333]:
+        - heading "历史观测" [level=3] [ref=e334]
+        - button "导出时间序列 CSV" [ref=e335] [cursor=pointer]
+      - paragraph [ref=e336]: 目标设置与只读观测记录分别保存。
+      - table [ref=e337]:
+        - rowgroup [ref=e338]:
+          - row [ref=e339]:
+            - columnheader "日期" [ref=e340]
+            - columnheader "观测值" [ref=e341]
+        - rowgroup [ref=e342]:
+          - row [ref=e343]:
+            - cell "2026-10-01" [ref=e344]
+            - cell "0 $" [ref=e345]
+          - row [ref=e346]:
+            - cell "2026-10-31" [ref=e347]
+            - cell "280,000 $" [ref=e348]
+    - region "本期与上期对比" [ref=e349]:
+      - generic [ref=e351]:
+        - heading "本期与上期对比" [level=3] [ref=e352]
+        - paragraph [ref=e353]: 本期范围与仪表盘趋势同步，上期可独立选择；沿用指标原有聚合口径。
+      - generic [ref=e354]:
+        - generic [ref=e355]:
+          - heading "本期" [level=4] [ref=e356]
+          - generic [ref=e357]:
+            - text: 开始日期
+            - textbox "开始日期" [ref=e358]: 2026-10-01
+          - generic [ref=e359]:
+            - text: 结束日期
+            - textbox "结束日期" [ref=e360]: 2026-10-31
+          - paragraph [ref=e361]: 2026-10-01 至 2026-10-31
+        - generic [ref=e362]:
+          - heading "上期" [level=4] [ref=e363]
+          - generic [ref=e364]:
+            - text: 开始日期
+            - textbox "开始日期" [ref=e365]: 2026-08-31
+          - generic [ref=e366]:
+            - text: 结束日期
+            - textbox "结束日期" [ref=e367]: 2026-09-30
+          - paragraph [ref=e368]: 2026-08-31 至 2026-09-30
+          - button "恢复相邻周期" [ref=e369]
+      - generic [ref=e370]:
+        - article [ref=e371]:
+          - heading "本期数值" [level=4] [ref=e372]
+          - paragraph [ref=e373]: 280,000 $
+          - text: 2026-10-01 至 2026-10-31
+        - article [ref=e374]:
+          - heading "上期数值" [level=4] [ref=e375]
+          - paragraph [ref=e376]: 暂无数据
+          - text: 2026-08-31 至 2026-09-30
+        - article [ref=e377]:
+          - heading "差额" [level=4] [ref=e378]
+          - paragraph [ref=e379]: —
+        - article [ref=e380]:
+          - heading "变化比例" [level=4] [ref=e381]
+          - paragraph [ref=e382]: —
+      - group "周期数据覆盖" [ref=e383]:
+        - article [ref=e384]:
+          - heading "本期覆盖" [level=4] [ref=e385]
+          - paragraph [ref=e386]: 已记录 2 / 31 天
+          - text: 有效值 2 条 · 缺失值 0 条
+        - article [ref=e387]:
+          - heading "上期覆盖" [level=4] [ref=e388]
+          - paragraph [ref=e389]: 已记录 0 / 31 天
+          - text: 有效值 0 条 · 缺失值 0 条
+        - paragraph [ref=e390]: 已记录天数按日期去重；未记录日期不计为缺失值。
+      - status [ref=e391]: 上期暂无数据，无法计算变化比例。
+      - paragraph [ref=e392]: 区间前暂无有效快照，累计指标基线按 0 计算。
+      - generic [ref=e393]:
+        - button "复制周期对比链接" [ref=e394]
+        - status
+    - region "季度收入 目标设置" [ref=e395]:
+      - generic [ref=e396]:
+        - generic [ref=e397]:
+          - paragraph [ref=e398]: 指标目标
+          - heading "季度收入" [level=2] [ref=e399]
+          - paragraph [ref=e400]: 本月目标
+        - button "关闭目标设置" [ref=e401] [cursor=pointer]: ×
+      - generic [ref=e402]:
+        - generic [ref=e403]:
+          - text: 周期
+          - combobox "周期" [ref=e404]:
+            - option "本周"
+            - option "本月" [selected]
+        - generic [ref=e405]:
+          - text: 目标值
+          - generic [ref=e406]: （$）
+          - spinbutton "目标值 （$）" [ref=e407]: "308000"
+        - generic [ref=e408]:
+          - text: 改善方向
+          - combobox "改善方向" [ref=e409]:
+            - option "越高越好" [selected]
+            - option "越低越好"
+        - button "设置目标" [ref=e410] [cursor=pointer]
+      - generic [ref=e411]:
+        - paragraph [ref=e412]: 尚未设置本月目标，以下为目标预览。
+        - generic [ref=e413]:
+          - generic [ref=e414]:
+            - generic [ref=e415]: 本期当前值
+            - strong [ref=e416]: 280,000 $
+          - generic [ref=e417]:
+            - generic [ref=e418]: 目标值预览
+            - strong [ref=e419]: 308,000 $
+          - generic [ref=e420]:
+            - generic [ref=e421]: 预计完成进度
+            - strong [ref=e422]: 91%
+        - progressbar "季度收入 目标预览完成进度" [ref=e423]
+        - paragraph [ref=e425]: 还差 28,000 $
+        - paragraph [ref=e426]: 尚未设置本月目标
+        - paragraph [ref=e427]: 本月：2026-10-01 至 2026-10-31
+        - paragraph [ref=e428]: 统计口径：求和，按本期累计值差计算
+    - region "业务事件" [ref=e429]:
+      - generic [ref=e430]:
+        - heading "指标业务事件" [level=3] [ref=e431]
+        - button "添加事件" [ref=e433] [cursor=pointer]
+      - paragraph [ref=e434]: 为此指标添加促销、停业或发布事件，复盘同期变化。
+```
