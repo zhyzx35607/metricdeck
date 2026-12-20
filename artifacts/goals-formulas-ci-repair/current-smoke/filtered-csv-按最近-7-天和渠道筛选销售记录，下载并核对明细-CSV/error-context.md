@@ -1,0 +1,230 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: filtered-csv.spec.ts >> 按最近 7 天和渠道筛选销售记录，下载并核对明细 CSV
+- Location: e2e/filtered-csv.spec.ts:17:1
+
+# Error details
+
+```
+Test timeout of 30000ms exceeded.
+```
+
+# Page snapshot
+
+```yaml
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - button "← 返回经营看板" [ref=e6] [cursor=pointer]
+    - generic [ref=e7]:
+      - paragraph [ref=e8]: MetricDeck · 表格数据分析
+      - heading "CSV 指标分析" [level=1] [ref=e9]
+    - generic [ref=e10]:
+      - status [ref=e11]: 已保存在此设备。
+      - button "已保存的视图" [ref=e12] [cursor=pointer]
+      - button "导出 HTML 报告" [ref=e13] [cursor=pointer]
+      - button "下载趋势数据 CSV" [ref=e14] [cursor=pointer]
+      - button "下载筛选明细 CSV" [active] [ref=e15] [cursor=pointer]
+      - status [ref=e16]: 已下载 7 行筛选明细（2026-03-08 至 2026-03-14）。
+      - button "透视表分析" [ref=e17] [cursor=pointer]
+  - main [ref=e18]:
+    - region "导入 CSV，创建指标看板" [ref=e19]:
+      - generic [ref=e20]:
+        - paragraph [ref=e21]: 从表格数据开始
+        - heading "导入 CSV，创建指标看板" [level=2] [ref=e22]
+        - paragraph [ref=e23]: 选择日期字段和数值指标，比较两个日期区间的变化。
+      - generic [ref=e24]:
+        - generic [ref=e25] [cursor=pointer]: 选择 CSV 文件
+        - button "选择 CSV 文件" [ref=e26]
+        - link "下载订阅指标样例" [ref=e27] [cursor=pointer]:
+          - /url: /examples/subscription-metrics.csv
+        - link "下载地区月度销售样例" [ref=e28] [cursor=pointer]:
+          - /url: /examples/region-month-sales.csv
+        - link "下载月度目标核算样例" [ref=e29] [cursor=pointer]:
+          - /url: /examples/monthly-targets-sales.csv
+      - paragraph [ref=e30]: change-drivers-sales.csv · 42 行
+    - region "指标卡设置" [ref=e31]:
+      - generic [ref=e32]:
+        - generic [ref=e33]: 日期列
+        - combobox "日期列" [ref=e34]:
+          - option "日期" [selected]
+          - option "渠道"
+          - option "地区"
+          - option "销售额"
+      - generic [ref=e35]:
+        - generic [ref=e36]: 指标算法
+        - combobox "指标算法" [ref=e37]:
+          - option "求和" [selected]
+          - option "计数"
+          - option "均值"
+      - generic [ref=e38]:
+        - generic [ref=e39]: 记分卡日期范围
+        - combobox "记分卡日期范围" [ref=e40]:
+          - option "最近 7 天" [selected]
+          - option "最近 30 天"
+          - option "最近 90 天"
+      - generic [ref=e41]:
+        - generic [ref=e42]: 移动平均线
+        - combobox "移动平均线" [ref=e43]:
+          - option "不叠加" [selected]
+          - option "7 日"
+          - option "30 日"
+      - generic [ref=e44]:
+        - generic [ref=e45]: 缺失日期口径
+        - combobox "缺失日期口径" [ref=e46]:
+          - option "缺失日期留空" [selected]
+          - option "缺失日期补零"
+      - generic [ref=e47]:
+        - generic [ref=e48]: 数值指标
+        - generic [ref=e50] [cursor=pointer]:
+          - checkbox "销售额" [checked] [ref=e51]
+          - generic [ref=e52]: 销售额
+      - paragraph [ref=e53]: 先按日期列汇总每日求和或计数，再计算最近 7 日或 30 日的平均值。缺失日期可留空或按零计入；悬浮提示会显示窗口实际参与天数。
+    - region "月度目标" [ref=e54]:
+      - generic [ref=e55]:
+        - generic [ref=e56]:
+          - paragraph [ref=e57]: 经营复盘
+          - heading "月度目标" [level=2] [ref=e58]
+        - generic [ref=e59]: 按所选指标求和
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - generic [ref=e62]: 可求和指标
+          - combobox "可求和指标" [ref=e63]:
+            - option "销售额" [selected]
+        - generic [ref=e64]:
+          - generic [ref=e65]: 目标月份
+          - textbox "目标月份" [ref=e66]: 2026-03
+        - generic [ref=e67]:
+          - generic [ref=e68]: 业务筛选字段
+          - combobox "业务筛选字段" [ref=e69]:
+            - option "渠道" [selected]
+            - option "地区"
+        - generic [ref=e70]:
+          - generic [ref=e71]: 渠道
+          - combobox "渠道" [ref=e72]:
+            - option "全部渠道"
+            - option "合作伙伴"
+            - option "直营网点"
+            - option "线上商城" [selected]
+        - generic [ref=e73]:
+          - generic [ref=e74]: 正数目标值
+          - spinbutton "正数目标值" [ref=e75]
+        - button "保存月度目标" [disabled] [ref=e76]
+      - paragraph [ref=e77]: 统计口径 · 销售额求和 · 日期列日期 · 目标月份2026-03 · 渠道为线上商城 · 最近 7 天（2026-03-08 至 2026-03-14）与目标月份的交集。目标按指标和月份保存，日期与业务筛选同时作用于实际值。
+      - paragraph [ref=e78]: 选择指标和月份，保存目标后查看实际值、完成率与差额。
+    - region "change-drivers-sales.csv" [ref=e79]:
+      - generic [ref=e80]:
+        - generic [ref=e81]:
+          - paragraph [ref=e82]: 数据预览
+          - heading "change-drivers-sales.csv" [level=2] [ref=e83]
+        - generic [ref=e84]: 共 7 行 · 显示 6 行 · 3 列
+      - table [ref=e86]:
+        - rowgroup [ref=e87]:
+          - row [ref=e88]:
+            - columnheader "日期（日期）" [ref=e89]
+            - columnheader "指标值（销售额）" [ref=e90]
+            - columnheader "业务维度（渠道）" [ref=e91]
+        - rowgroup [ref=e92]:
+          - row [ref=e93]:
+            - cell "2026-03-08" [ref=e94]
+            - cell "60" [ref=e95]
+            - cell "线上商城" [ref=e96]
+          - row [ref=e97]:
+            - cell "2026-03-09" [ref=e98]
+            - cell "57" [ref=e99]
+            - cell "线上商城" [ref=e100]
+          - row [ref=e101]:
+            - cell "2026-03-10" [ref=e102]
+            - cell "62" [ref=e103]
+            - cell "线上商城" [ref=e104]
+          - row [ref=e105]:
+            - cell "2026-03-11" [ref=e106]
+            - cell "58" [ref=e107]
+            - cell "线上商城" [ref=e108]
+          - row [ref=e109]:
+            - cell "2026-03-12" [ref=e110]
+            - cell "61" [ref=e111]
+            - cell "线上商城" [ref=e112]
+          - row [ref=e113]:
+            - cell "2026-03-13" [ref=e114]
+            - cell "59" [ref=e115]
+            - cell "线上商城" [ref=e116]
+    - region "指标变化拆解" [ref=e117]:
+      - generic [ref=e118]:
+        - paragraph [ref=e119]: 业务复盘
+        - heading "比较周期与拆解变化" [level=2] [ref=e120]
+        - paragraph [ref=e121]: 并排比较两期总值、差额和涨跌比例，也可按分类查看变化来源。
+      - generic [ref=e122]:
+        - button "并排比较周期" [ref=e123] [cursor=pointer]
+        - button "拆解记录数变化" [ref=e124] [cursor=pointer]
+    - region "指标日期区间" [ref=e125]:
+      - generic [ref=e126]:
+        - generic [ref=e127]: 当前期间
+        - strong [ref=e128]: 当前 7 天 · 2026年3月8日 至 2026年3月14日
+      - generic [ref=e129]:
+        - generic [ref=e130]: 对比期间
+        - strong [ref=e131]: 对比 7 天 · 2026年3月1日 至 2026年3月7日
+    - region "指标卡" [ref=e132]:
+      - article [ref=e133]:
+        - generic [ref=e134]:
+          - heading "销售额" [level=2] [ref=e135]
+          - generic [ref=e136]: 求和
+        - paragraph [ref=e137]: "420"
+        - paragraph [ref=e138]: 较对比期增长 +40.0%
+        - generic [ref=e139]:
+          - generic [ref=e140]: 对比 7 天 · 2026年3月1日 至 2026年3月7日
+          - strong [ref=e141]: "300"
+        - button "配置目标" [ref=e142] [cursor=pointer]
+        - button "拆解涨跌" [ref=e143] [cursor=pointer]
+    - region "业务事件" [ref=e144]:
+      - generic [ref=e145]:
+        - heading "业务事件" [level=3] [ref=e146]
+        - button "添加事件" [ref=e148] [cursor=pointer]
+      - paragraph [ref=e149]: 添加促销、停业或发布事件，复盘同期指标变化。
+    - region "跨指标基准对比" [ref=e150]:
+      - generic [ref=e152]:
+        - button "基准对比" [ref=e153] [cursor=pointer]
+        - generic [ref=e154]:
+          - generic [ref=e155]: 基准日
+          - combobox "基准日" [ref=e156]:
+            - option "2026-03-08" [selected]
+            - option "2026-03-09"
+            - option "2026-03-10"
+            - option "2026-03-11"
+            - option "2026-03-12"
+            - option "2026-03-13"
+            - option "2026-03-14"
+        - generic [ref=e157]: 各指标基准日均设为 100
+    - region "指标趋势" [ref=e158]:
+      - article [ref=e159]:
+        - generic [ref=e160]:
+          - generic [ref=e161]:
+            - paragraph [ref=e162]: 趋势 · 7 天
+            - heading "销售额" [level=2] [ref=e163]
+          - generic [ref=e164]:
+            - generic [ref=e165]: 7 个数据点
+            - combobox "销售额图表类型" [ref=e166]:
+              - option "折线图" [selected]
+              - option "柱状图"
+            - button "下载销售额趋势图图片" [ref=e167] [cursor=pointer]: 下载图片
+        - group [ref=e168]:
+          - generic "设置目标线" [ref=e169] [cursor=pointer]
+          - option "越高越好（≥ 目标）" [selected]
+          - option "越低越好（≤ 目标）"
+        - img "销售额 趋势图" [ref=e170]:
+          - generic "2026-03-08 · 原值：60" [ref=e172]
+          - generic "2026-03-09 · 原值：57" [ref=e173]
+          - generic "2026-03-10 · 原值：62" [ref=e174]
+          - generic "2026-03-11 · 原值：58" [ref=e175]
+          - generic "2026-03-12 · 原值：61" [ref=e176]
+          - generic "2026-03-13 · 原值：59" [ref=e177]
+          - generic "2026-03-14 · 原值：63" [ref=e178]
+          - generic "业务事件标记"
+          - generic [ref=e179]: 3月8日
+          - generic [ref=e180]: 3月14日
+```

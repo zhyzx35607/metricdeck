@@ -1,0 +1,230 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: csv-metric-targets.spec.ts >> 零目标使用最新有效值，当前范围暂无数据时保留目标线
+- Location: e2e/csv-metric-targets.spec.ts:124:1
+
+# Error details
+
+```
+Test timeout of 30000ms exceeded.
+```
+
+# Page snapshot
+
+```yaml
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - button "← 返回经营看板" [ref=e6] [cursor=pointer]
+    - generic [ref=e7]:
+      - paragraph [ref=e8]: MetricDeck · 表格数据分析
+      - heading "CSV 指标分析" [level=1] [ref=e9]
+    - generic [ref=e10]:
+      - status [ref=e11]: 已保存在此设备。
+      - button "指标卡" [ref=e12] [cursor=pointer]
+      - button "透视表分析" [ref=e13] [cursor=pointer]
+  - main [ref=e14]:
+    - region "导入 CSV，创建指标看板" [ref=e15]:
+      - generic [ref=e16]:
+        - paragraph [ref=e17]: 从表格数据开始
+        - heading "导入 CSV，创建指标看板" [level=2] [ref=e18]
+        - paragraph [ref=e19]: 选择日期字段和数值指标，比较两个日期区间的变化。
+      - generic [ref=e20]:
+        - generic [ref=e21] [cursor=pointer]: 选择 CSV 文件
+        - button "选择 CSV 文件" [ref=e22]
+        - link "下载订阅指标样例" [ref=e23] [cursor=pointer]:
+          - /url: /examples/subscription-metrics.csv
+        - link "下载地区月度销售样例" [ref=e24] [cursor=pointer]:
+          - /url: /examples/region-month-sales.csv
+        - link "下载月度目标核算样例" [ref=e25] [cursor=pointer]:
+          - /url: /examples/monthly-targets-sales.csv
+      - paragraph [ref=e26]: zero-and-missing-targets.csv · 5 行
+    - region "指标卡设置" [ref=e27]:
+      - generic [ref=e28]:
+        - generic [ref=e29]: 日期列
+        - combobox "日期列" [ref=e30]:
+          - option "日期" [selected]
+          - option "地区"
+          - option "销售额"
+      - generic [ref=e31]:
+        - generic [ref=e32]: 指标算法
+        - combobox "指标算法" [ref=e33]:
+          - option "求和" [selected]
+          - option "计数"
+          - option "均值"
+      - generic [ref=e34]:
+        - generic [ref=e35]: 记分卡日期范围
+        - combobox "记分卡日期范围" [ref=e36]:
+          - option "最近 7 天" [selected]
+          - option "最近 30 天"
+          - option "最近 90 天"
+      - generic [ref=e37]:
+        - generic [ref=e38]: 移动平均线
+        - combobox "移动平均线" [ref=e39]:
+          - option "不叠加" [selected]
+          - option "7 日"
+          - option "30 日"
+      - generic [ref=e40]:
+        - generic [ref=e41]: 缺失日期口径
+        - combobox "缺失日期口径" [ref=e42]:
+          - option "缺失日期留空" [selected]
+          - option "缺失日期补零"
+      - generic [ref=e43]:
+        - generic [ref=e44]: 数值指标
+        - generic [ref=e46] [cursor=pointer]:
+          - checkbox "销售额" [checked] [ref=e47]
+          - generic [ref=e48]: 销售额
+      - paragraph [ref=e49]: 先按日期列汇总每日求和或计数，再计算最近 7 日或 30 日的平均值。缺失日期可留空或按零计入；悬浮提示会显示窗口实际参与天数。
+    - region "月度目标" [ref=e50]:
+      - generic [ref=e51]:
+        - generic [ref=e52]:
+          - paragraph [ref=e53]: 经营复盘
+          - heading "月度目标" [level=2] [ref=e54]
+        - generic [ref=e55]: 按所选指标求和
+      - generic [ref=e56]:
+        - generic [ref=e57]:
+          - generic [ref=e58]: 可求和指标
+          - combobox "可求和指标" [ref=e59]:
+            - option "销售额" [selected]
+        - generic [ref=e60]:
+          - generic [ref=e61]: 目标月份
+          - textbox "目标月份" [ref=e62]: 2026-12
+        - generic [ref=e63]:
+          - generic [ref=e64]: 业务筛选字段
+          - combobox "业务筛选字段" [ref=e65]:
+            - option "地区" [selected]
+        - generic [ref=e66]:
+          - generic [ref=e67]: 地区
+          - combobox "地区" [ref=e68]:
+            - option "全部地区"
+            - option "无近况"
+            - option "正常" [selected]
+        - generic [ref=e69]:
+          - generic [ref=e70]: 正数目标值
+          - spinbutton "正数目标值" [ref=e71]
+        - button "保存月度目标" [disabled] [ref=e72]
+      - paragraph [ref=e73]: 统计口径 · 销售额求和 · 日期列日期 · 目标月份2026-12 · 地区为正常 · 最近 7 天（2026-12-02 至 2026-12-08）与目标月份的交集。目标按指标和月份保存，日期与业务筛选同时作用于实际值。
+      - paragraph [ref=e74]: 选择指标和月份，保存目标后查看实际值、完成率与差额。
+    - region "zero-and-missing-targets.csv" [ref=e75]:
+      - generic [ref=e76]:
+        - generic [ref=e77]:
+          - paragraph [ref=e78]: 数据预览
+          - heading "zero-and-missing-targets.csv" [level=2] [ref=e79]
+        - generic [ref=e80]: 共 3 行 · 显示 3 行 · 3 列
+      - table [ref=e82]:
+        - rowgroup [ref=e83]:
+          - row [ref=e84]:
+            - columnheader "日期（日期）" [ref=e85]
+            - columnheader "指标值（销售额）" [ref=e86]
+            - columnheader "业务维度（地区）" [ref=e87]
+        - rowgroup [ref=e88]:
+          - row [ref=e89]:
+            - cell "2026-12-06" [ref=e90]
+            - cell "5" [ref=e91]
+            - cell "正常" [ref=e92]
+          - row [ref=e93]:
+            - cell "2026-12-07" [ref=e94]
+            - cell "0" [ref=e95]
+            - cell "正常" [ref=e96]
+          - row [ref=e97]:
+            - cell "2026-12-08" [ref=e98]
+            - cell [ref=e99]
+            - cell "正常" [ref=e100]
+    - region "指标变化拆解" [ref=e101]:
+      - generic [ref=e102]:
+        - paragraph [ref=e103]: 业务复盘
+        - heading "比较周期与拆解变化" [level=2] [ref=e104]
+        - paragraph [ref=e105]: 并排比较两期总值、差额和涨跌比例，也可按分类查看变化来源。
+      - generic [ref=e106]:
+        - button "并排比较周期" [ref=e107] [cursor=pointer]
+        - button "拆解记录数变化" [ref=e108] [cursor=pointer]
+    - region "仪表盘视图" [ref=e109]:
+      - generic [ref=e111]:
+        - paragraph [ref=e112]: MetricDeck · 仪表盘视图
+        - heading "仪表盘画布" [level=2] [ref=e113]
+        - paragraph [ref=e114]: zero-and-missing-targets.csv
+      - generic [ref=e116]:
+        - generic [ref=e117]: 保存当前筛选条件和布局
+        - generic [ref=e118]:
+          - textbox "保存当前筛选条件和布局" [ref=e119]:
+            - /placeholder: 例如：每周经营复盘
+          - button "保存视图" [ref=e120] [cursor=pointer]
+      - region "仪表盘筛选预设" [ref=e121]:
+        - generic [ref=e122]:
+          - generic [ref=e123]:
+            - text: 快速切换
+            - heading "筛选预设" [level=3] [ref=e124]
+          - paragraph [ref=e125]:
+            - text: 当前视图：
+            - strong [ref=e126]: 未命名筛选
+        - generic [ref=e127]:
+          - generic [ref=e128]: 保存当前日期、业务线和指标筛选
+          - generic [ref=e129]:
+            - textbox "保存当前日期、业务线和指标筛选" [ref=e130]:
+              - /placeholder: 例如：华东季度复盘
+            - button "保存筛选预设" [disabled] [ref=e131]
+        - paragraph [ref=e132]: 保存常用组合后，可一键切换仪表盘关联图表的查看范围。
+      - region "业务事件" [ref=e133]:
+        - generic [ref=e134]:
+          - heading "业务事件" [level=3] [ref=e135]
+          - button "添加事件" [ref=e137] [cursor=pointer]
+        - paragraph [ref=e138]: 添加促销、停业或发布事件，复盘同期指标变化。
+      - generic "仪表盘指标卡" [ref=e139]:
+        - article [ref=e140]:
+          - generic [ref=e141]:
+            - heading "销售额" [level=3] [ref=e142]
+            - generic [ref=e143]: SUM
+          - paragraph [ref=e144]: "5"
+          - paragraph [ref=e145]: 暂无变化数据
+          - generic [ref=e146]:
+            - generic [ref=e147]: 对比 7 天 · 2026年11月25日 至 2026年12月1日
+            - strong [ref=e148]: 无数据
+        - article [ref=e149]:
+          - generic [ref=e150]:
+            - generic [ref=e151]:
+              - generic [ref=e152]: 趋势 · 7 天
+              - heading "销售额" [level=3] [ref=e153]
+            - generic [ref=e154]:
+              - generic [ref=e155]: 2 个数据点
+              - combobox "销售额图表类型" [ref=e156]:
+                - option "折线图" [selected]
+                - option "柱状图"
+              - button "下载 销售额 图表图片" [ref=e157] [cursor=pointer]: 下载图片
+          - group [ref=e158]:
+            - generic "设置目标线" [ref=e159] [cursor=pointer]
+            - generic [ref=e160]:
+              - generic [ref=e161]:
+                - text: 目标值
+                - spinbutton "目标值" [ref=e162]
+              - generic [ref=e163]:
+                - text: 达标方向
+                - combobox "达标方向" [ref=e164]:
+                  - option "越高越好（≥ 目标）" [selected]
+                  - option "越低越好（≤ 目标）"
+              - generic [ref=e165]:
+                - text: 标线名称
+                - textbox "标线名称" [ref=e166]:
+                  - /placeholder: 目标线
+              - button "保存目标线" [disabled] [ref=e168]
+          - img "销售额时间序列折线图" [ref=e169]:
+            - generic "2026-12-06 · 5" [ref=e171]
+            - generic "2026-12-07 · 0" [ref=e172]
+            - generic "业务事件标记"
+            - generic [ref=e173]: 2026-12-06
+            - generic [ref=e174]: 2026-12-07
+      - region "视图注释" [ref=e175]:
+        - generic [ref=e176]:
+          - generic [ref=e177]:
+            - text: 会议记录
+            - heading "注释" [level=3] [ref=e178]
+          - generic [ref=e179]: "0"
+        - paragraph [ref=e180]: 添加团队或汇报会议的背景信息。
+        - generic [ref=e181]:
+          - textbox "为此视图添加注释" [ref=e182]
+          - button "添加注释" [disabled] [ref=e183]
+```
