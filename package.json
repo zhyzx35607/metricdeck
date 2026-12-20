@@ -39,6 +39,7 @@
     "smoke:metric-detail-csv": "node scripts/smoke-metric-detail-csv.mjs",
     "smoke:chart-drilldown": "node scripts/smoke_chart_drilldown.mjs",
     "smoke:filtered-csv": "node scripts/smoke_filtered_csv_export.mjs",
+    "smoke:filtered-detail-handoff": "node scripts/smoke-filtered-detail-handoff.mjs",
     "smoke:change-drivers": "node scripts/smoke-change-drivers.mjs",
     "smoke:compare-periods": "npm run build && node scripts/smoke_period_comparison.mjs",
     "smoke:date-period-comparison": "node scripts/smoke_date_period_comparison.mjs --bootstrap",

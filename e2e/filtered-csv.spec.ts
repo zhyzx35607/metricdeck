@@ -111,3 +111,42 @@ test('指标详情时间序列 CSV 按本期导出样例观测', async ({ page }
   ])
   expect(browserErrors).toEqual([])
 })
+
+test('指标详情继承看板日期筛选并将导出同步到看板', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('scenario-revenue-example').click()
+
+  const dashboardStart = page.getByTestId('derived-date-start')
+  const dashboardEnd = page.getByTestId('derived-date-end')
+  await dashboardStart.fill('2026-10-01')
+  await dashboardEnd.fill('2026-10-31')
+
+  await page.getByTestId('metric-detail-open-metric-revenue').click()
+  const dialog = page.getByTestId('metric-detail-dialog')
+  const currentStart = dialog.getByTestId('comparison-current-start')
+  const currentEnd = dialog.getByTestId('comparison-current-end')
+  const exportButton = dialog.getByTestId('metric-detail-export-csv')
+  const observations = dialog.getByRole('region', { name: '指标观测历史' }).locator('tbody tr')
+
+  await expect(currentStart).toHaveValue('2026-10-01')
+  await expect(currentEnd).toHaveValue('2026-10-31')
+  await expect(observations.locator('td:first-child')).toHaveText(['2026-10-01', '2026-10-31'])
+  await expectDownload('metricdeck-季度收入-2026-10-01_2026-10-31.csv', [
+    '2026-10-01,0',
+    '2026-10-31,280000'
+  ])
+
+  await currentStart.fill('2026-11-30')
+  await currentEnd.fill('2026-11-30')
+  await expect(dashboardStart).toHaveValue('2026-11-30')
+  await expect(dashboardEnd).toHaveValue('2026-11-30')
+  await expect(observations.locator('td:first-child')).toHaveText(['2026-11-30'])
+  await expectDownload('metricdeck-季度收入-2026-11-30_2026-11-30.csv', ['2026-11-30,640000'])
+
+  async function expectDownload(filename: string, rows: string[]) {
+    const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()])
+    expect(download.suggestedFilename()).toBe(filename)
+    const bytes = await readFile(await download.path())
+    expect(bytes).toEqual(Buffer.from(['\uFEFF日期,指标值', ...rows].join('\r\n'), 'utf8'))
+  }
+})

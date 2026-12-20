@@ -7,6 +7,20 @@ export interface MetricTimeSeriesCsv {
   emptyMessage: string
 }
 
+export function getMetricTimeSeriesObservations(
+  metric: KpiMetric | undefined,
+  range: MetricPeriodRange
+): NonNullable<KpiMetric['observations']> {
+  const { startDate, endDate } = range
+  if ((startDate && !isCalendarDate(startDate)) || (endDate && !isCalendarDate(endDate))) return []
+  if (startDate && endDate && startDate > endDate) return []
+
+  return (metric?.observations ?? [])
+    .filter(({ date }) => isCalendarDate(date) && (!startDate || date >= startDate) && (!endDate || date <= endDate))
+    .slice()
+    .sort((left, right) => left.date.localeCompare(right.date))
+}
+
 export function buildMetricTimeSeriesCsv(
   metric: KpiMetric | undefined,
   range: MetricPeriodRange
@@ -19,9 +33,7 @@ export function buildMetricTimeSeriesCsv(
     return { csv: null, rowCount: 0, emptyMessage: '开始日期不能晚于结束日期，请调整本期日期范围后再导出。' }
   }
 
-  const observations = (metric?.observations ?? [])
-    .filter(({ date }) => isCalendarDate(date) && (!startDate || date >= startDate) && (!endDate || date <= endDate))
-    .sort((left, right) => left.date.localeCompare(right.date))
+  const observations = getMetricTimeSeriesObservations(metric, range)
 
   if (observations.length === 0) {
     return { csv: null, rowCount: 0, emptyMessage: '当前日期范围内没有带日期的观测记录，无法导出时间序列。' }

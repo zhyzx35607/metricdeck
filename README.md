@@ -218,6 +218,19 @@ CSV 导出当前指标在“本期”范围内的观测，包含开始日和结�
 npm run smoke:metric-detail-csv
 ```
 
+#### 核对仪表盘筛选与详情 CSV 导出
+
+在内置的 `revenue-example` 场景中，可用“季度收入”核对仪表盘日期筛选传递到指标详情，并连续导出两次：
+
+1. 将仪表盘日期范围设为 `2026-10-01` 至 `2026-10-31`，打开“季度收入”指标详情。详情“本期”应同步该日期范围，历史观测应显示 `2026-10-01` 的 `0` 和 `2026-10-31` 的 `280000`。点击“导出时间序列 CSV”，文件应包含 `日期,指标值` 表头及 `2026-10-01,0`、`2026-10-31,280000` 两行。
+2. 将详情“本期”开始和结束日期都改为 `2026-11-30`。仪表盘日期范围应同步更新，历史观测只显示 `640000`。再次点击“导出时间序列 CSV”，文件应包含 `日期,指标值` 表头及 `2026-11-30,640000` 一行。
+
+可运行以下烟测自动核对筛选传递、详情历史观测，以及上述两次 CSV 下载：
+
+```bash
+npm run smoke:filtered-detail-handoff
+```
+
 ### 从指标详情维护业务事件
 
 首次启动时，在项目根目录安装依赖并启动开发服务器；之后再次使用时只需启动服务器：
@@ -397,6 +410,7 @@ npm run test:e2e    # 运行 Playwright 浏览器端到端测试
 npm run smoke:metric-targets # 验证主仪表盘目标设置、进度及应用重启后的保存恢复
 npm run smoke:change-drivers # 验证变化来源拆解和分组明细
 npm run smoke:metric-detail-csv # 验证指标详情日期筛选和 CSV 导出
+npm run smoke:filtered-detail-handoff # 验证看板日期筛选传递、详情历史观测和两次 CSV 下载
 npm run smoke:chart-drilldown # 验证趋势点观测明细、筛选继承、关闭和无匹配提示
 node scripts/smoke_dashboard_csv_export.mjs # 验证初始 KPI 与派生指标筛选真实下载、完整行集合、空态提示且无下载、清除恢复
 node scripts/smoke_pdf_export_recovery.mjs # 验证 PDF 原生打印与另存为，并保存 PDF、截图和渲染图证据

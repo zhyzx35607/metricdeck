@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildMetricTimeSeriesCsv } from '../src/features/metric-detail/export'
+import { buildMetricTimeSeriesCsv, getMetricTimeSeriesObservations } from '../src/features/metric-detail/export'
 import type { KpiMetric } from '../src/types/dashboard'
 
 function metricWithObservations(observations: KpiMetric['observations']): KpiMetric {
@@ -15,6 +15,23 @@ function metricWithObservations(observations: KpiMetric['observations']): KpiMet
 }
 
 describe('metric detail time-series CSV', () => {
+  it('provides the same valid, range-limited, sorted observations for the detail history', () => {
+    const metric = metricWithObservations([
+      { date: '2026-03-15', value: 999 },
+      { date: 'not-a-date', value: 1000 },
+      { date: '2026-03-14', value: -1234.56789 },
+      { date: '2026-03-08', value: 0 }
+    ])
+
+    expect(getMetricTimeSeriesObservations(metric, { startDate: '2026-03-08', endDate: '2026-03-14' })).toEqual([
+      { date: '2026-03-08', value: 0 },
+      { date: '2026-03-14', value: -1234.56789 }
+    ])
+    expect(metric.observations?.map(({ date }) => date)).toEqual([
+      '2026-03-15', 'not-a-date', '2026-03-14', '2026-03-08'
+    ])
+  })
+
   it('exports raw values within inclusive dates using UTF-8 BOM and CRLF', () => {
     const metric = metricWithObservations([
       { date: '2026-03-15', value: 999 },
