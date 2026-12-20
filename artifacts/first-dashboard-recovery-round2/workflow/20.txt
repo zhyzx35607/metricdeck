@@ -1,0 +1,24 @@
+STEP=验证指标详情自选周期比较
+START_UTC=2026-12-20T05:34:50.499066+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts
+COMMAND_END
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/metric-detail-period-comparison.spec.ts
+
+[WebServer] (node:175766) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:176091) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/metric-detail-period-comparison.spec.ts:4:1 › 指标详情允许独立选择对比周期并提示本期无数据 (19.2s)
+
+  1 passed (30.8s)
+
+END_UTC=2026-12-20T05:35:27.011575+00:00
+EXIT_CODE=0

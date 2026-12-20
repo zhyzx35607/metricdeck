@@ -1,0 +1,14 @@
+STEP=Lint source and tests
+START_UTC=2026-12-20T05:27:24.093128+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+npm run lint
+COMMAND_END
+
+
+> metricdeck@2.0.0 lint
+> eslint --quiet src tests e2e
+
+
+END_UTC=2026-12-20T05:28:53.196101+00:00
+EXIT_CODE=0

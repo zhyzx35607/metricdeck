@@ -1,0 +1,24 @@
+STEP=Verify dashboard chart image export in Chromium
+START_UTC=2026-12-20T05:31:40.373874+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-chart-image-export.spec.ts
+COMMAND_END
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-chart-image-export.spec.ts
+
+[WebServer] (node:164911) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:164983) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-chart-image-export.spec.ts:5:1 › 导出当前筛选下的单张仪表盘趋势图 PNG (5.1s)
+
+  1 passed (9.8s)
+
+END_UTC=2026-12-20T05:31:52.536668+00:00
+EXIT_CODE=0

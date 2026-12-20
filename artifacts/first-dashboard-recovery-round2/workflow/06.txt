@@ -1,0 +1,28 @@
+STEP=Typecheck & build production bundle
+START_UTC=2026-12-20T05:28:53.198178+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+npm run build
+COMMAND_END
+
+
+> metricdeck@2.0.0 build
+> vue-tsc --noEmit && vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 167 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.48 kB │ gzip:   0.34 kB
+dist/assets/index-vuO2JdI9.css  154.52 kB │ gzip:  24.93 kB
+dist/assets/index-Dr5O2Wb9.js   580.84 kB │ gzip: 192.87 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 20.10s
+
+END_UTC=2026-12-20T05:29:20.020888+00:00
+EXIT_CODE=0

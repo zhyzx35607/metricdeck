@@ -1,0 +1,12 @@
+STEP=验证真实看板阈值保存与筛选高亮
+START_UTC=2026-12-20T05:38:23.429560+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+node scripts/smoke_dashboard_threshold_highlights.mjs
+COMMAND_END
+
+[烟测通过] 收入阈值设置、保存、重载、日期筛选、编辑和删除；指标卡、异常摘要与图表越界标记同步更新。
+[错误检查] console.error、pageerror 和 HTTP 5xx 均为 0；隔离浏览器与预览服务器已验证。
+
+END_UTC=2026-12-20T05:38:50.410405+00:00
+EXIT_CODE=0

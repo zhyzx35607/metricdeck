@@ -1,0 +1,24 @@
+STEP=Verify dashboard trend event annotations in Chromium
+START_UTC=2026-12-20T05:36:28.421655+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+npm run test:e2e:dashboard-business-events
+COMMAND_END
+
+
+> metricdeck@2.0.0 test:e2e:dashboard-business-events
+> playwright test e2e/dashboard-business-events.spec.ts
+
+[WebServer] (node:181008) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:181118) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-business-events.spec.ts:4:1 › 主看板业务事件可编辑、删除并在重开后恢复 (26.1s)
+
+  1 passed (33.5s)
+
+END_UTC=2026-12-20T05:37:05.421067+00:00
+EXIT_CODE=0

@@ -32,6 +32,23 @@ npm run dev
 
 想快速体验周期比较，可在应用中点击仪表盘顶部的“CSV 指标分析”，导入 [`public/examples/period-comparison-sales.csv`](./public/examples/period-comparison-sales.csv)，再按[并排周期比较示例](#并排周期比较示例)设置两期日期。仓库样例无需连接后端即可在本地浏览器中使用。
 
+### 首次打开到第一张指标看板
+
+1. 在浏览器打开终端显示的本地地址。首页先显示内置经营看板；点击顶部的“CSV 指标分析”进入本地数据路径。
+2. 点击“选择 CSV 文件”，选择仓库中的 [`public/examples/subscription-metrics.csv`](./public/examples/subscription-metrics.csv)。文件只在当前浏览器中读取，不会上传到外部服务，也不会覆盖已有看板数据。
+3. 在“日期列”选择 `date`，在“数值指标”勾选 `monthly_revenue`，保持“求和”和默认“最近 30 天”。范围以导入数据最新日期 `2025-07-29` 为准（含首尾），应显示 `28,393`，并生成 30 个点的趋势图。
+4. 将“记分卡日期范围”切换为“最近 7 天”，指标应更新为 `6,794.4`，趋势图更新为 7 个点（`2025-07-23` 至 `2025-07-29`）。恢复“最近 30 天”即可返回默认示例结果。
+
+如果没有看到“CSV 指标分析”，请确认已经打开 `npm run dev` 输出的地址，而不是直接双击 `index.html`。如需自动核验这条真实浏览器路径，可在项目目录运行：
+
+```bash
+npm run smoke:first-dashboard
+```
+
+此烟测会启动真实 Vite 开发服务器，并通过隔离的 Playwright Chromium 从首页执行 CSV 导入、默认指标核对和周期切换；需先安装项目依赖及 Playwright Chromium（例如 `npx playwright install chromium`）。断言包括实际指标值、SVG 折线及原始数据点，并检查浏览器错误和外部网络请求。两张全页截图只使用仓库合成样例数据，默认保存在系统临时目录；如需指定保存位置，可设置 `METRICDECK_SMOKE_ARTIFACT_DIR`。CI 会保存烟测截图、浏览器结果和进程结果。
+
+同一产物目录下的 `first-dashboard-process-result.json` 记录退出状态、信号及端口/进程组释放检查；烟测 runner 收到 `SIGINT` 或 `SIGTERM` 后，会尝试终止 Playwright（非 Windows 平台同时清理其进程组），检查清理结果并以非零状态退出，清理失败也不会报告通过。
+
 ## 导出 PDF 报告
 
 1. 在主仪表盘顶部点击“导出 PDF 报告”，打开“导出打印版 PDF”窗口。

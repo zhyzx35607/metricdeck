@@ -1,0 +1,24 @@
+STEP=Verify dashboard display mode in Chromium
+START_UTC=2026-12-20T05:31:52.537606+00:00
+BASELINE_HEAD=447f17a8a711a12aa2c338397f9cdb4370acd715
+COMMAND_BEGIN
+METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-display-mode.spec.ts
+COMMAND_END
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-display-mode.spec.ts
+
+[WebServer] (node:165697) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:165759) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-display-mode.spec.ts:4:1 › enters dashboard display mode and returns with Escape (15.9s)
+
+  1 passed (20.5s)
+
+END_UTC=2026-12-20T05:32:16.169790+00:00
+EXIT_CODE=0
