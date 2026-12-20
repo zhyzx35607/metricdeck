@@ -17,12 +17,19 @@ const artifactRoot = process.env.METRICDECK_SMOKE_ARTIFACT_DIR
 const runtimeErrors = []
 const previewOutput = []
 const contexts = []
-const artifacts = { screenshots: [], downloads: [] }
+const artifacts = { screenshots: [], downloads: [], records: [] }
+const sessionRecord = {
+  recordType: 'automated-browser-session-resume-replay',
+  interactionSource: 'Playwright Chromium UI interactions; not a human-authored observation',
+  startedAt: new Date().toISOString(),
+  events: []
+}
 let artifactDirectory = artifactRoot
 let browser
 let page
 let server
 let failure
+let expectedRecordCounts = null
 
 try {
   if (!artifactDirectory) artifactDirectory = await (await import('node:fs/promises')).mkdtemp(join(process.env.TMPDIR ?? tmpdir(), 'metricdeck-dashboard-filter-resume-'))
@@ -31,6 +38,11 @@ try {
   const fixtureCsv = await readFile(fixturePath, 'utf8')
   const fixture = parseCsv(fixtureCsv)
   const expected = deriveExpectations(fixture)
+  expectedRecordCounts = {
+    independentlyCalculatedFrom: 'public/examples/change-drivers-sales.csv',
+    filteredSevenDaysOnline: { rows: expected.filtered.rows.length, salesTotal: expected.filtered.total },
+    clearedThirtyDaysAllChannels: { rows: expected.cleared.rows.length, salesTotal: expected.cleared.total }
+  }
   const distIndex = resolve(workspace, 'dist/index.html')
   try {
     await access(distIndex)
@@ -65,6 +77,7 @@ try {
   await page.getByTestId('monthly-target-region').selectOption(expected.dimensionValue)
 
   await expectFilteredState(page, expected.filtered)
+  recordSessionEvent('筛选完成，准备离开分析页', page, '#csv-scorecards', expected.filtered)
   await page.screenshot({ path: artifactPath('filtered-seven-days-online.png'), fullPage: true })
   artifacts.screenshots.push('filtered-seven-days-online.png')
   await exportAndAssert(page, expected.filtered, 'filtered-details-initial.csv')
@@ -72,12 +85,14 @@ try {
   await page.goBack()
   await expect(page.getByTestId('csv-dashboard')).toHaveCount(0)
   await expect(page.getByTestId('csv-scorecards-open')).toBeVisible()
+  recordSessionEvent('浏览器后退，中断 CSV 分析页会话', page, '', null)
   await page.screenshot({ path: artifactPath('history-back-dashboard.png'), fullPage: true })
   artifacts.screenshots.push('history-back-dashboard.png')
 
   await page.goForward()
   await expect(page.getByTestId('csv-dashboard')).toBeVisible()
   await expectFilteredState(page, expected.filtered)
+  recordSessionEvent('浏览器前进，恢复筛选会话', page, '#csv-scorecards', expected.filtered)
   await page.screenshot({ path: artifactPath('history-forward-restored-filters.png'), fullPage: true })
   artifacts.screenshots.push('history-forward-restored-filters.png')
   await exportAndAssert(page, expected.filtered, 'filtered-details-after-history-resume.csv')
@@ -85,12 +100,14 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(page.getByTestId('csv-dashboard')).toBeVisible()
   await expectFilteredState(page, expected.filtered)
+  recordSessionEvent('刷新页面，恢复筛选会话', page, '#csv-scorecards', expected.filtered)
   await page.screenshot({ path: artifactPath('refresh-restored-filters.png'), fullPage: true })
   artifacts.screenshots.push('refresh-restored-filters.png')
   await exportAndAssert(page, expected.filtered, 'filtered-details-after-refresh.csv')
 
   await page.getByTestId('csv-clear-filters').click()
   await expectClearedState(page, expected.cleared)
+  recordSessionEvent('清除筛选并核对控件、汇总与明细', page, '#csv-scorecards', expected.cleared)
   await page.screenshot({ path: artifactPath('cleared-filters.png'), fullPage: true })
   artifacts.screenshots.push('cleared-filters.png')
   await exportAndAssert(page, expected.cleared, 'filtered-details-after-clear.csv')
@@ -98,7 +115,7 @@ try {
   await page.getByRole('button', { name: /返回经营看板/ }).click()
   await expect(page.getByTestId('csv-dashboard')).toHaveCount(0)
   await expect(page.getByTestId('csv-scorecards-open')).toBeVisible()
-  assert.equal(new URL(page.url()).hash, '', '点击返回经营看板后应清除 CSV 路由片段。')
+  recordSessionEvent('点击返回经营看板，结束 CSV 分析会话', page, '', null)
   await page.screenshot({ path: artifactPath('dashboard-after-return.png'), fullPage: true })
   artifacts.screenshots.push('dashboard-after-return.png')
 
@@ -124,9 +141,22 @@ try {
   await stopPreview(server)
 
   if (artifactDirectory) {
+    try {
+      await writeFile(artifactPath('session-resume-record.json'), `${JSON.stringify({
+        ...sessionRecord,
+        status: failure ? 'failed' : 'passed',
+        expectedRecordCounts
+      }, null, 2)}\n`, 'utf8')
+      artifacts.records.push('session-resume-record.json')
+    } catch (writeError) {
+      console.error(`[smoke] Unable to write session-resume-record.json: ${writeError instanceof Error ? writeError.message : String(writeError)}`)
+      process.exitCode = 1
+    }
+
     const result = {
       status: failure ? 'failed' : 'passed',
       fixture: 'public/examples/change-drivers-sales.csv',
+      expectedRecordCounts,
       artifactDirectory,
       artifacts,
       runtimeErrors,
@@ -144,6 +174,21 @@ try {
 
 function artifactPath(filename) {
   return join(artifactDirectory, filename)
+}
+
+function recordSessionEvent(action, targetPage, expectedHash, expectedState) {
+  const url = new URL(targetPage.url())
+  assert.equal(url.pathname, '/', '看板续看地址应保持应用根路径。')
+  assert.equal(url.search, '', '看板续看地址不得包含 CSV 内容或筛选数据查询参数。')
+  assert.equal(url.hash, expectedHash, '看板续看地址只能包含预期的页面路由片段。')
+  assert.equal(url.href, `${url.origin}/${expectedHash}`, '看板续看地址不得包含原始 CSV 数据。')
+  sessionRecord.events.push({
+    observedAt: new Date().toISOString(),
+    action,
+    route: `${url.pathname}${url.hash}`,
+    expectedRows: expectedState?.rows.length ?? null,
+    expectedSalesTotal: expectedState?.total ?? null
+  })
 }
 
 function parseCsv(source) {
@@ -246,7 +291,7 @@ async function expectFilteredState(targetPage, scenario) {
   await expect(targetPage.getByTestId('csv-period')).toHaveValue(String(scenario.period))
   await expect(targetPage.getByTestId('monthly-target-dimension')).toHaveValue(scenario.dimensionColumn)
   await expect(targetPage.getByTestId('monthly-target-region')).toHaveValue(scenario.dimensionValue)
-  await expect(targetPage.getByTestId('csv-kpi-销售额').locator('.metric-value')).toHaveText(String(scenario.total))
+  await expect(targetPage.getByTestId('csv-kpi-销售额').locator('.metric-value')).toHaveText(formatMetricValue(scenario.total))
   await expect(targetPage.getByTestId('csv-filtered-details-empty')).toHaveCount(0)
   await expect(targetPage.locator('[aria-labelledby="preview-title"] .section-heading span')).toHaveText(`共 ${scenario.rows.length} 行 · 显示 ${Math.min(scenario.rows.length, 6)} 行 · 3 列`)
   await expect(targetPage.locator('[aria-labelledby="preview-title"] tbody tr')).toHaveCount(Math.min(scenario.rows.length, 6))
@@ -256,10 +301,14 @@ async function expectClearedState(targetPage, scenario) {
   await expect(targetPage.getByTestId('csv-period')).toHaveValue(String(scenario.period))
   await expect(targetPage.getByTestId('monthly-target-dimension')).toHaveValue('')
   await expect(targetPage.getByTestId('monthly-target-region')).toHaveCount(0)
-  await expect(targetPage.getByTestId('csv-kpi-销售额').locator('.metric-value')).toHaveText(String(scenario.total))
+  await expect(targetPage.getByTestId('csv-kpi-销售额').locator('.metric-value')).toHaveText(formatMetricValue(scenario.total))
   await expect(targetPage.getByTestId('csv-filtered-details-empty')).toHaveCount(0)
   await expect(targetPage.locator('[aria-labelledby="preview-title"] .section-heading span')).toHaveText(`共 ${scenario.rows.length} 行 · 显示 ${Math.min(scenario.rows.length, 6)} 行 · 2 列`)
   await expect(targetPage.locator('[aria-labelledby="preview-title"] tbody tr')).toHaveCount(Math.min(scenario.rows.length, 6))
+}
+
+function formatMetricValue(value) {
+  return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(value)
 }
 
 async function exportAndAssert(targetPage, scenario, archiveName) {

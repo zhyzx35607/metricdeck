@@ -70,7 +70,7 @@ test('创建、切换、重命名并删除仪表盘筛选预设', async ({ page 
   await expect(chartPath('订单数')).toHaveAttribute('d', eastOrdersChart!)
 
   await page.reload()
-  await page.getByTestId('csv-scorecards-open').click()
+  await expect(page.getByTestId('csv-dashboard')).toBeVisible()
   await page.getByTestId('dashboard-view-open').click()
   const reloadedDashboard = page.getByTestId('dashboard-views')
   await reloadedDashboard.getByRole('button', { name: '应用筛选预设：华南 · 30 天' }).click()

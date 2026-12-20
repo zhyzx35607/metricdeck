@@ -43,7 +43,7 @@ test('真实 CSV 看板可维护业务事件并在重开后继续编辑', async 
   await expect(savedView).toBeVisible()
 
   await page.reload()
-  await page.getByRole('button', { name: 'CSV 指标分析' }).click()
+  await expect(page.getByTestId('csv-dashboard')).toBeVisible()
   await expect(page.getByTestId('csv-file-name')).toContainText('business-events-sales.csv')
   await page.getByTestId('dashboard-view-open').click()
   await expect(page.getByTestId('dashboard-view-name')).toBeVisible()
@@ -65,7 +65,7 @@ test('真实 CSV 看板可维护业务事件并在重开后继续编辑', async 
   await expect(restoredEditor.getByTestId('business-event-item')).toHaveCount(1)
 
   await page.reload()
-  await page.getByRole('button', { name: 'CSV 指标分析' }).click()
+  await expect(page.getByTestId('csv-dashboard')).toBeVisible()
   await page.getByTestId('dashboard-view-open').click()
   await page.locator('[data-testid^="dashboard-view-item-"]').filter({ hasText: '业务事件复盘' }).locator('.saved-view-select').click()
   const persistedEditor = page.getByTestId('business-event-editor')
