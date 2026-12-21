@@ -1,0 +1,126 @@
+[烟测] 离线分析 HTML、页面截图、完整日志和结果：/data/factory-workspaces/auto-20261222-metricdeck-offline-analysis-snapshot/artifacts/metric-offline-snapshot-round2
+browserType.launch: Target page, context or browser has been closed
+Browser logs:
+
+<launching> /root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/data/factory-tmp/auto-20261222-metricdeck-offline-analysis-snapshot/playwright_chromiumdev_profile-glU1qz --remote-debugging-pipe --no-startup-window
+<launched> pid=169175
+[pid=169175][err] [169175:169175:1221/143331.842690:FATAL:chrome/browser/process_singleton_posix.cc:315] Socket path too long: /data/factory-tmp/auto-20261222-metricdeck-offline-analysis-snapshot/org.chromium.Chromium.NAmoYR/SingletonSocket.
+[pid=169175][err] [1221/143331.861200:ERROR:third_party/crashpad/crashpad/util/file/file_io_posix.cc:146] open /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq: No such file or directory (2)
+[pid=169175][err] [1221/143331.861327:ERROR:third_party/crashpad/crashpad/util/file/file_io_posix.cc:146] open /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq: No such file or directory (2)
+[pid=169175][err] Received signal 6
+[pid=169175][err] #0 0x57e7a18ceb83 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x670ab82)
+[pid=169175][err] #1 0x57e7a78f7ef4 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc733ef3)
+[pid=169175][err] #2 0x744d0d245330 (/usr/lib/x86_64-linux-gnu/libc.so.6+0x4532f)
+[pid=169175][err] #3 0x744d0d24527e (/usr/lib/x86_64-linux-gnu/libc.so.6+0x4527d)
+[pid=169175][err] #4 0x744d0d2288ff (/usr/lib/x86_64-linux-gnu/libc.so.6+0x288fe)
+[pid=169175][err] #5 0x57e7a78ee7e5 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc72a7e4)
+[pid=169175][err] #6 0x57e7a78ae5cd (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc6ea5cc)
+[pid=169175][err] #7 0x57e7a78ae51d (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc6ea51c)
+[pid=169175][err] #8 0x57e7a07fca14 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x5638a13)
+[pid=169175][err] #9 0x57e7a2101529 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x6f3d528)
+[pid=169175][err] #10 0x57e7a168b9e6 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c79e5)
+[pid=169175][err] #11 0x57e7a168bfbf (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c7fbe)
+[pid=169175][err] #12 0x57e7a168bf74 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c7f73)
+[pid=169175][err] #13 0x57e7a238c72d (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x71c872c)
+[pid=169175][err] #14 0x57e7a238b7c3 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x71c77c2)
+[pid=169175][err] #15 0x57e7a1a18478 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x6854477)
+[pid=169175][err] #16 0x57e7a136e81b (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x61aa81a)
+[pid=169175][err] #17 0x57e7a136ef44 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x61aaf43)
+[pid=169175][err] #18 0x744d0d22a1ca (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9)
+[pid=169175][err] #19 0x744d0d22a28b (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a28a)
+[pid=169175][err] #20 0x57e7a2ae354a (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x791f549)
+[pid=169175][err]   r8: 00000dec0014c1df  r9: 0000000000000001 r10: 0000000000000008 r11: 0000000000000246
+[pid=169175][err]  r12: 0000000000000006 r13: 000057e400000000 r14: 0000000000000016 r15: 00007ffd7776c150
+[pid=169175][err]   di: 00000000000294d7  si: 00000000000294d7  bp: 00007ffd7776bad0  bx: 00000000000294d7
+[pid=169175][err]   dx: 0000000000000006  ax: 0000000000000000  cx: 0000744d0d29e8fc  sp: 00007ffd7776ba90
+[pid=169175][err]   ip: 0000744d0d29e8fc efl: 0000000000000246 cgf: 002b000000000033 erf: 0000000000000000
+[pid=169175][err]  trp: 0000000000000000 msk: 0000000000000000 cr2: 0000000000000000
+[pid=169175][err] [end of stack trace]
+Call log:
+[2m  - <launching> /root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/data/factory-tmp/auto-20261222-metricdeck-offline-analysis-snapshot/playwright_chromiumdev_profile-glU1qz --remote-debugging-pipe --no-startup-window[22m
+[2m  - <launched> pid=169175[22m
+[2m  - [pid=169175][err] [169175:169175:1221/143331.842690:FATAL:chrome/browser/process_singleton_posix.cc:315] Socket path too long: /data/factory-tmp/auto-20261222-metricdeck-offline-analysis-snapshot/org.chromium.Chromium.NAmoYR/SingletonSocket.[22m
+[2m  - [pid=169175][err] [1221/143331.861200:ERROR:third_party/crashpad/crashpad/util/file/file_io_posix.cc:146] open /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq: No such file or directory (2)[22m
+[2m  - [pid=169175][err] [1221/143331.861327:ERROR:third_party/crashpad/crashpad/util/file/file_io_posix.cc:146] open /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq: No such file or directory (2)[22m
+[2m  - [pid=169175][err] Received signal 6[22m
+[2m  - [pid=169175][err] #0 0x57e7a18ceb83 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x670ab82)[22m
+[2m  - [pid=169175][err] #1 0x57e7a78f7ef4 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc733ef3)[22m
+[2m  - [pid=169175][err] #2 0x744d0d245330 (/usr/lib/x86_64-linux-gnu/libc.so.6+0x4532f)[22m
+[2m  - [pid=169175][err] #3 0x744d0d24527e (/usr/lib/x86_64-linux-gnu/libc.so.6+0x4527d)[22m
+[2m  - [pid=169175][err] #4 0x744d0d2288ff (/usr/lib/x86_64-linux-gnu/libc.so.6+0x288fe)[22m
+[2m  - [pid=169175][err] #5 0x57e7a78ee7e5 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc72a7e4)[22m
+[2m  - [pid=169175][err] #6 0x57e7a78ae5cd (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc6ea5cc)[22m
+[2m  - [pid=169175][err] #7 0x57e7a78ae51d (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc6ea51c)[22m
+[2m  - [pid=169175][err] #8 0x57e7a07fca14 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x5638a13)[22m
+[2m  - [pid=169175][err] #9 0x57e7a2101529 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x6f3d528)[22m
+[2m  - [pid=169175][err] #10 0x57e7a168b9e6 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c79e5)[22m
+[2m  - [pid=169175][err] #11 0x57e7a168bfbf (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c7fbe)[22m
+[2m  - [pid=169175][err] #12 0x57e7a168bf74 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c7f73)[22m
+[2m  - [pid=169175][err] #13 0x57e7a238c72d (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x71c872c)[22m
+[2m  - [pid=169175][err] #14 0x57e7a238b7c3 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x71c77c2)[22m
+[2m  - [pid=169175][err] #15 0x57e7a1a18478 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x6854477)[22m
+[2m  - [pid=169175][err] #16 0x57e7a136e81b (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x61aa81a)[22m
+[2m  - [pid=169175][err] #17 0x57e7a136ef44 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x61aaf43)[22m
+[2m  - [pid=169175][err] #18 0x744d0d22a1ca (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9)[22m
+[2m  - [pid=169175][err] #19 0x744d0d22a28b (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a28a)[22m
+[2m  - [pid=169175][err] #20 0x57e7a2ae354a (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x791f549)[22m
+[2m  - [pid=169175][err]   r8: 00000dec0014c1df  r9: 0000000000000001 r10: 0000000000000008 r11: 0000000000000246[22m
+[2m  - [pid=169175][err]  r12: 0000000000000006 r13: 000057e400000000 r14: 0000000000000016 r15: 00007ffd7776c150[22m
+[2m  - [pid=169175][err]   di: 00000000000294d7  si: 00000000000294d7  bp: 00007ffd7776bad0  bx: 00000000000294d7[22m
+[2m  - [pid=169175][err]   dx: 0000000000000006  ax: 0000000000000000  cx: 0000744d0d29e8fc  sp: 00007ffd7776ba90[22m
+[2m  - [pid=169175][err]   ip: 0000744d0d29e8fc efl: 0000000000000246 cgf: 002b000000000033 erf: 0000000000000000[22m
+[2m  - [pid=169175][err]  trp: 0000000000000000 msk: 0000000000000000 cr2: 0000000000000000[22m
+[2m  - [pid=169175][err] [end of stack trace][22m
+[2m  - [pid=169175] <gracefully close start>[22m
+[2m  - [pid=169175] <kill>[22m
+[2m  - [pid=169175] <will force kill>[22m
+[2m  - [pid=169175] <process did exit: exitCode=null, signal=SIGABRT>[22m
+[2m  - [pid=169175] starting temporary directories cleanup[22m
+[2m  - [pid=169175] finished temporary directories cleanup[22m
+[2m  - [pid=169175] <gracefully close end>[22m
+
+    at /data/factory-workspaces/auto-20261222-metricdeck-offline-analysis-snapshot/scripts/smoke_metric_offline_snapshot.mjs:63:28 {
+  log: [
+    '  - <launching> /root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/data/factory-tmp/auto-20261222-metricdeck-offline-analysis-snapshot/playwright_chromiumdev_profile-glU1qz --remote-debugging-pipe --no-startup-window',
+    '  - <launched> pid=169175',
+    '  - [pid=169175][err] [169175:169175:1221/143331.842690:FATAL:chrome/browser/process_singleton_posix.cc:315] Socket path too long: /data/factory-tmp/auto-20261222-metricdeck-offline-analysis-snapshot/org.chromium.Chromium.NAmoYR/SingletonSocket.',
+    '  - [pid=169175][err] [1221/143331.861200:ERROR:third_party/crashpad/crashpad/util/file/file_io_posix.cc:146] open /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq: No such file or directory (2)',
+    '  - [pid=169175][err] [1221/143331.861327:ERROR:third_party/crashpad/crashpad/util/file/file_io_posix.cc:146] open /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq: No such file or directory (2)',
+    '  - [pid=169175][err] Received signal 6',
+    '  - [pid=169175][err] #0 0x57e7a18ceb83 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x670ab82)',
+    '  - [pid=169175][err] #1 0x57e7a78f7ef4 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc733ef3)',
+    '  - [pid=169175][err] #2 0x744d0d245330 (/usr/lib/x86_64-linux-gnu/libc.so.6+0x4532f)',
+    '  - [pid=169175][err] #3 0x744d0d24527e (/usr/lib/x86_64-linux-gnu/libc.so.6+0x4527d)',
+    '  - [pid=169175][err] #4 0x744d0d2288ff (/usr/lib/x86_64-linux-gnu/libc.so.6+0x288fe)',
+    '  - [pid=169175][err] #5 0x57e7a78ee7e5 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc72a7e4)',
+    '  - [pid=169175][err] #6 0x57e7a78ae5cd (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc6ea5cc)',
+    '  - [pid=169175][err] #7 0x57e7a78ae51d (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc6ea51c)',
+    '  - [pid=169175][err] #8 0x57e7a07fca14 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x5638a13)',
+    '  - [pid=169175][err] #9 0x57e7a2101529 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x6f3d528)',
+    '  - [pid=169175][err] #10 0x57e7a168b9e6 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c79e5)',
+    '  - [pid=169175][err] #11 0x57e7a168bfbf (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c7fbe)',
+    '  - [pid=169175][err] #12 0x57e7a168bf74 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c7f73)',
+    '  - [pid=169175][err] #13 0x57e7a238c72d (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x71c872c)',
+    '  - [pid=169175][err] #14 0x57e7a238b7c3 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x71c77c2)',
+    '  - [pid=169175][err] #15 0x57e7a1a18478 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x6854477)',
+    '  - [pid=169175][err] #16 0x57e7a136e81b (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x61aa81a)',
+    '  - [pid=169175][err] #17 0x57e7a136ef44 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x61aaf43)',
+    '  - [pid=169175][err] #18 0x744d0d22a1ca (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9)',
+    '  - [pid=169175][err] #19 0x744d0d22a28b (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a28a)',
+    '  - [pid=169175][err] #20 0x57e7a2ae354a (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x791f549)',
+    '  - [pid=169175][err]   r8: 00000dec0014c1df  r9: 0000000000000001 r10: 0000000000000008 r11: 0000000000000246',
+    '  - [pid=169175][err]  r12: 0000000000000006 r13: 000057e400000000 r14: 0000000000000016 r15: 00007ffd7776c150',
+    '  - [pid=169175][err]   di: 00000000000294d7  si: 00000000000294d7  bp: 00007ffd7776bad0  bx: 00000000000294d7',
+    '  - [pid=169175][err]   dx: 0000000000000006  ax: 0000000000000000  cx: 0000744d0d29e8fc  sp: 00007ffd7776ba90',
+    '  - [pid=169175][err]   ip: 0000744d0d29e8fc efl: 0000000000000246 cgf: 002b000000000033 erf: 0000000000000000',
+    '  - [pid=169175][err]  trp: 0000000000000000 msk: 0000000000000000 cr2: 0000000000000000',
+    '  - [pid=169175][err] [end of stack trace]',
+    '  - [pid=169175] <gracefully close start>',
+    '  - [pid=169175] <kill>',
+    '  - [pid=169175] <will force kill>',
+    '  - [pid=169175] <process did exit: exitCode=null, signal=SIGABRT>',
+    '  - [pid=169175] starting temporary directories cleanup',
+    '  - [pid=169175] finished temporary directories cleanup',
+    '  - [pid=169175] <gracefully close end>'
+  ]
+}

@@ -1,0 +1,18 @@
+$ TMPDIR=/tmp METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-display-mode.spec.ts
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-display-mode.spec.ts
+
+[WebServer] (node:229191) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:229366) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-display-mode.spec.ts:4:1 › enters dashboard display mode and returns with Escape (25.8s)
+
+  1 passed (31.2s)
+
+[exit 0]

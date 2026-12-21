@@ -183,6 +183,90 @@ describe('看板周期对比', () => {
     expect((emptyPanel.get<HTMLButtonElement>('[data-testid="dashboard-period-comparison-export-csv"]').element).disabled).toBe(true)
   })
 
+  it('离线分析快照沿用筛选后的可见格式和手动对照期', async () => {
+    const panel = mount(DashboardPeriodComparison, {
+      props: {
+        dashboardId: 'revenue-example',
+        dashboardTitle: '净收入分析',
+        filters: [{ label: '地区', value: '华东' }],
+        snapshotVisible: false,
+        metrics: [
+          makeMetric('removed', [{ date: '2026-11-30', value: 500 }]),
+          {
+            ...makeMetric('net-revenue', [
+              { date: '2026-10-01', value: 5.125 },
+              { date: '2026-10-31', value: 12.375 },
+              { date: '2026-11-30', value: 30.25 }
+            ]),
+            label: '净收入',
+            unit: '万元',
+            decimals: 2
+          }
+        ],
+        currentRange: november
+      }
+    })
+    const createObjectUrl = vi.fn(() => 'blob:analysis-snapshot')
+    let downloadName = ''
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      downloadName = this.download
+    })
+    vi.stubGlobal('URL', { createObjectURL: createObjectUrl, revokeObjectURL: vi.fn() })
+
+    await panel.get('[data-testid="dashboard-period-previous-start"]').setValue('2026-10-01')
+    await panel.get('[data-testid="dashboard-period-previous-end"]').setValue('2026-10-01')
+    await panel.setProps({
+      metrics: [{
+        ...makeMetric('net-revenue', [
+          { date: '2026-10-01', value: 5.125 },
+          { date: '2026-10-31', value: 12.375 },
+          { date: '2026-11-30', value: 30.25 }
+        ]),
+        label: '净收入',
+        unit: '万元',
+        decimals: 2
+      }]
+    })
+
+    const row = panel.get('[data-testid="dashboard-period-comparison-metric-net-revenue"]')
+    expect(panel.find('[data-testid="dashboard-period-comparison-metric-removed"]').exists()).toBe(false)
+    expect(row.get('[data-testid="current-value"]').text()).toBe('30.25 万元')
+    expect(row.get('[data-testid="previous-value"]').text()).toBe('5.13 万元')
+    expect(row.get('[data-testid="difference"]').text()).toBe('+25.13 万元')
+    expect(row.get('[data-testid="percent-change"]').text()).toBe('+490.24%')
+
+    panel.vm.downloadAnalysisSnapshot()
+    expect(createObjectUrl).not.toHaveBeenCalled()
+    expect(anchorClick).not.toHaveBeenCalled()
+
+    await panel.setProps({ snapshotVisible: true })
+    panel.vm.downloadAnalysisSnapshot()
+
+    expect(createObjectUrl).toHaveBeenCalledOnce()
+    expect(anchorClick).toHaveBeenCalledOnce()
+    expect(downloadName).toBe('metricdeck-净收入分析-分析快照.html')
+    const html = await readBlob(createObjectUrl.mock.calls[0][0] as Blob)
+    expect(createObjectUrl.mock.calls[0][0]).toMatchObject({ type: 'text/html;charset=utf-8' })
+    const document = new DOMParser().parseFromString(html, 'text/html')
+
+    expect(document.querySelector('[data-testid="snapshot-dashboard-title"]')?.textContent).toBe('净收入分析')
+    expect(document.querySelector('[data-testid="snapshot-filter"] dt')?.textContent).toBe('地区')
+    expect(document.querySelector('[data-testid="snapshot-filter"] dd')?.textContent).toBe('华东')
+    expect(document.querySelector('[data-testid="snapshot-current-range"]')?.textContent).toBe('2026-11-01 至 2026-11-30')
+    expect(document.querySelector('[data-testid="snapshot-previous-range"]')?.textContent).toBe('2026-10-01 至 2026-10-01')
+    const exportedMetric = document.querySelector('[data-testid="snapshot-metric"]')
+    expect(document.querySelectorAll('[data-testid="snapshot-metric"]')).toHaveLength(1)
+    expect(exportedMetric?.querySelector('h2')?.textContent).toBe(row.get('h3').text())
+    expect(exportedMetric?.querySelector('.description')?.textContent).toBe(row.get('.dashboard-period-comparison__metric-heading p').text())
+    for (const testId of ['current-value', 'previous-value', 'difference', 'percent-change']) {
+      expect(exportedMetric?.querySelector(`[data-testid="${testId}"]`)?.textContent)
+        .toBe(row.get(`[data-testid="${testId}"]`).text())
+    }
+    expect(Array.from(exportedMetric?.querySelectorAll('.notes p') ?? [], note => note.textContent))
+      .toEqual(Array.from(row.findAll('.dashboard-period-comparison__details p'), note => note.text()))
+    expect(html).not.toMatch(/500|removed/)
+  })
+
   it('无效周期显示提示，修正后恢复自动上期及比较值', async () => {
     const panel = mountComparison([revenue], { startDate: '2026-11-30', endDate: '2026-11-01' })
     const row = panel.get('[data-testid="dashboard-period-comparison-metric-revenue"]')

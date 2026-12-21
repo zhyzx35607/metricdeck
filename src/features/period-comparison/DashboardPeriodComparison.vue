@@ -89,29 +89,26 @@
         <header class="dashboard-period-comparison__metric-heading">
           <div>
             <h3>{{ item.metric.label }}</h3>
-            <p>
-              {{ aggregationLabel(item.metric) }} · {{ item.metric.unit || '无单位' }}
-              <span v-if="item.metric.cumulative">· 累计指标</span>
-            </p>
+            <p>{{ item.description }}</p>
           </div>
         </header>
 
         <dl class="dashboard-period-comparison__values">
           <div>
             <dt>本期数值</dt>
-            <dd data-testid="current-value">{{ formatMetricPeriodValue(item.comparison.currentValue, item.metric) }}</dd>
+            <dd data-testid="current-value">{{ item.currentValue }}</dd>
           </div>
           <div>
             <dt>上期数值</dt>
-            <dd data-testid="previous-value">{{ formatMetricPeriodValue(item.comparison.previousValue, item.metric) }}</dd>
+            <dd data-testid="previous-value">{{ item.previousValue }}</dd>
           </div>
           <div>
             <dt>差额</dt>
-            <dd data-testid="difference">{{ formatMetricPeriodDifference(item.comparison.difference, item.metric) }}</dd>
+            <dd data-testid="difference">{{ item.difference }}</dd>
           </div>
           <div>
             <dt>变化比例</dt>
-            <dd data-testid="percent-change">{{ formatMetricPeriodPercent(item.comparison.percentChange) }}</dd>
+            <dd data-testid="percent-change">{{ item.percentChange }}</dd>
           </div>
         </dl>
 
@@ -121,24 +118,19 @@
             role="status"
             :class="{ 'is-unavailable': item.comparison.unavailableReason }"
           >
-            {{ item.comparison.unavailableReason ?? '两期均有可计算的指标值。' }}
-            <template v-if="!item.hasDatedObservations">该指标暂无有效日期观测，无法按周期比较。</template>
+            {{ item.status }}
           </p>
-          <p v-if="item.comparison.currentCoverage" class="dashboard-period-comparison__coverage">
-            本期已记录 {{ item.comparison.currentCoverage.recordedDays }} / {{ item.comparison.currentCoverage.calendarDays }} 天，
-            有效值 {{ item.comparison.currentCoverage.validValues }} 条，
-            缺失值 {{ item.comparison.currentCoverage.missingValues }} 条。
+          <p v-if="item.currentCoverageText" class="dashboard-period-comparison__coverage">
+            {{ item.currentCoverageText }}
           </p>
-          <p v-if="item.comparison.previousCoverage" class="dashboard-period-comparison__coverage">
-            上期已记录 {{ item.comparison.previousCoverage.recordedDays }} / {{ item.comparison.previousCoverage.calendarDays }} 天，
-            有效值 {{ item.comparison.previousCoverage.validValues }} 条，
-            缺失值 {{ item.comparison.previousCoverage.missingValues }} 条。
+          <p v-if="item.previousCoverageText" class="dashboard-period-comparison__coverage">
+            {{ item.previousCoverageText }}
           </p>
           <p
-            v-if="item.metric.cumulative && (item.comparison.currentBaselineAssumedZero || item.comparison.previousBaselineAssumedZero)"
+            v-if="item.baselineNote"
             class="dashboard-period-comparison__baseline"
           >
-            区间开始前暂无有效快照，累计指标基线按 0 计算。
+            {{ item.baselineNote }}
           </p>
         </div>
       </article>
@@ -151,9 +143,14 @@ import { computed, reactive, watch } from 'vue'
 import type { KpiMetric } from '../../types/dashboard'
 import {
   compareMetricPeriods,
+  type MetricPeriodCoverage,
   type MetricPeriodRange
 } from './metric-comparison'
-import { buildPeriodComparisonCsv } from './export'
+import {
+  buildDashboardAnalysisSnapshotHtml,
+  buildPeriodComparisonCsv,
+  type DashboardAnalysisSnapshotData
+} from './export'
 import {
   formatMetricPeriodDifference,
   formatMetricPeriodPercent,
@@ -162,6 +159,9 @@ import {
 
 const props = defineProps<{
   dashboardId: string
+  dashboardTitle?: string
+  filters?: DashboardAnalysisSnapshotData['filters']
+  snapshotVisible?: boolean
   metrics: KpiMetric[]
   currentRange: MetricPeriodRange
 }>()
@@ -176,10 +176,9 @@ const previousRange = computed(() =>
   previousRangeOverrides.get(props.dashboardId) ?? automaticPreviousRange(props.currentRange)
 )
 
-const metricComparisons = computed(() => props.metrics.map(metric => ({
-  metric,
-  hasDatedObservations: metric.observations?.some(observation => parseCalendarDate(observation.date) !== null) ?? false,
-  comparison: compareMetricPeriods(
+const metricComparisons = computed(() => props.metrics.map(metric => {
+  const hasDatedObservations = metric.observations?.some(observation => parseCalendarDate(observation.date) !== null) ?? false
+  const comparison = compareMetricPeriods(
     metric.observations ?? [],
     metric.aggregation,
     metric.cumulative,
@@ -187,7 +186,22 @@ const metricComparisons = computed(() => props.metrics.map(metric => ({
     props.currentRange.endDate,
     previousRange.value ?? undefined
   )
-})))
+  return {
+    metric,
+    comparison,
+    description: `${aggregationLabel(metric)} · ${metric.unit || '无单位'}${metric.cumulative ? ' · 累计指标' : ''}`,
+    currentValue: formatMetricPeriodValue(comparison.currentValue, metric),
+    previousValue: formatMetricPeriodValue(comparison.previousValue, metric),
+    difference: formatMetricPeriodDifference(comparison.difference, metric),
+    percentChange: formatMetricPeriodPercent(comparison.percentChange),
+    status: `${comparison.unavailableReason ?? '两期均有可计算的指标值。'}${hasDatedObservations ? '' : '该指标暂无有效日期观测，无法按周期比较。'}`,
+    currentCoverageText: coverageLabel('本期', comparison.currentCoverage),
+    previousCoverageText: coverageLabel('上期', comparison.previousCoverage),
+    baselineNote: metric.cumulative && (comparison.currentBaselineAssumedZero || comparison.previousBaselineAssumedZero)
+      ? '区间开始前暂无有效快照，累计指标基线按 0 计算。'
+      : ''
+  }
+}))
 
 watch(
   () => [props.dashboardId, props.currentRange.startDate, props.currentRange.endDate] as const,
@@ -256,8 +270,46 @@ function downloadCsv(): void {
   window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
 }
 
+function downloadAnalysisSnapshot(): void {
+  if (props.snapshotVisible === false || !metricComparisons.value.length) return
+
+  const title = props.dashboardTitle ?? props.dashboardId
+  const html = buildDashboardAnalysisSnapshotHtml({
+    dashboardTitle: title,
+    generatedAt: new Date().toISOString(),
+    filters: props.filters?.map(({ label, value }) => ({ label, value })) ?? [],
+    currentRange: rangeLabel(props.currentRange),
+    previousRange: rangeLabel(previousRange.value),
+    metrics: metricComparisons.value.map(item => ({
+      label: item.metric.label,
+      description: item.description,
+      currentValue: item.currentValue,
+      previousValue: item.previousValue,
+      difference: item.difference,
+      percentChange: item.percentChange,
+      notes: [item.status, item.currentCoverageText, item.previousCoverageText, item.baselineNote].filter(Boolean)
+    }))
+  })
+  const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = blobUrl
+  link.download = `metricdeck-${safeFilename(title)}-分析快照.html`
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
+}
+
+defineExpose({ downloadAnalysisSnapshot })
+
 function rangeLabel(range: MetricPeriodRange | null): string {
-  return range ? `${range.startDate} 至 ${range.endDate}` : '未设置'
+  return range ? `${range.startDate || '未设置'} 至 ${range.endDate || '未设置'}` : '未设置'
+}
+
+function coverageLabel(period: string, coverage: MetricPeriodCoverage | null): string {
+  return coverage
+    ? `${period}已记录 ${coverage.recordedDays} / ${coverage.calendarDays} 天， 有效值 ${coverage.validValues} 条， 缺失值 ${coverage.missingValues} 条。`
+    : ''
 }
 
 function safeFilename(value: string): string {

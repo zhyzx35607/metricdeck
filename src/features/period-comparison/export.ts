@@ -42,6 +42,23 @@ export interface PeriodComparisonCsvRow {
   changePercentStatus: PeriodComparisonStatus
 }
 
+export interface DashboardAnalysisSnapshotData {
+  dashboardTitle: string
+  generatedAt: string
+  filters: Array<{ label: string; value: string }>
+  currentRange: string
+  previousRange: string
+  metrics: Array<{
+    label: string
+    description: string
+    currentValue: string
+    previousValue: string
+    difference: string
+    percentChange: string
+    notes: string[]
+  }>
+}
+
 const numberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
 
 function escapeHtml(value: string): string {
@@ -259,6 +276,62 @@ export function buildPeriodComparisonHtml(data: PeriodComparisonExportData): str
       </table></div>
     </section>
     <footer>本报告为独立离线 HTML 文件，可在浏览器中打开或打印。</footer>
+  </main>
+</body>
+</html>`
+}
+
+export function buildDashboardAnalysisSnapshotHtml(data: DashboardAnalysisSnapshotData): string {
+  const title = escapeHtml(data.dashboardTitle)
+  const filters = data.filters.length
+    ? `<dl class="filters">${data.filters.map(filter => `<div data-testid="snapshot-filter"><dt>${escapeHtml(filter.label)}</dt><dd>${escapeHtml(filter.value)}</dd></div>`).join('')}</dl>`
+    : '<p class="muted">未设置筛选条件。</p>'
+  const metrics = data.metrics.length
+    ? data.metrics.map(metric => `<article class="metric" data-testid="snapshot-metric">
+        <h2>${escapeHtml(metric.label)}</h2>
+        <p class="description">${escapeHtml(metric.description)}</p>
+        <dl class="values">
+          <div><dt>本期值</dt><dd data-testid="current-value">${escapeHtml(metric.currentValue)}</dd></div>
+          <div><dt>对照期值</dt><dd data-testid="previous-value">${escapeHtml(metric.previousValue)}</dd></div>
+          <div><dt>绝对变化</dt><dd data-testid="difference">${escapeHtml(metric.difference)}</dd></div>
+          <div><dt>变化百分比</dt><dd data-testid="percent-change">${escapeHtml(metric.percentChange)}</dd></div>
+        </dl>
+        ${metric.notes.length ? `<div class="notes">${metric.notes.map(note => `<p>${escapeHtml(note)}</p>`).join('')}</div>` : ''}
+      </article>`).join('')
+    : '<p class="empty">当前看板没有可展示的指标。</p>'
+
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title} · 离线分析快照</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--panel:#101d2e;--line:#24364c;--muted:#a7b7cb;--text:#edf4ff;--accent:#38d6e7}
+    *{box-sizing:border-box}body{margin:0;padding:32px;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:1120px;margin:0 auto}h1,h2,p,dl,dd{margin:0}h1{margin:6px 0 10px;font-size:clamp(26px,4vw,40px);line-height:1.3}h2{font-size:20px;line-height:1.4}.eyebrow{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.08em}.meta,.muted,.description,dt{color:var(--muted)}.notice{margin-top:16px;padding:14px 16px;border:1px solid #725b32;border-radius:10px;background:#2c2519;color:#ffe2a8}
+    .panel,.metric{margin-top:20px;padding:22px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow-wrap:anywhere}.panel h2{margin-bottom:16px;font-size:17px}.filters,.periods,.values{display:grid;gap:18px}.filters{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}.filters dt,.periods dt,.values dt{font-size:13px}.filters dd,.periods dd{margin-top:4px;font-weight:600;white-space:pre-wrap}.periods{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:20px}.metric{margin-top:0;min-width:0}.description{margin-top:8px;white-space:pre-wrap}.values{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:22px}.values dd{margin-top:5px;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;white-space:pre-wrap}.notes{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}.notes p{white-space:pre-wrap}.notes p+p{margin-top:8px}.empty{grid-column:1/-1;padding:24px;border:1px solid var(--line);border-radius:14px;color:var(--muted)}footer{padding:24px 2px;color:var(--muted);font-size:12px}
+    @media(max-width:700px){body{padding:20px 12px}.metrics,.periods,.filters{grid-template-columns:1fr}.panel,.metric{padding:18px}.values dd{font-size:20px}}
+    @media print{body{padding:0;background:#fff;color:#172235;--line:#cbd5e1;--muted:#53657c}.panel,.metric{background:#fff;break-inside:avoid}.eyebrow{color:#087c8d}.notice{background:#fff7e8;color:#664b12;border-color:#d8bd82}.metrics{display:block}.metric+.metric{margin-top:20px}footer{color:#53657c}}
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">METRICDECK · 离线分析快照</p>
+      <h1 data-testid="snapshot-dashboard-title">${title}</h1>
+      <p class="meta">生成时间：<span data-testid="snapshot-generated-at">${escapeHtml(data.generatedAt)}</span></p>
+      <p class="notice">这是生成时的静态快照，不会自动更新。筛选条件、比较范围和指标结果均保留为生成时的状态。</p>
+    </header>
+    <section class="panel" aria-label="筛选条件与比较范围">
+      <h2>筛选条件与比较范围</h2>
+      ${filters}
+      <dl class="periods">
+        <div><dt>本期范围</dt><dd data-testid="snapshot-current-range">${escapeHtml(data.currentRange)}</dd></div>
+        <div><dt>对照期范围</dt><dd data-testid="snapshot-previous-range">${escapeHtml(data.previousRange)}</dd></div>
+      </dl>
+    </section>
+    <section class="metrics" aria-label="指标分析结果">${metrics}</section>
+    <footer>本文件可直接在浏览器中离线打开，无需联网；页面仅展示导出时的分析结果。</footer>
   </main>
 </body>
 </html>`

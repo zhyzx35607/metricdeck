@@ -13,22 +13,33 @@ MetricDeck 是一个使用 Vue 3 和 TypeScript 构建的经营分析工作台�
 - 为指标设置上下限阈值，在指标卡和趋势图中查看越界状态，并随当前筛选更新。
 - 在指标详情设置本周或本月目标，并在仪表盘查看目标进度、达成状态和差距。
 - 保存筛选预设、分析视图和会议备注，下载当前看板观测、筛选明细、趋势数据或指标详情时间序列 CSV，导出可离线查看的 HTML 报告。
+- 将当前看板周期对比导出为单个离线 HTML 分析快照，保留可见指标、筛选条件和两期范围，接收者双击即可查看。
 - 保存当前仪表盘的本地指标快照，并比较最近两次存档；也可创建只读分享快照，让他人查看创建时的指标和图表。
 
 导入的 CSV 在浏览器中读取。筛选预设、保存的视图、本地指标快照和分享链接管理信息保存在当前浏览器中。只读分享快照保存在提供分享 API 的服务端；任何获得链接的人都可以查看快照，请勿分享敏感数据。
 
 ## 快速启动
 
-需要 Node.js 22 或更新版本，以及 npm。在尚未安装项目依赖的新机器上，运行以下命令获取源码、安装依赖并启动开发服务器，然后打开终端显示的本地地址（通常是 `http://localhost:5173`）。本地样例可直接在浏览器中运行，无需启动后端服务。
+需要 Node.js 22 和 npm。在尚未安装项目依赖的新机器上，运行以下命令获取源码、安装依赖并启动开发服务器，然后打开终端显示的本地地址（通常是 `http://127.0.0.1:5173`）。本地样例可直接在浏览器中运行，无需单独启动后端服务。
 
 ```bash
 git clone https://github.com/zhyzx35607/metricdeck.git
 cd metricdeck
 npm ci
-npm run dev
+npm run dev -- --host 127.0.0.1
 ```
 
-`npm ci` 按锁文件安装依赖；依赖只需安装一次。以后再次启动时，进入项目目录运行 `npm run dev` 即可。
+`npm ci` 按仓库中的 `package-lock.json` 安装依赖；依赖只需安装一次。以后再次启动时，进入项目目录运行 `npm run dev -- --host 127.0.0.1` 即可。
+
+如需使用生产构建，在项目目录运行以下命令，然后打开终端显示的预览地址（通常是 `http://127.0.0.1:4173`）：
+
+```bash
+npm ci
+npm run build
+npm run preview -- --host 127.0.0.1
+```
+
+开发服务和生产预览均可导出离线分析快照。普通浏览和导出无需安装 Playwright；浏览器自动验证的准备方式见下文。
 
 想快速体验周期比较，可在应用中点击仪表盘顶部的“CSV 指标分析”，导入 [`public/examples/period-comparison-sales.csv`](./public/examples/period-comparison-sales.csv)，再按[并排周期比较示例](#并排周期比较示例)设置两期日期。仓库样例无需连接后端即可在本地浏览器中使用。
 
@@ -48,6 +59,33 @@ npm run smoke:first-dashboard
 此烟测会启动真实 Vite 开发服务器，并通过隔离的 Playwright Chromium 从首页执行 CSV 导入、默认指标核对和周期切换；需先安装项目依赖及 Playwright Chromium（例如 `npx playwright install chromium`）。断言包括实际指标值、SVG 折线及原始数据点，并检查浏览器错误和外部网络请求。两张全页截图只使用仓库合成样例数据，默认保存在系统临时目录；如需指定保存位置，可设置 `METRICDECK_SMOKE_ARTIFACT_DIR`。CI 会保存烟测截图、浏览器结果和进程结果。
 
 同一产物目录下的 `first-dashboard-process-result.json` 记录退出状态、信号及端口/进程组释放检查；烟测 runner 收到 `SIGINT` 或 `SIGTERM` 后，会尝试终止 Playwright（非 Windows 平台同时清理其进程组），检查清理结果并以非零状态退出，清理失败也不会报告通过。
+
+## 导出离线分析快照
+
+1. 按上面的快速启动命令打开应用，在主仪表盘选择“收入与成本目标”（`revenue-example`）。这是仓库内置的脱敏营收样例，无需导入文件或连接真实业务数据。
+2. 在主仪表盘操作区点击“看板周期对比”，先展开比较面板，再设置“本期”和“上期”的开始、结束日期。选择样例有数据的区间，并确认面板中的数值和变化提示已更新；内置样例日期会随浏览器当天日期变化。
+3. 点击主仪表盘操作区的“导出分析快照”，保存下载的单个 `.html` 文件。该入口需要先展开“看板周期对比”。
+4. 将文件发送给接收者。接收者直接双击文件即可在浏览器中离线查看，不需要源码、Node.js、启动服务、登录或访问原来的应用地址。
+5. 想对照不同条件时，回到应用调整日期或筛选，确认页面结果变化后再次导出；分别打开两份文件，核对各自的筛选、比较范围和指标值。
+
+快照记录看板名称、生成时间、当前可见的筛选条件、本期与对照期范围，以及指标值、差额、变化比例和状态说明。它是生成时的静态结果，不会自动更新；源看板之后的修改不会改变已下载的文件，需要重新导出才能获得新结果。
+
+文件只保留当前可见的分析值和筛选、周期说明，不包含完整原始数据、逐条观测明细、浏览器存储或分享管理凭据。可见指标和筛选文本本身仍可能敏感，发送前请检查。此功能不同于保存在当前浏览器中的“保存快照”，也不同于依赖分享 API 的“分享快照”：离线分析快照不创建分享链接，文件打开后不需要连接服务。
+
+### 自动验证下载与离线打开
+
+在新环境中，先安装依赖、准备 Playwright Chromium 并构建生产版本，再运行专用烟测：
+
+```bash
+npm ci
+npx playwright install --with-deps chromium
+npm run build
+node scripts/smoke_metric_offline_snapshot.mjs
+```
+
+如果环境已经预装 Playwright Chromium，请跳过浏览器安装命令，直接复用已有缓存，不必再次下载。缓存不在默认位置时，可设置 `PLAYWRIGHT_BROWSERS_PATH` 指向已有浏览器缓存目录；也可设置 `METRICDECK_CHROMIUM_PATH` 指向已有 Chromium 可执行文件。
+
+烟测自行启动并关闭正式构建的 Vite 生产预览，通过页面上的真实按钮按两组不同日期条件下载 HTML，再离线打开下载文件核对筛选、周期和指标结果，无需手动另开服务器。下载文件、截图和日志默认保存在 `$TMPDIR` 下新建的临时目录（未设置时使用系统临时目录）；可用 `METRICDECK_SMOKE_ARTIFACT_DIR` 指定产物目录，实际路径以脚本输出为准。烟测仅使用仓库脱敏样例，不会把结果自动加入仓库。
 
 ## 导出 PDF 报告
 
@@ -134,21 +172,6 @@ METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-compariso
 ```
 
 测试会先比较有数据的本期与上期，再修改日期验证空数据提示。若 `comparison-status` 定位器匹配多个节点，应限定在 `metric-comparison-panel` 内；仪表盘比较面板即使隐藏也仍可能保留在 DOM 中。该路径使用 Playwright 的条件等待，不需要固定延时。
-
-### 周期比较复验记录（Round 3）
-
-三个周期比较烟测的覆盖边界不同，不能互相替代：
-
-- `scripts/smoke_dashboard_period_comparison.mjs` 是主仪表盘宽覆盖，检查求和、计数、均值、累计增量、派生趋势、日期双向联动、手动上期、恢复自动上期、跨月、场景切换、零基数、单侧无数据和两侧无数据，以及原有 KPI/趋势；它只产出页面截图，不下载周期比较 CSV。
-- `scripts/smoke_metric_period_compare.mjs` 是 `.github/workflows/ci.yml` 直接调用的高信号下载烟测，检查收入行先选 `2026-11-01..30` 再改为 `2026-12-01..14` 后的数值与自动对照期刷新、零基数、缺失与数值零、本期无数据和单周期筛选联动，并真实下载、解析和断言 5 个 CSV。CI 使用的原命令是：
-  `TMPDIR=${runner.temp} METRICDECK_SMOKE_ARTIFACT_DIR=${runner.temp}/metricdeck-period-comparison node scripts/smoke_metric_period_compare.mjs`。
-- `scripts/smoke_dashboard_period_compare.mjs` 只验证指标详情分享链接在全新浏览器上下文恢复本期/对照期日期和值；它不下载 CSV。前两个脚本和这个分享脚本由 `npm run smoke:dashboard-period-compare` 串联，但该 npm 脚本并非 CI 直接步骤。
-
-Round 3 的首个有效失败来自 CI 运行 `50013773950`：详情测试页面级 `getByTestId('comparison-status')` 同时匹配 6 个状态节点，触发 Playwright strict mode violation；这是定位器作用域错误，不是指标计算错误或刷新失败。修复后断言限定到 `metric-comparison-panel`，现有断言、检查范围和工作流保持不变。长工作目录导致的 Chromium `SingletonSocket` 路径过长是独立的本地浏览器环境问题；使用 CI 的短 `${runner.temp}` 条件后，当前版本成功通过，无需额外业务代码修改。辅助主仪表盘烟测若在场景切换后期待周期恢复，属于辅助脚本的恢复假设差异，不是 CI 直接命令的失败。
-
-复验中页面与下载逐项一致：初始 `2026-11-01..30 / 2026-10-01..31` 为 `360,000 $ / 280,000 $ / +80,000 $ / +28.57%`；再次改期为 `2026-12-01..14 / 2026-11-17..30` 后刷新为 `80,000 $ / 360,000 $ / −280,000 $ / −77.78%`。一侧无数据时（本期 `2026-12-15..16`、对照 `2026-12-13..14`）页面为“暂无数据 / 80,000 $ / — / —”，CSV 为“无数据 / 80000 / 不可比较 / 不可比较”；两侧无数据时（主仪表盘辅助烟测的 `2027-02-01..28 / 2027-01-01..31`）页面两期均为“暂无数据”，差额和变化比例为 `—`。零基数 `2026-11-01..30 / 2026-10-01` 显示 `360,000 $ / 0 $ / +360,000 $ / —` 并提示“上期数值为 0”，与缺失区间明确区分。
-
-完整截图、5 个下载文件、人工核算表及浏览器/Vite 运行日志见 [`artifacts/metric-period-comparison-round3/`](./artifacts/metric-period-comparison-round3/)。其中 `browser.log` 记录 Chromium `159.0.8154.6`、导航、全部 HTTP response、下载路径/字节数以及 console、pageerror、requestfailed 监控；结果为 `Result: passed`，无浏览器运行错误、HTTP 5xx 或失败请求。
 
 ## 指标上下限阈值
 
@@ -474,6 +497,7 @@ npm run smoke:filtered-detail-handoff # 验证看板日期筛选传递、详情�
 npm run smoke:chart-drilldown # 验证趋势点观测明细、筛选继承、关闭和无匹配提示
 node scripts/smoke_dashboard_csv_export.mjs # 验证初始 KPI 与派生指标筛选真实下载、完整行集合、空态提示且无下载、清除恢复
 node scripts/smoke_pdf_export_recovery.mjs # 验证 PDF 原生打印与另存为，并保存 PDF、截图和渲染图证据
+node scripts/smoke_metric_offline_snapshot.mjs # 先 npm run build；通过真实按钮导出两组分析快照并离线核验
 npm run smoke:business-events # 验证业务事件创建、图表标记和本地持久化
 npm test -- tests/dashboard-snapshot-history.spec.ts # 验证本地快照保存、删除和指标对比
 npm run smoke:compare-periods # 验证指标详情周期对比和日期联动

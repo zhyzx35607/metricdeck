@@ -1,0 +1,18 @@
+[smoke] Vite started: pid=179673 port=36081
+[smoke] Vite exit: code=143 signal=null
+[smoke] Vite stopped: code=143 signal=null
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByTestId('formula-metric-metric-orders')[22m
+
+    at createRevenuePerOrderMetric (/data/factory-workspaces/auto-20261222-metricdeck-offline-analysis-snapshot/scripts/smoke_shareable_dashboard_view.mjs:287:58)
+    at async file:///data/factory-workspaces/auto-20261222-metricdeck-offline-analysis-snapshot/scripts/smoke_shareable_dashboard_view.mjs:72:3 {
+  log: [ "  - waiting for getByTestId('formula-metric-metric-orders')" ],
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.1

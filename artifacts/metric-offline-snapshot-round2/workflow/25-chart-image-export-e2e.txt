@@ -1,0 +1,18 @@
+$ TMPDIR=/tmp METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-chart-image-export.spec.ts
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-chart-image-export.spec.ts
+
+[WebServer] (node:228538) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:228672) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-chart-image-export.spec.ts:5:1 › 导出当前筛选下的单张仪表盘趋势图 PNG (4.7s)
+
+  1 passed (10.0s)
+
+[exit 0]

@@ -1,0 +1,6 @@
+$ TMPDIR=/tmp METRICDECK_SMOKE_ARTIFACT_DIR="$ROOT/offline-ci" node scripts/smoke_metric_offline_snapshot.mjs
+
+[烟测] 离线分析 HTML、页面截图、完整日志和结果：/offline-ci
+[烟测] 两组筛选、全部指标/备注、特殊名称转义、断网 file:// 阅读及零外部资源请求通过。
+
+[exit 0]

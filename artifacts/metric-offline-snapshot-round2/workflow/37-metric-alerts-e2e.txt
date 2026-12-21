@@ -1,0 +1,19 @@
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/metric-alerts.spec.ts --workers=1
+
+[WebServer] (node:292853) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 4 tests using 1 worker
+
+(node:293115) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/metric-alerts.spec.ts:18:1 › 计分卡与仪表盘摘要会随指标上下限告警变化 (10.4s)
+  ✓  2 e2e/metric-alerts.spec.ts:41:1 › 旧版数值预警与严重阈值仍可独立配置 (5.2s)
+  ✓  3 e2e/metric-alerts.spec.ts:62:1 › 收入阈值支持边界判断、按日期查看上下限触发、删除及保存后重开 (20.9s)
+  ✓  4 e2e/metric-alerts.spec.ts:187:1 › 日期筛选和重置会同步更新指标卡、异常摘要和趋势越界标记 (15.7s)
+
+  4 passed (1.1m)
+
+[exit 0]
