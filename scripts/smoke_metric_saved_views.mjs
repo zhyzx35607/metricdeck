@@ -65,7 +65,7 @@ try {
   const initialIds = await sourcePage.evaluate(key => JSON.parse(localStorage.getItem(key)).map(view => view.id), storageKey)
   assert.equal(new Set(initialIds).size, 2, '两个命名视图应具有独立标识。')
 
-  await reopenViews(sourcePage)
+  await reopenViews(sourcePage, [south, east], south, 'south-restored-after-reload.csv')
   await selectView(sourcePage, east)
   assert.deepEqual(await assertView(sourcePage.getByTestId('dashboard-views'), east), eastPaths)
   await downloadDetails(sourcePage, east, 'east-filtered-details.csv')
@@ -105,7 +105,7 @@ try {
   await sourcePage.getByRole('button', { name: `删除 ${east.name}`, exact: true }).click()
   await expect(savedView(sourcePage, east.name)).toHaveCount(0)
   await assertStoredViews(sourcePage, [renamedSouth])
-  await reopenViews(sourcePage)
+  await reopenViews(sourcePage, [renamedSouth], renamedSouth, 'renamed-south-restored-after-reload.csv')
   await expect(sourcePage.locator('.saved-view')).toHaveCount(1)
   await selectView(sourcePage, renamedSouth)
   assert.deepEqual(await assertView(sourcePage.getByTestId('dashboard-views'), renamedSouth), southPaths)
@@ -141,11 +141,15 @@ async function saveView(page, name) {
   await expect(savedView(page, name).locator('.saved-view-select')).toHaveAttribute('aria-pressed', 'true')
 }
 
-async function reopenViews(page) {
+async function reopenViews(page, views, activeView, archiveName) {
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByTestId('csv-scorecards-open').click()
   await expect(page.getByTestId('csv-file-name')).toContainText('region-month-sales.csv')
   await page.getByTestId('dashboard-view-open').click()
+  await assertStoredViews(page, views)
+  await expect(savedView(page, activeView.name).locator('.saved-view-select')).toHaveAttribute('aria-pressed', 'true')
+  await assertView(page.getByTestId('dashboard-views'), activeView)
+  await downloadDetails(page, activeView, archiveName)
 }
 
 async function selectView(page, view) {
