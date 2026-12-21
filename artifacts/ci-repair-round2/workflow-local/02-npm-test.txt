@@ -1,0 +1,105 @@
+
+> metricdeck@2.0.0 test
+> vitest run
+
+
+ RUN  v2.1.9 /data/factory-workspaces/auto-20261222-metricdeck-unit-test-ci-repair
+
+ ✓ tests/period-comparison-export.spec.ts (11 tests) 479ms
+   ✓ 看板离线分析快照 > 原样保留显示文本、单位、小数、零值和缺失状态，不嵌入额外原始数据 349ms
+ ✓ tests/period-comparison-metric-comparison.spec.ts (25 tests) 89ms
+ ✓ tests/period-comparison-calculations.spec.ts (10 tests) 110ms
+ ✓ tests/dashboard-views.spec.ts (9 tests) 184ms
+ ✓ tests/dashboard-period-comparison.spec.ts (14 tests) 1991ms
+   ✓ 看板周期对比 > 离线分析快照沿用筛选后的可见格式和手动对照期 715ms
+ ✓ tests/metric-goals.spec.ts (15 tests) 169ms
+ ✓ tests/dashboard-sharing.spec.ts (8 tests) 114ms
+ ✓ tests/chart-goal-lines.spec.ts (7 tests) 904ms
+   ✓ 趋势图目标线进度 > 指标卡展示最新有效趋势值、差额、零目标与暂无数据 414ms
+   ✓ 趋势图目标线进度 > 表单保存命名目标并在 SVG、零目标提示和无数据状态中使用 421ms
+ ✓ tests/period-comparison-component.spec.ts (10 tests) 3502ms
+   ✓ 周期比较状态提示 > 区分仅本期有值与两期均无值 500ms
+   ✓ 多指标周期比较 > 没有勾选指标时不回退到原有单指标 939ms
+   ✓ 周期比较变化来源 > 允许从sum指标进入变化来源 383ms
+   ✓ 周期比较变化来源 > 支持从分组变化进入筛选明细并返回 382ms
+ ✓ tests/metric-goal-panel.spec.ts (6 tests) 1280ms
+   ✓ 指标目标设置面板 > 尚未设置目标时明确标记建议值为待保存预览 880ms
+ ✓ tests/monthly-target-export.spec.ts (6 tests) 97ms
+ ✓ tests/studio-model.spec.ts (33 tests) 587ms
+ ✓ tests/formula-builder.spec.ts (7 tests) 72ms
+ ✓ tests/indexed-trends.spec.ts (3 tests) 25ms
+ ✓ tests/csv-scorecards.spec.ts (6 tests) 2169ms
+   ✓ 筛选明细 CSV 下载 > 按记分卡的地区和最近 7 天范围保留逐行明细，正确转义中文、逗号、引号和空值 1418ms
+   ✓ 筛选明细 CSV 下载 > 筛选后没有有效日期时提示用户且不触发下载 659ms
+ ✓ tests/business-event-annotations.spec.ts (5 tests) 96ms
+ ✓ tests/dashboard-snapshot.spec.ts (4 tests) 16ms
+ ✓ tests/metric-detail-csv.spec.ts (12 tests) 91ms
+ ✓ tests/components.spec.ts (9 tests) 3644ms
+   ✓ MetricDeck visualization components > updates the scorecard, chart region, and transition explanation when a threshold changes 2735ms
+ ✓ tests/dashboard-filter-presets.spec.ts (3 tests) 12ms
+ ✓ tests/geometry.spec.ts (11 tests) 82ms
+ ✓ tests/advanced-geometry.spec.ts (30 tests) 89ms
+ ✓ tests/advanced-components.spec.ts (7 tests) 1321ms
+   ✓ native chart interactions > pins a routing link and dims unrelated Sankey links 305ms
+   ✓ native chart interactions > replaces and removes cards and restores them through undo and redo 332ms
+ ✓ tests/dashboard-snapshot-history.spec.ts (2 tests) 79ms
+ ✓ tests/telemetry.spec.ts (10 tests) 165ms
+ ✓ tests/validator.spec.ts (6 tests) 380ms
+ ✓ tests/trend-smoothing.spec.ts (3 tests) 16ms
+ ✓ tests/dashboard-view-links.spec.ts (13 tests) 12418ms
+   ✓ main dashboard view links > applies shared filters before the first dashboard render 2127ms
+   ✓ main dashboard view links > restores scenario, dates, and focused metric over persisted state and after remount 1764ms
+   ✓ main dashboard view links > clears omitted filters when restoring over a saved smart-campus dashboard 1025ms
+   ✓ main dashboard view links > clears omitted filters when restoring over a saved revenue-example dashboard 1075ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=unknown 509ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&scenario=smart-campus 727ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&startDate=2026-02-30 603ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&startDate=2026-10-31&startDate=2026-11-01 489ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&startDate=2026-12-01&endDate=2026-10-01 701ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&focusedTrendMetricId=unknown 1088ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&focusedTrendMetricId=metric-visitors&focusedTrendMetricId=metric-visitors 594ms
+   ✓ main dashboard view links > copies only the current view filters and omits filters after they are cleared 1194ms
+   ✓ main dashboard view links > restores a shared metric comparison over persisted date ranges 519ms
+ ✓ tests/segment-change-calculations.spec.ts (2 tests) 32ms
+ ✓ tests/metric-targets.spec.ts (4 tests) 133ms
+ ✓ tests/snapshot.spec.ts (3 tests) 405ms
+ ✓ tests/monthly-target.spec.ts (4 tests) 262ms
+ ✓ tests/scale.spec.ts (6 tests) 76ms
+ ✓ tests/pivot-table.spec.ts (3 tests) 68ms
+ ✓ tests/metric-alerts-thresholds.spec.ts (3 tests) 107ms
+ ✓ tests/dashboard-notes.spec.ts (1 test) 5ms
+ ✓ tests/metric-alerts-annotations.spec.ts (1 test) 10ms
+ ✓ tests/chart-drilldown.spec.ts (1 test) 495ms
+   ✓ 趋势图数据点钻取 > 点击、按 Enter 或 Space 打开数据点并原样 emit 趋势数据 493ms
+ ✓ tests/schema-goal-line.spec.ts (1 test) 12ms
+
+ Test Files  39 passed (39)
+      Tests  314 passed (314)
+   Start at  22:24:43
+   Duration  45.28s (transform 34.51s, setup 0ms, collect 88.22s, tests 31.79s, environment 106.46s, prepare 19.26s)
+
+	Command being timed: "npm test"
+	User time (seconds): 141.98
+	System time (seconds): 21.01
+	Percent of CPU this job got: 337%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:48.30
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 275236
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 4
+	Minor (reclaiming a frame) page faults: 1418581
+	Voluntary context switches: 21509
+	Involuntary context switches: 62322
+	Swaps: 0
+	File system inputs: 4512
+	File system outputs: 9200
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+
+EXIT_CODE=0

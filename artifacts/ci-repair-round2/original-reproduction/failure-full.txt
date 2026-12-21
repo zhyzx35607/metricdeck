@@ -1,0 +1,44 @@
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/metric-detail-period-comparison.spec.ts
+
+[WebServer] (node:2123703) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:2124173) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 e2e/metric-detail-period-comparison.spec.ts:4:1 › 指标详情允许独立选择对比周期并提示本期无数据 (42.2s)
+
+
+  1) e2e/metric-detail-period-comparison.spec.ts:4:1 › 指标详情允许独立选择对比周期并提示本期无数据 ──────────────────────
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.fill: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByTestId('comparison-current-start')
+
+
+      46 |   await expect(page.getByTestId('comparison-previous-end')).toHaveValue('2026-02-03')
+      47 |
+    > 48 |   await page.getByTestId('comparison-current-start').fill('2026-04-01')
+         |                                                      ^
+      49 |   await page.getByTestId('comparison-current-end').fill('2026-04-02')
+      50 |
+      51 |   await expect(page.getByTestId('comparison-current-value')).toHaveText('暂无数据')
+        at /tmp/metricdeck-original-ci-YTKPHGLk/e2e/metric-detail-period-comparison.spec.ts:48:54
+
+    Error Context: test-results/metric-detail-period-comparison-指标详情允许独立选择对比周期并提示本期无数据/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/metric-detail-period-comparison-指标详情允许独立选择对比周期并提示本期无数据/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/metric-detail-period-comparison-指标详情允许独立选择对比周期并提示本期无数据/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    e2e/metric-detail-period-comparison.spec.ts:4:1 › 指标详情允许独立选择对比周期并提示本期无数据 ───────────────────────

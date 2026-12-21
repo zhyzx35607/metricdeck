@@ -1,0 +1,76 @@
+[
+  {
+    "mode": "install",
+    "startedAt": "2026-12-21T21:59:27.178Z",
+    "stages": [
+      {
+        "name": "navigate",
+        "elapsedMs": 5671,
+        "status": "passed"
+      },
+      {
+        "name": "scenario",
+        "elapsedMs": 1727,
+        "status": "passed"
+      },
+      {
+        "name": "comparison",
+        "elapsedMs": 939,
+        "status": "passed"
+      },
+      {
+        "name": "studio",
+        "elapsedMs": 1757,
+        "status": "passed"
+      },
+      {
+        "name": "fill",
+        "elapsedMs": 23425,
+        "status": "passed"
+      }
+    ],
+    "editor": {
+      "disabled": false,
+      "readOnly": false,
+      "visible": true
+    },
+    "status": "passed"
+  },
+  {
+    "mode": "setFixedTime",
+    "startedAt": "2026-12-21T22:00:05.093Z",
+    "stages": [
+      {
+        "name": "navigate",
+        "elapsedMs": 5699,
+        "status": "passed"
+      },
+      {
+        "name": "scenario",
+        "elapsedMs": 1693,
+        "status": "passed"
+      },
+      {
+        "name": "comparison",
+        "elapsedMs": 892,
+        "status": "passed"
+      },
+      {
+        "name": "studio",
+        "elapsedMs": 1386,
+        "status": "passed"
+      },
+      {
+        "name": "fill",
+        "elapsedMs": 22268,
+        "status": "passed"
+      }
+    ],
+    "editor": {
+      "disabled": false,
+      "readOnly": false,
+      "visible": true
+    },
+    "status": "passed"
+  }
+]

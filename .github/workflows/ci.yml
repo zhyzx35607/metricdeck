@@ -175,6 +175,19 @@ jobs:
       - name: 验证指标详情自选周期比较
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts
 
+      - name: 验证正式看板指标、明细 CSV 与离线快照恢复
+        env:
+          METRICDECK_SMOKE_ARTIFACT_DIR: ${{ runner.temp }}/metricdeck-current-ci-recovery
+        run: npm run smoke:metricdeck-current-ci-recovery
+
+      - name: 保存看板恢复脱敏截图、下载文件与完整执行结果
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metricdeck-current-ci-recovery-evidence
+          path: ${{ runner.temp }}/metricdeck-current-ci-recovery/
+          if-no-files-found: warn
+
       - name: Verify business event annotations in Chromium
         run: npm run test:e2e:business-events
 

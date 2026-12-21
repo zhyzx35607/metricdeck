@@ -1,0 +1,14 @@
+{
+  "status": "failed",
+  "failure": "AssertionError [ERR_ASSERTION]: 生产构建失败 (SIGTERM)：\n\n> metricdeck@2.0.0 build\n> vue-tsc --noEmit && vite build\n\nvite v6.4.6 building for production...\ntransforming...\n\n\nnull !== 0\n\n    at buildProduction (file:///data/factory-workspaces/auto-20261222-metricdeck-unit-test-ci-repair/scripts/smoke_metric_offline_snapshot.mjs:267:10)\n    at async file:///data/factory-workspaces/auto-20261222-metricdeck-unit-test-ci-repair/scripts/smoke_metric_offline_snapshot.mjs:50:3",
+  "browser": {
+    "executablePath": "",
+    "version": "",
+    "node": "v22.23.1"
+  },
+  "baseUrl": "",
+  "fixedBrowserTime": "2026-12-14T12:00:00Z",
+  "snapshots": [],
+  "requests": [],
+  "runtimeErrors": []
+}

@@ -1,0 +1,5 @@
+
+Original archive: /tmp/metricdeck-original-ci-YTKPHGLk
+Lockfile SHA256 comparison:
+cabcaa4e04e50d2397344c3d2822341cf7781a3173270a8fbbdda4c934b6ebb7  package-lock.json
+cabcaa4e04e50d2397344c3d2822341cf7781a3173270a8fbbdda4c934b6ebb7  /tmp/metricdeck-original-ci-YTKPHGLk/package-lock.json

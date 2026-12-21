@@ -1,0 +1,71 @@
+{
+  "scenario": "revenue-example",
+  "dateRange": {
+    "startDate": "2026-10-01",
+    "endDate": "2026-10-31"
+  },
+  "dashboardKpis": [
+    {
+      "metricId": "metric-revenue",
+      "expectedValue": "280,000",
+      "actualValue": "280,000"
+    },
+    {
+      "metricId": "metric-orders",
+      "expectedValue": "3,050",
+      "actualValue": "3,050"
+    },
+    {
+      "metricId": "metric-visitors",
+      "expectedValue": "33,333",
+      "actualValue": "33,333"
+    },
+    {
+      "metricId": "metric-cost-per-order",
+      "expectedValue": "—",
+      "actualValue": "—"
+    }
+  ],
+  "observations": [
+    {
+      "date": "2026-10-01",
+      "displayValue": "0 $"
+    },
+    {
+      "date": "2026-10-31",
+      "displayValue": "280,000 $"
+    }
+  ],
+  "download": {
+    "filename": "metricdeck-季度收入-2026-10-01_2026-10-31.csv",
+    "path": "/data/factory-workspaces/auto-20261222-metricdeck-unit-test-ci-repair/artifacts/ci-repair-round2/recovery-final-3/metricdeck-季度收入-2026-10-01_2026-10-31.csv",
+    "bytes": 52,
+    "rows": [
+      [
+        "2026-10-01",
+        "0"
+      ],
+      [
+        "2026-10-31",
+        "280000"
+      ]
+    ]
+  },
+  "dashboardScreenshot": "/data/factory-workspaces/auto-20261222-metricdeck-unit-test-ci-repair/artifacts/ci-repair-round2/recovery-final-3/revenue-dashboard-2026-10.png",
+  "detailScreenshot": "/data/factory-workspaces/auto-20261222-metricdeck-unit-test-ci-repair/artifacts/ci-repair-round2/recovery-final-3/revenue-detail-2026-10.png",
+  "status": "passed",
+  "failure": null,
+  "browser": {
+    "executablePath": "/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    "version": "159.0.8154.6",
+    "node": "v22.23.1"
+  },
+  "baseUrl": "http://127.0.0.1:45413",
+  "fixedBrowserTime": "2026-12-14T12:00:00Z",
+  "runtimeErrors": [],
+  "offlineSnapshot": {
+    "exitCode": 0,
+    "signal": null,
+    "artifactDirectory": "/data/factory-workspaces/auto-20261222-metricdeck-unit-test-ci-repair/artifacts/ci-repair-round2/recovery-final-3/offline-snapshot"
+  }
+}

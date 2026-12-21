@@ -1,0 +1,21 @@
+[烟测] 离线分析 HTML、页面截图、完整日志和结果：/data/factory-workspaces/auto-20261222-metricdeck-unit-test-ci-repair/artifacts/ci-repair-round2/offline-before
+AssertionError [ERR_ASSERTION]: 生产构建失败 (SIGTERM)：
+
+> metricdeck@2.0.0 build
+> vue-tsc --noEmit && vite build
+
+vite v6.4.6 building for production...
+transforming...
+
+
+null !== 0
+
+    at buildProduction (file:///data/factory-workspaces/auto-20261222-metricdeck-unit-test-ci-repair/scripts/smoke_metric_offline_snapshot.mjs:267:10)
+    at async file:///data/factory-workspaces/auto-20261222-metricdeck-unit-test-ci-repair/scripts/smoke_metric_offline_snapshot.mjs:50:3 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: null,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}

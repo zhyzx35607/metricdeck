@@ -88,21 +88,20 @@ try {
   const dashboardKpiExpectations = [
     { metricId: 'metric-revenue', expectedValue: '280,000' },
     { metricId: 'metric-orders', expectedValue: '3,050' },
-    { metricId: 'metric-visitors', expectedValue: '33,333' }
+    { metricId: 'metric-visitors', expectedValue: '33,333' },
+    { metricId: 'metric-cost-per-order', expectedValue: '—' }
   ]
+  await expect(page.getByTestId('kpi-ticker-card')).toHaveCount(dashboardKpiExpectations.length)
   for (const expectedKpi of dashboardKpiExpectations) {
     const card = page.locator(`[data-testid="kpi-ticker-card"][data-metric-id="${expectedKpi.metricId}"]`)
     await expect(card).toBeVisible()
   }
   await page.clock.runFor(600)
-  result.dashboardKpis = await page.getByTestId('kpi-ticker-card').evaluateAll((cards, expectations) => cards.map(card => {
-    const metricId = card.getAttribute('data-metric-id')
-    return {
-      metricId,
-      expectedValue: expectations.find(expectedKpi => expectedKpi.metricId === metricId)?.expectedValue,
-      actualValue: card.querySelector('[data-testid="kpi-display-value"]')?.textContent?.trim() ?? ''
-    }
-  }), dashboardKpiExpectations)
+  result.dashboardKpis = await Promise.all(dashboardKpiExpectations.map(async expectedKpi => ({
+    ...expectedKpi,
+    actualValue: (await page.locator(`[data-testid="kpi-ticker-card"][data-metric-id="${expectedKpi.metricId}"]`)
+      .getByTestId('kpi-display-value').innerText()).trim()
+  })))
   assert.deepEqual(result.dashboardKpis, dashboardKpiExpectations.map(expectedKpi => ({
     ...expectedKpi, actualValue: expectedKpi.expectedValue
   })), '看板 KPI 采样应与收入预设在所选日期范围内的真实值一致。')

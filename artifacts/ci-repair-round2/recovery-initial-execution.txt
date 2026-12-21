@@ -1,0 +1,1428 @@
+
+> metricdeck@2.0.0 smoke:metricdeck-current-ci-recovery
+> node scripts/smoke_metricdeck_current_ci_recovery.mjs
+
+[烟测] CI 恢复验证产物保存在 /data/factory-workspaces/auto-20261222-metricdeck-unit-test-ci-repair/artifacts/ci-repair-round2/recovery-initial
+Error: 离线分析快照烟测失败 (1)：
+[烟测] 离线分析 HTML、页面截图、完整日志和结果：/data/factory-workspaces/auto-20261222-metricdeck-unit-test-ci-repair/artifacts/ci-repair-round2/recovery-initial/offline-snapshot
+locator.fill: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByTestId('json-editor-textarea')[22m
+[2m    - locator resolved to <textarea data-v-2a091bf3="" spellcheck="false" class="json-textarea" id="metricdeck-json-editor" data-testid="json-editor-textarea"></textarea>[22m
+[2m    - fill("{[22m
+[2m  "id": "revenue-example",[22m
+[2m  "title": "中文收入 & <离线> \"双引号\" '单引号' <script>window.__metricdeckSnapshotExecuted=true</script>",[22m
+[2m  "subtitle": "收入增长与每单成本样例",[22m
+[2m  "organizationTag": "Northstar · 收入运营",[22m
+[2m  "updatedAt": "2026-04-01 10:15:00 UTC",[22m
+[2m  "kpis": [[22m
+[2m    {[22m
+[2m      "id": "metric-revenue",[22m
+[2m      "label": "季度收入 & <img src=x onerror=\"window.__metricdeckSnapshotExecuted=true\"> \"双引号\" '单引号'",[22m
+[2m      "value": 720000,[22m
+[2m      "unit": "$",[22m
+[2m      "aggregation": "sum",[22m
+[2m      "decimals": 0,[22m
+[2m      "deltaPercent": 18.4,[22m
+[2m      "sparkline": [[22m
+[2m        0,[22m
+[2m        65000,[22m
+[2m        132000,[22m
+[2m        280000,[22m
+[2m        368000,[22m
+[2m        455000,[22m
+[2m        640000,[22m
+[2m        720000[22m
+[2m      ],[22m
+[2m      "accent": "#34d399",[22m
+[2m      "cumulative": true,[22m
+[2m      "observations": [[22m
+[2m        {[22m
+[2m          "date": "2026-10-01",[22m
+[2m          "value": 0[22m
+[2m        },[22m
+[2m        {[22m
+[2m          "date": "2026-10-31",[22m
+[2m          "value": 280000[22m
+[2m        },[22m
+[2m        {[22m
+[2m          "date": "2026-11-30",[22m
+[2m          "value": 640000[22m
+[2m        },[22m
+[2m        {[22m
+[2m          "date": "2026-12-14",[22m
+[2m          "value": 720000[22m
+[2m        }[22m
+[2m      ][22m
+[2m    },[22m
+[2m    {[22m
+[2m      "id": "metric-orders",[22m
+[2m      "label": "季度订单",[22m
+[2m      "value": 8000,[22m
+[2m      "unit": "单",[22m
+[2m      "aggregation": "count",[22m
+[2m      "decimals": 0,[22m
+[2m      "deltaPercent": 12.6,[22m
+[2m      "sparkline": [[22m
+[2m        0,[22m
+[2m        720,[22m
+[2m        1500,[22m
+[2m        3050,[22m
+[2m        4100,[22m
+[2m        5200,[22m
+[2m        7000,[22m
+[2m        8000[22m
+[2m      ],[22m
+[2m      "accent": "#22d3ee",[22m
+[2m      "cumulative": true,[22m
+[2m      "observations": [[22m
+[2m        {[22m
+[2m          "date": "2026-10-01",[22m
+[2m          "value": 0[22m
+[2m        },[22m
+[2m        {[22m
+[2m          "date": "2026-10-31",[22m
+[2m          "value": 3050[22m
+[2m        },[22m
+[2m        {[22m
+[2m          "date": "2026-11-30",[22m
+[2m          "value": 7000[22m
+[2m        },[22m
+[2m        {[22m
+[2m          "date": "2026-12-14",[22m
+[2m          "value": 8000[22m
+[2m        }[22m
+[2m      ][22m
+[2m    },[22m
+[2m    {[22m
+[2m      "id": "metric-visitors",[22m
+[2m      "label": "季度访客",[22m
+[2m      "value": 100000,[22m
+[2m      "unit": "人",[22m
+[2m      "aggregation": "count",[22m
+[2m      "decimals": 0,[22m
+[2m      "deltaPercent": 9.8,[22m
+[2m      "sparkline": [[22m
+[2m        0,[22m
+[2m        33333,[22m
+[2m        66667,[22m
+[2m        100000[22m
+[2m      ],[22m
+[2m      "accent": "#38bdf8",[22m
+[2m      "cumulative": true,[22m
+[2m      "observations": [[22m
+[2m        {[22m
+[2m          "date": "2026-10-01",[22m
+[2m          "value": 0[22m
+[2m        },[22m
+[2m        {[22m
+[2m          "date": "2026-10-31",[22m
+[2m          "value": 33333[22m
+[2m        },[22m
+[2m        {[22m
+[2m          "date": "2026-11-30",[22m
+[2m          "value": 66667[22m
+[2m        },[22m
+[2m        {[22m
+[2m          "date": "2026-12-14",[22m
+[2m          "value": 100000[22m
+[2m        }[22m
+[2m      ][22m
+[2m    },[22m
+[2m    {[22m
+[2m      "id": "metric-cost-per-order",[22m
+[2m      "label": "每单成本",[22m
+[2m      "value": 12.4,[22m
+[2m      "unit": "$ / 单",[22m
+[2m      "aggregation": "average",[22m
+[2m      "decimals": 2,[22m
+[2m      "deltaPercent": -4.2,[22m
+[2m      "sparkline": [[22m
+[2m        16.2,[22m
+[2m        15.8,[22m
+[2m        15.1,[22m
+[2m        14.7,[22m
+[2m        14.1,[22m
+[2m        13.5,[22m
+[2m        12.9,[22m
+[2m        12.4[22m
+[2m      ],[22m
+[2m      "accent": "#f59e0b",[22m
+[2m      "observations": [[22m
+[2m        {[22m
+[2m          "date": "2026-12-01",[22m
+[2m          "value": 15.8[22m
+[2m        },[22m
+[2m        {[22m
+[2m          "date": "2026-12-14",[22m
+[2m          "value": 12.4[22m
+[2m        }[22m
+[2m      ][22m
+[2m    },[22m
+[2m    {[22m
+[2m      "id": "metric-average-order-amount",[22m
+[2m      "label": "平均订单金额",[22m
+[2m      "value": 96,[22m
+[2m      "unit": "$ / 单",[22m
+[2m      "aggregation": "average",[22m
+[2m      "decimals": 2,[22m
+[2m      "deltaPercent": 3.1,[22m
+[2m      "sparkline": [[22m
+[2m        82,[22m
+[2m        86,[22m
+[2m        89,[22m
+[2m        92,[22m
+[2m        94,[22m
+[2m        95,[22m
+[2m        96[22m
+[2m      ],[22m
+[2m      "accent": "#818cf8",[22m
+[2m      "observations": [[22m
+[2m        {[22m
+[2m          "date": "2026-09-16",[22m
+[2m          "value": 82[22m
+[2m        },[22m
+[2m        {[22m
+[2m          "date": "2026-10-16",[22m
+[2m          "value": 86[22m
+[2m        },[22m
+[2m        {[22m
+[2m          "date": "2026-11-15",[22m
+[2m          "value": 90[22m
+[2m        },[22m
+[2m        {[22m
+[2m          "date": "2026-12-14",[22m
+[2m          "value": 96[22m
+[2m        }[22m
+[2m      ][22m
+[2m    }[22m
+[2m  ],[22m
+[2m  "roseTitle": "工作负载构成",[22m
+[2m  "roseSubtitle": "模拟工作负载分布",[22m
+[2m  "roseSectors": [[22m
+[2m    {[22m
+[2m      "id": "slice-0",[22m
+[2m      "name": "订单接入",[22m
+[2m      "value": 30,[22m
+[2m      "unit": "%",[22m
+[2m      "color": "#22d3ee"[22m
+[2m    },[22m
+[2m    {[22m
+[2m      "id": "slice-1",[22m
+[2m      "name": "风险引擎",[22m
+[2m      "value": 41,[22m
+[2m      "unit": "%",[22m
+[2m      "color": "#a78bfa"[22m
+[2m    },[22m
+[2m    {[22m
+[2m      "id": "slice-2",[22m
+[2m      "name": "交易撮合",[22m
+[2m      "value": 52,[22m
+[2m      "unit": "%",[22m
+[2m      "color": "#34d399"[22m
+[2m    },[22m
+[2m    {[22m
+[2m      "id": "slice-3",[22m
+[2m      "name": "交易台账",[22m
+[2m      "value": 63,[22m
+[2m      "unit": "%",[22m
+[2m      "color": "#f59e0b"[22m
+[2m    }[22m
+[2m  ],[22m
+[2m  "trend": {[22m
+[2m    "title": "季度收入与订单趋势",[22m
+[2m    "subtitle": "当前季度累计收入与订单量",[22m
+[2m    "primaryLabel": "季度收入",[22m
+[2m    "primaryUnit": "$",[22m
+[2m    "secondaryLabel": "季度订单",[22m
+[2m    "secondaryUnit": "单",[22m
+[2m    "warningThreshold": 700000,[22m
+[2m    "points": [[22m
+[2m      {[22m
+[2m        "timestamp": "2026-10-01",[22m
+[2m        "primary": 0,[22m
+[2m        "secondary": 0[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "timestamp": "2026-10-31",[22m
+[2m        "primary": 280000,[22m
+[2m        "secondary": 3050[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "timestamp": "2026-11-30",[22m
+[2m        "primary": 640000,[22m
+[2m        "secondary": 7000[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "timestamp": "2026-12-14",[22m
+[2m        "primary": 720000,[22m
+[2m        "secondary": 8000[22m
+[2m      }[22m
+[2m    ][22m
+[2m  },[22m
+[2m  "spatialTitle": "处理通道",[22m
+[2m  "spatialSubtitle": "模拟容量模型",[22m
+[2m  "spatialColumns": 2,[22m
+[2m  "spatialCells": [[22m
+[2m    {[22m
+[2m      "id": "lane-0",[22m
+[2m      "code": "L-01",[22m
+[2m      "name": "订单接入",[22m
+[2m      "zone": "模拟环境",[22m
+[2m      "utilization": 73,[22m
+[2m      "loadValue": 18420,[22m
+[2m      "loadUnit": "$",[22m
+[2m      "capacityLabel": "标称容量",[22m
+[2m      "subMetrics": [[22m
+[2m        {[22m
+[2m          "label": "平均订单金额",[22m
+[2m          "value": "1.82 $"[22m
+[2m        }[22m
+[2m      ][22m
+[2m    },[22m
+[2m    {[22m
+[2m      "id": "lane-1",[22m
+[2m      "code": "L-02",[22m
+[2m      "name": "风险引擎",[22m
+[2m      "zone": "模拟环境",[22m
+[2m      "utilization": 80,[22m
+[2m      "loadValue": 9210,[22m
+[2m      "loadUnit": "$",[22m
+[2m      "capacityLabel": "标称容量",[22m
+[2m      "subMetrics": [[22m
+[2m        {[22m
+[2m          "label": "平均订单金额",[22m
+[2m          "value": "1.82 $"[22m
+[2m        }[22m
+[2m      ][22m
+[2m    },[22m
+[2m    {[22m
+[2m      "id": "lane-2",[22m
+[2m      "code": "L-03",[22m
+[2m      "name": "交易撮合",[22m
+[2m      "zone": "模拟环境",[22m
+[2m      "utilization": 87,[22m
+[2m      "loadValue": 6140,[22m
+[2m      "loadUnit": "$",[22m
+[2m      "capacityLabel": "标称容量",[22m
+[2m      "subMetrics": [[22m
+[2m        {[22m
+[2m          "label": "平均订单金额",[22m
+[2m          "value": "1.82 $"[22m
+[2m        }[22m
+[2m      ][22m
+[2m    },[22m
+[2m    {[22m
+[2m      "id": "lane-3",[22m
+[2m      "code": "L-04",[22m
+[2m      "name": "交易台账",[22m
+[2m      "zone": "模拟环境",[22m
+[2m      "utilization": 94,[22m
+[2m      "loadValue": 4605,[22m
+[2m      "loadUnit": "$",[22m
+[2m      "capacityLabel": "标称容量",[22m
+[2m      "subMetrics": [[22m
+[2m        {[22m
+[2m          "label": "平均订单金额",[22m
+[2m          "value": "1.82 $"[22m
+[2m        }[22m
+[2m      ][22m
+[2m    }[22m
+[2m  ],[22m
+[2m  "alertsTitle": "运行日志",[22m
+[2m  "alerts": [[22m
+[2m    {[22m
+[2m      "id": "demo-alert",[22m
+[2m      "time": "10:12:03",[22m
+[2m      "severity": "warning",[22m
+[2m      "source": "交易撮合",[22m
+[2m      "message": "撮合尾部延迟超出模拟预算。"[22m
+[2m    }[22m
+[2m  ],[22m
+[2m  "advanced": {[22m
+[2m    "flows": [[22m
+[2m      {[22m
+[2m        "from": "收入接入",[22m
+[2m        "to": "销售管道",[22m
+[2m        "weight": 28[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "from": "收入接入",[22m
+[2m        "to": "订单预订",[22m
+[2m        "weight": 58[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "from": "销售管道",[22m
+[2m        "to": "收入台账",[22m
+[2m        "weight": 28[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "from": "订单预订",[22m
+[2m        "to": "收入台账",[22m
+[2m        "weight": 58[22m
+[2m      }[22m
+[2m    ],[22m
+[2m    "edges": [[22m
+[2m      {[22m
+[2m        "from": "收入接入",[22m
+[2m        "to": "销售管道",[22m
+[2m        "weight": 28[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "from": "收入接入",[22m
+[2m        "to": "订单预订",[22m
+[2m        "weight": 58[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "from": "销售管道",[22m
+[2m        "to": "收入台账",[22m
+[2m        "weight": 28[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "from": "订单预订",[22m
+[2m        "to": "收入台账",[22m
+[2m        "weight": 58[22m
+[2m      }[22m
+[2m    ],[22m
+[2m    "nodes": [[22m
+[2m      {[22m
+[2m        "id": "收入接入",[22m
+[2m        "health": 99[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "id": "销售管道",[22m
+[2m        "health": 98[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "id": "订单预订",[22m
+[2m        "health": 81[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "id": "收入台账",[22m
+[2m        "health": 96[22m
+[2m      }[22m
+[2m    ],[22m
+[2m    "spans": [[22m
+[2m      {[22m
+[2m        "name": "收入接入",[22m
+[2m        "start": 5,[22m
+[2m        "duration": 180,[22m
+[2m        "depth": 0[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "name": "销售管道",[22m
+[2m        "start": 9,[22m
+[2m        "duration": 42,[22m
+[2m        "depth": 1[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "name": "订单预订",[22m
+[2m        "start": 29,[22m
+[2m        "duration": 109,[22m
+[2m        "depth": 1[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "name": "收入台账",[22m
+[2m        "start": 122,[22m
+[2m        "duration": 43,[22m
+[2m        "depth": 1[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "name": "队列等待",[22m
+[2m        "start": 18,[22m
+[2m        "duration": 27,[22m
+[2m        "depth": 2[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "name": "扇出工作进程",[22m
+[2m        "start": 33,[22m
+[2m        "duration": 100,[22m
+[2m        "depth": 2[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "name": "提交",[22m
+[2m        "start": 147,[22m
+[2m        "duration": 29,[22m
+[2m        "depth": 2[22m
+[2m      }[22m
+[2m    ],[22m
+[2m    "dimensions": [[22m
+[2m      "准确率",[22m
+[2m      "速度",[22m
+[2m      "稳定性",[22m
+[2m      "效率",[22m
+[2m      "覆盖度",[22m
+[2m      "安全性"[22m
+[2m    ],[22m
+[2m    "series": [[22m
+[2m      {[22m
+[2m        "name": "阿特拉斯",[22m
+[2m        "color": "#22d3ee",[22m
+[2m        "values": [[22m
+[2m          97,[22m
+[2m          78,[22m
+[2m          97,[22m
+[2m          78,[22m
+[2m          97,[22m
+[2m          78[22m
+[2m        ][22m
+[2m      },[22m
+[2m      {[22m
+[2m        "name": "烬火",[22m
+[2m        "color": "#f59e0b",[22m
+[2m        "values": [[22m
+[2m          72,[22m
+[2m          91,[22m
+[2m          72,[22m
+[2m          91,[22m
+[2m          72,[22m
+[2m          91[22m
+[2m        ][22m
+[2m      },[22m
+[2m      {[22m
+[2m        "name": "子午线",[22m
+[2m        "color": "#a78bfa",[22m
+[2m        "values": [[22m
+[2m          85,[22m
+[2m          66,[22m
+[2m          85,[22m
+[2m          66,[22m
+[2m          85,[22m
+[2m          66[22m
+[2m        ][22m
+[2m      }[22m
+[2m    ],[22m
+[2m    "distributions": [[22m
+[2m      {[22m
+[2m        "name": "销售管道",[22m
+[2m        "samples": [[22m
+[2m          43,[22m
+[2m          19.9,[22m
+[2m          10.1,[22m
+[2m          22,[22m
+[2m          12.2,[22m
+[2m          24.099999999999998,[22m
+[2m          14.3,[22m
+[2m          26.2,[22m
+[2m          16.4,[22m
+[2m          28.299999999999997,[22m
+[2m          18.5,[22m
+[2m          8.7,[22m
+[2m          20.6,[22m
+[2m          45.8,[22m
+[2m          22.7,[22m
+[2m          12.899999999999999,[22m
+[2m          24.799999999999997,[22m
+[2m          15,[22m
+[2m          26.9,[22m
+[2m          17.1,[22m
+[2m          29,[22m
+[2m          19.2,[22m
+[2m          9.4,[22m
+[2m          21.299999999999997,[22m
+[2m          11.5,[22m
+[2m          23.4,[22m
+[2m          48.6,[22m
+[2m          25.5,[22m
+[2m          15.7,[22m
+[2m          27.599999999999998,[22m
+[2m          17.799999999999997,[22m
+[2m          8,[22m
+[2m          19.9,[22m
+[2m          10.1,[22m
+[2m          22,[22m
+[2m          12.2,[22m
+[2m          24.099999999999998,[22m
+[2m          14.3,[22m
+[2m          26.2,[22m
+[2m          51.4,[22m
+[2m          28.299999999999997,[22m
+[2m          18.5,[22m
+[2m          8.7,[22m
+[2m          20.6,[22m
+[2m          10.8,[22m
+[2m          22.7,[22m
+[2m          12.899999999999999,[22m
+[2m          24.799999999999997,[22m
+[2m          15,[22m
+[2m          26.9,[22m
+[2m          17.1,[22m
+[2m          29,[22m
+[2m          54.2,[22m
+[2m          9.4,[22m
+[2m          21.299999999999997,[22m
+[2m          11.5,[22m
+[2m          23.4,[22m
+[2m          13.6,[22m
+[2m          25.5,[22m
+[2m          15.7,[22m
+[2m          27.599999999999998,[22m
+[2m          17.799999999999997,[22m
+[2m          8,[22m
+[2m          19.9,[22m
+[2m          10.1,[22m
+[2m          57,[22m
+[2m          12.2,[22m
+[2m          24.099999999999998,[22m
+[2m          14.3,[22m
+[2m          26.2,[22m
+[2m          16.4,[22m
+[2m          28.299999999999997,[22m
+[2m          18.5,[22m
+[2m          8.7,[22m
+[2m          20.6,[22m
+[2m          10.8,[22m
+[2m          22.7,[22m
+[2m          12.899999999999999,[22m
+[2m          59.8,[22m
+[2m          15,[22m
+[2m          26.9,[22m
+[2m          17.1,[22m
+[2m          29,[22m
+[2m          19.2,[22m
+[2m          9.4,[22m
+[2m          21.299999999999997,[22m
+[2m          11.5,[22m
+[2m          23.4,[22m
+[2m          13.6,[22m
+[2m          25.5,[22m
+[2m          15.7,[22m
+[2m          62.599999999999994,[22m
+[2m          17.799999999999997,[22m
+[2m          8,[22m
+[2m          19.9,[22m
+[2m          10.1[22m
+[2m        ][22m
+[2m      },[22m
+[2m      {[22m
+[2m        "name": "订单预订",[22m
+[2m        "samples": [[22m
+[2m          69,[22m
+[2m          37.9,[22m
+[2m          28.1,[22m
+[2m          40,[22m
+[2m          30.2,[22m
+[2m          42.099999999999994,[22m
+[2m          32.3,[22m
+[2m          44.2,[22m
+[2m          34.4,[22m
+[2m          46.3,[22m
+[2m          36.5,[22m
+[2m          26.7,[22m
+[2m          38.6,[22m
+[2m          71.8,[22m
+[2m          40.7,[22m
+[2m          30.9,[22m
+[2m          42.8,[22m
+[2m          33,[22m
+[2m          44.9,[22m
+[2m          35.1,[22m
+[2m          47,[22m
+[2m          37.2,[22m
+[2m          27.4,[22m
+[2m          39.3,[22m
+[2m          29.5,[22m
+[2m          41.4,[22m
+[2m          74.6,[22m
+[2m          43.5,[22m
+[2m          33.7,[22m
+[2m          45.599999999999994,[22m
+[2m          35.8,[22m
+[2m          26,[22m
+[2m          37.9,[22m
+[2m          28.1,[22m
+[2m          40,[22m
+[2m          30.2,[22m
+[2m          42.099999999999994,[22m
+[2m          32.3,[22m
+[2m          44.2,[22m
+[2m          77.4,[22m
+[2m          46.3,[22m
+[2m          36.5,[22m
+[2m          26.7,[22m
+[2m          38.6,[22m
+[2m          28.8,[22m
+[2m          40.7,[22m
+[2m          30.9,[22m
+[2m          42.8,[22m
+[2m          33,[22m
+[2m          44.9,[22m
+[2m          35.1,[22m
+[2m          47,[22m
+[2m          80.2,[22m
+[2m          27.4,[22m
+[2m          39.3,[22m
+[2m          29.5,[22m
+[2m          41.4,[22m
+[2m          31.6,[22m
+[2m          43.5,[22m
+[2m          33.7,[22m
+[2m          45.599999999999994,[22m
+[2m          35.8,[22m
+[2m          26,[22m
+[2m          37.9,[22m
+[2m          28.1,[22m
+[2m          83,[22m
+[2m          30.2,[22m
+[2m          42.099999999999994,[22m
+[2m          32.3,[22m
+[2m          44.2,[22m
+[2m          34.4,[22m
+[2m          46.3,[22m
+[2m          36.5,[22m
+[2m          26.7,[22m
+[2m          38.6,[22m
+[2m          28.8,[22m
+[2m          40.7,[22m
+[2m          30.9,[22m
+[2m          85.8,[22m
+[2m          33,[22m
+[2m          44.9,[22m
+[2m          35.1,[22m
+[2m          47,[22m
+[2m          37.2,[22m
+[2m          27.4,[22m
+[2m          39.3,[22m
+[2m          29.5,[22m
+[2m          41.4,[22m
+[2m          31.6,[22m
+[2m          43.5,[22m
+[2m          33.7,[22m
+[2m          88.6,[22m
+[2m          35.8,[22m
+[2m          26,[22m
+[2m          37.9,[22m
+[2m          28.1[22m
+[2m        ][22m
+[2m      },[22m
+[2m      {[22m
+[2m        "name": "收入台账",[22m
+[2m        "samples": [[22m
+[2m          95,[22m
+[2m          55.9,[22m
+[2m          46.1,[22m
+[2m          58,[22m
+[2m          48.2,[22m
+[2m          60.099999999999994,[22m
+[2m          50.3,[22m
+[2m          62.2,[22m
+[2m          52.4,[22m
+[2m          64.3,[22m
+[2m          54.5,[22m
+[2m          44.7,[22m
+[2m          56.6,[22m
+[2m          97.8,[22m
+[2m          58.7,[22m
+[2m          48.9,[22m
+[2m          60.8,[22m
+[2m          51,[22m
+[2m          62.9,[22m
+[2m          53.1,[22m
+[2m          65,[22m
+[2m          55.2,[22m
+[2m          45.4,[22m
+[2m          57.3,[22m
+[2m          47.5,[22m
+[2m          59.4,[22m
+[2m          100.6,[22m
+[2m          61.5,[22m
+[2m          51.7,[22m
+[2m          63.599999999999994,[22m
+[2m          53.8,[22m
+[2m          44,[22m
+[2m          55.9,[22m
+[2m          46.1,[22m
+[2m          58,[22m
+[2m          48.2,[22m
+[2m          60.099999999999994,[22m
+[2m          50.3,[22m
+[2m          62.2,[22m
+[2m          103.4,[22m
+[2m          64.3,[22m
+[2m          54.5,[22m
+[2m          44.7,[22m
+[2m          56.6,[22m
+[2m          46.8,[22m
+[2m          58.7,[22m
+[2m          48.9,[22m
+[2m          60.8,[22m
+[2m          51,[22m
+[2m          62.9,[22m
+[2m          53.1,[22m
+[2m          65,[22m
+[2m          106.2,[22m
+[2m          45.4,[22m
+[2m          57.3,[22m
+[2m          47.5,[22m
+[2m          59.4,[22m
+[2m          49.6,[22m
+[2m          61.5,[22m
+[2m          51.7,[22m
+[2m          63.599999999999994,[22m
+[2m          53.8,[22m
+[2m          44,[22m
+[2m          55.9,[22m
+[2m          46.1,[22m
+[2m          109,[22m
+[2m          48.2,[22m
+[2m          60.099999999999994,[22m
+[2m          50.3,[22m
+[2m          62.2,[22m
+[2m          52.4,[22m
+[2m          64.3,[22m
+[2m          54.5,[22m
+[2m          44.7,[22m
+[2m          56.6,[22m
+[2m          46.8,[22m
+[2m          58.7,[22m
+[2m          48.9,[22m
+[2m          111.8,[22m
+[2m          51,[22m
+[2m          62.9,[22m
+[2m          53.1,[22m
+[2m          65,[22m
+[2m          55.2,[22m
+[2m          45.4,[22m
+[2m          57.3,[22m
+[2m          47.5,[22m
+[2m          59.4,[22m
+[2m          49.6,[22m
+[2m          61.5,[22m
+[2m          51.7,[22m
+[2m          114.6,[22m
+[2m          53.8,[22m
+[2m          44,[22m
+[2m          55.9,[22m
+[2m          46.1[22m
+[2m        ][22m
+[2m      }[22m
+[2m    ],[22m
+[2m    "gauges": [[22m
+[2m      {[22m
+[2m        "name": "收入接入",[22m
+[2m        "value": 99.98,[22m
+[2m        "threshold": 99.95[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "name": "销售管道",[22m
+[2m        "value": 97.2,[22m
+[2m        "threshold": 95[22m
+[2m      },[22m
+[2m      {[22m
+[2m        "name": "订单预订",[22m
+[2m        "value": 96.5,[22m
+[2m        "threshold": 99[22m
+[2m      }[22m
+[2m    ][22m
+[2m  },[22m
+[2m  "metricThresholds": [[22m
+[2m    {[22m
+[2m      "metricId": "metric-revenue",[22m
+[2m      "type": "numeric",[22m
+[2m      "direction": "above",[22m
+[2m      "warning": 734400,[22m
+[2m      "critical": 806400,[22m
+[2m      "warningAfterMissing": 1,[22m
+[2m      "criticalAfterMissing": 3[22m
+[2m    },[22m
+[2m    {[22m
+[2m      "metricId": "metric-orders",[22m
+[2m      "type": "percentage-change",[22m
+[2m      "direction": "above",[22m
+[2m      "warning": 16.6,[22m
+[2m      "critical": 24.6,[22m
+[2m      "warningAfterMissing": 1,[22m
+[2m      "criticalAfterMissing": 3[22m
+[2m    },[22m
+[2m    {[22m
+[2m      "metricId": "metric-visitors",[22m
+[2m      "type": "numeric",[22m
+[2m      "direction": "above",[22m
+[2m      "warning": 102000,[22m
+[2m      "critical": 112000,[22m
+[2m      "warningAfterMissing": 1,[22m
+[2m      "criticalAfterMissing": 3[22m
+[2m    },[22m
+[2m    {[22m
+[2m      "metricId": "metric-cost-per-order",[22m
+[2m      "type": "missing-data",[22m
+[2m      "direction": "above",[22m
+[2m      "warning": 0,[22m
+[2m      "critical": 0,[22m
+[2m      "warningAfterMissing": 1,[22m
+[2m      "criticalAfterMissing": 3[22m
+[2m    },[22m
+[2m    {[22m
+[2m      "metricId": "metric-average-order-amount",[22m
+[2m      "type": "numeric",[22m
+[2m      "direction": "above",[22m
+[2m      "warning": 97.92,[22m
+[2m      "critical": 107.52,[22m
+[2m      "warningAfterMissing": 1,[22m
+[2m      "criticalAfterMissing": 3[22m
+[2m    }[22m
+[2m  ],[22m
+[2m  "businessEvents": {[22m
+[2m    "events": [],[22m
+[2m    "hidden": false[22m
+[2m  }[22m
+[2m}")[22m
+[2m  - attempting fill action[22m
+[2m    - waiting for element to be visible, enabled and editable[22m
+
+    at /data/factory-workspaces/auto-20261222-metricdeck-unit-test-ci-repair/scripts/smoke_metric_offline_snapshot.mjs:87:16 {
+  log: [
+    "  - waiting for getByTestId('json-editor-textarea')",
+    '    - locator resolved to <textarea data-v-2a091bf3="" spellcheck="false" class="json-textarea" id="metricdeck-json-editor" data-testid="json-editor-textarea"></textarea>',
+    '    - fill("{\n' +
+      '  "id": "revenue-example",\n' +
+      `  "title": "中文收入 & <离线> \\"双引号\\" '单引号' <script>window.__metricdeckSnapshotExecuted=true</script>",\n` +
+      '  "subtitle": "收入增长与每单成本样例",\n' +
+      '  "organizationTag": "Northstar · 收入运营",\n' +
+      '  "updatedAt": "2026-04-01 10:15:00 UTC",\n' +
+      '  "kpis": [\n' +
+      '    {\n' +
+      '      "id": "metric-revenue",\n' +
+      `      "label": "季度收入 & <img src=x onerror=\\"window.__metricdeckSnapshotExecuted=true\\"> \\"双引号\\" '单引号'",\n` +
+      '      "value": 720000,\n' +
+      '      "unit": "$",\n' +
+      '      "aggregation": "sum",\n' +
+      '      "decimals": 0,\n' +
+      '      "deltaPercent": 18.4,\n' +
+      '      "sparkline": [\n' +
+      '        0,\n' +
+      '        65000,\n' +
+      '        132000,\n' +
+      '        280000,\n' +
+      '        368000,\n' +
+      '        455000,\n' +
+      '        640000,\n' +
+      '        720000\n' +
+      '      ],\n' +
+      '      "accent": "#34d399",\n' +
+      '      "cumulative": true,\n' +
+      '      "observations": [\n' +
+      '        {\n' +
+      '          "date": "2026-10-01",\n' +
+      '          "value": 0\n' +
+      '        },\n' +
+      '        {\n' +
+      '          "date": "2026-10-31",\n' +
+      '          "value": 280000\n' +
+      '        },\n' +
+      '        {\n' +
+      '          "date": "2026-11-30",\n' +
+      '          "value": 640000\n' +
+      '        },\n' +
+      '        {\n' +
+      '          "date": "2026-12-14",\n' +
+      '          "value": 720000\n' +
+      '        }\n' +
+      '      ]\n' +
+      '    },\n' +
+      '    {\n' +
+      '      "id": "metric-orders",\n' +
+      '      "label": "季度订单",\n' +
+      '      "value": 8000,\n' +
+      '      "unit": "单",\n' +
+      '      "aggregation": "count",\n' +
+      '      "decimals": 0,\n' +
+      '      "deltaPercent": 12.6,\n' +
+      '      "sparkline": [\n' +
+      '        0,\n' +
+      '        720,\n' +
+      '        1500,\n' +
+      '        3050,\n' +
+      '        4100,\n' +
+      '        5200,\n' +
+      '        7000,\n' +
+      '        8000\n' +
+      '      ],\n' +
+      '      "accent": "#22d3ee",\n' +
+      '      "cumulative": true,\n' +
+      '      "observations": [\n' +
+      '        {\n' +
+      '          "date": "2026-10-01",\n' +
+      '          "value": 0\n' +
+      '        },\n' +
+      '        {\n' +
+      '          "date": "2026-10-31",\n' +
+      '          "value": 3050\n' +
+      '        },\n' +
+      '        {\n' +
+      '          "date": "2026-11-30",\n' +
+      '          "value": 7000\n' +
+      '        },\n' +
+      '        {\n' +
+      '          "date": "2026-12-14",\n' +
+      '          "value": 8000\n' +
+      '        }\n' +
+      '      ]\n' +
+      '    },\n' +
+      '    {\n' +
+      '      "id": "metric-visitors",\n' +
+      '      "label": "季度访客",\n' +
+      '      "value": 100000,\n' +
+      '      "unit": "人",\n' +
+      '      "aggregation": "count",\n' +
+      '      "decimals": 0,\n' +
+      '      "deltaPercent": 9.8,\n' +
+      '      "sparkline": [\n' +
+      '        0,\n' +
+      '        33333,\n' +
+      '        66667,\n' +
+      '        100000\n' +
+      '      ],\n' +
+      '      "accent": "#38bdf8",\n' +
+      '      "cumulative": true,\n' +
+      '      "observations": [\n' +
+      '        {\n' +
+      '          "date": "2026-10-01",\n' +
+      '          "value": 0\n' +
+      '        },\n' +
+      '        {\n' +
+      '          "date": "2026-10-31",\n' +
+      '          "value": 33333\n' +
+      '        },\n' +
+      '        {\n' +
+      '          "date": "2026-11-30",\n' +
+      '          "value": 66667\n' +
+      '        },\n' +
+      '        {\n' +
+      '          "date": "2026-12-14",\n' +
+      '          "value": 100000\n' +
+      '        }\n' +
+      '      ]\n' +
+      '    },\n' +
+      '    {\n' +
+      '      "id": "metric-cost-per-order",\n' +
+      '      "label": "每单成本",\n' +
+      '      "value": 12.4,\n' +
+      '      "unit": "$ / 单",\n' +
+      '      "aggregation": "average",\n' +
+      '      "decimals": 2,\n' +
+      '      "deltaPercent": -4.2,\n' +
+      '      "sparkline": [\n' +
+      '        16.2,\n' +
+      '        15.8,\n' +
+      '        15.1,\n' +
+      '        14.7,\n' +
+      '        14.1,\n' +
+      '        13.5,\n' +
+      '        12.9,\n' +
+      '        12.4\n' +
+      '      ],\n' +
+      '      "accent": "#f59e0b",\n' +
+      '      "observations": [\n' +
+      '        {\n' +
+      '          "date": "2026-12-01",\n' +
+      '          "value": 15.8\n' +
+      '        },\n' +
+      '        {\n' +
+      '          "date": "2026-12-14",\n' +
+      '          "value": 12.4\n' +
+      '        }\n' +
+      '      ]\n' +
+      '    },\n' +
+      '    {\n' +
+      '      "id": "metric-average-order-amount",\n' +
+      '      "label": "平均订单金额",\n' +
+      '      "value": 96,\n' +
+      '      "unit": "$ / 单",\n' +
+      '      "aggregation": "average",\n' +
+      '      "decimals": 2,\n' +
+      '      "deltaPercent": 3.1,\n' +
+      '      "sparkline": [\n' +
+      '        82,\n' +
+      '        86,\n' +
+      '        89,\n' +
+      '        92,\n' +
+      '        94,\n' +
+      '        95,\n' +
+      '        96\n' +
+      '      ],\n' +
+      '      "accent": "#818cf8",\n' +
+      '      "observations": [\n' +
+      '        {\n' +
+      '          "date": "2026-09-16",\n' +
+      '          "value": 82\n' +
+      '        },\n' +
+      '        {\n' +
+      '          "date": "2026-10-16",\n' +
+      '          "value": 86\n' +
+      '        },\n' +
+      '        {\n' +
+      '          "date": "2026-11-15",\n' +
+      '          "value": 90\n' +
+      '        },\n' +
+      '        {\n' +
+      '          "date": "2026-12-14",\n' +
+      '          "value": 96\n' +
+      '        }\n' +
+      '      ]\n' +
+      '    }\n' +
+      '  ],\n' +
+      '  "roseTitle": "工作负载构成",\n' +
+      '  "roseSubtitle": "模拟工作负载分布",\n' +
+      '  "roseSectors": [\n' +
+      '    {\n' +
+      '      "id": "slice-0",\n' +
+      '      "name": "订单接入",\n' +
+      '      "value": 30,\n' +
+      '      "unit": "%",\n' +
+      '      "color": "#22d3ee"\n' +
+      '    },\n' +
+      '    {\n' +
+      '      "id": "slice-1",\n' +
+      '      "name": "风险引擎",\n' +
+      '      "value": 41,\n' +
+      '      "unit": "%",\n' +
+      '      "color": "#a78bfa"\n' +
+      '    },\n' +
+      '    {\n' +
+      '      "id": "slice-2",\n' +
+      '      "name": "交易撮合",\n' +
+      '      "value": 52,\n' +
+      '      "unit": "%",\n' +
+      '      "color": "#34d399"\n' +
+      '    },\n' +
+      '    {\n' +
+      '      "id": "slice-3",\n' +
+      '      "name": "交易台账",\n' +
+      '      "value": 63,\n' +
+      '      "unit": "%",\n' +
+      '      "color": "#f59e0b"\n' +
+      '    }\n' +
+      '  ],\n' +
+      '  "trend": {\n' +
+      '    "title": "季度收入与订单趋势",\n' +
+      '    "subtitle": "当前季度累计收入与订单量",\n' +
+      '    "primaryLabel": "季度收入",\n' +
+      '    "primaryUnit": "$",\n' +
+      '    "secondaryLabel": "季度订单",\n' +
+      '    "secondaryUnit": "单",\n' +
+      '    "warningThreshold": 700000,\n' +
+      '    "points": [\n' +
+      '      {\n' +
+      '        "timestamp": "2026-10-01",\n' +
+      '        "primary": 0,\n' +
+      '        "secondary": 0\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "timestamp": "2026-10-31",\n' +
+      '        "primary": 280000,\n' +
+      '        "secondary": 3050\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "timestamp": "2026-11-30",\n' +
+      '        "primary": 640000,\n' +
+      '        "secondary": 7000\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "timestamp": "2026-12-14",\n' +
+      '        "primary": 720000,\n' +
+      '        "secondary": 8000\n' +
+      '      }\n' +
+      '    ]\n' +
+      '  },\n' +
+      '  "spatialTitle": "处理通道",\n' +
+      '  "spatialSubtitle": "模拟容量模型",\n' +
+      '  "spatialColumns": 2,\n' +
+      '  "spatialCells": [\n' +
+      '    {\n' +
+      '      "id": "lane-0",\n' +
+      '      "code": "L-01",\n' +
+      '      "name": "订单接入",\n' +
+      '      "zone": "模拟环境",\n' +
+      '      "utilization": 73,\n' +
+      '      "loadValue": 18420,\n' +
+      '      "loadUnit": "$",\n' +
+      '      "capacityLabel": "标称容量",\n' +
+      '      "subMetrics": [\n' +
+      '        {\n' +
+      '          "label": "平均订单金额",\n' +
+      '          "value": "1.82 $"\n' +
+      '        }\n' +
+      '      ]\n' +
+      '    },\n' +
+      '    {\n' +
+      '      "id": "lane-1",\n' +
+      '      "code": "L-02",\n' +
+      '      "name": "风险引擎",\n' +
+      '      "zone": "模拟环境",\n' +
+      '      "utilization": 80,\n' +
+      '      "loadValue": 9210,\n' +
+      '      "loadUnit": "$",\n' +
+      '      "capacityLabel": "标称容量",\n' +
+      '      "subMetrics": [\n' +
+      '        {\n' +
+      '          "label": "平均订单金额",\n' +
+      '          "value": "1.82 $"\n' +
+      '        }\n' +
+      '      ]\n' +
+      '    },\n' +
+      '    {\n' +
+      '      "id": "lane-2",\n' +
+      '      "code": "L-03",\n' +
+      '      "name": "交易撮合",\n' +
+      '      "zone": "模拟环境",\n' +
+      '      "utilization": 87,\n' +
+      '      "loadValue": 6140,\n' +
+      '      "loadUnit": "$",\n' +
+      '      "capacityLabel": "标称容量",\n' +
+      '      "subMetrics": [\n' +
+      '        {\n' +
+      '          "label": "平均订单金额",\n' +
+      '          "value": "1.82 $"\n' +
+      '        }\n' +
+      '      ]\n' +
+      '    },\n' +
+      '    {\n' +
+      '      "id": "lane-3",\n' +
+      '      "code": "L-04",\n' +
+      '      "name": "交易台账",\n' +
+      '      "zone": "模拟环境",\n' +
+      '      "utilization": 94,\n' +
+      '      "loadValue": 4605,\n' +
+      '      "loadUnit": "$",\n' +
+      '      "capacityLabel": "标称容量",\n' +
+      '      "subMetrics": [\n' +
+      '        {\n' +
+      '          "label": "平均订单金额",\n' +
+      '          "value": "1.82 $"\n' +
+      '        }\n' +
+      '      ]\n' +
+      '    }\n' +
+      '  ],\n' +
+      '  "alertsTitle": "运行日志",\n' +
+      '  "alerts": [\n' +
+      '    {\n' +
+      '      "id": "demo-alert",\n' +
+      '      "time": "10:12:03",\n' +
+      '      "severity": "warning",\n' +
+      '      "source": "交易撮合",\n' +
+      '      "message": "撮合尾部延迟超出模拟预算。"\n' +
+      '    }\n' +
+      '  ],\n' +
+      '  "advanced": {\n' +
+      '    "flows": [\n' +
+      '      {\n' +
+      '        "from": "收入接入",\n' +
+      '        "to": "销售管道",\n' +
+      '        "weight": 28\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "from": "收入接入",\n' +
+      '        "to": "订单预订",\n' +
+      '        "weight": 58\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "from": "销售管道",\n' +
+      '        "to": "收入台账",\n' +
+      '        "weight": 28\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "from": "订单预订",\n' +
+      '        "to": "收入台账",\n' +
+      '        "weight": 58\n' +
+      '      }\n' +
+      '    ],\n' +
+      '    "edges": [\n' +
+      '      {\n' +
+      '        "from": "收入接入",\n' +
+      '        "to": "销售管道",\n' +
+      '        "weight": 28\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "from": "收入接入",\n' +
+      '        "to": "订单预订",\n' +
+      '        "weight": 58\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "from": "销售管道",\n' +
+      '        "to": "收入台账",\n' +
+      '        "weight": 28\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "from": "订单预订",\n' +
+      '        "to": "收入台账",\n' +
+      '        "weight": 58\n' +
+      '      }\n' +
+      '    ],\n' +
+      '    "nodes": [\n' +
+      '      {\n' +
+      '        "id": "收入接入",\n' +
+      '        "health": 99\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "id": "销售管道",\n' +
+      '        "health": 98\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "id": "订单预订",\n' +
+      '        "health": 81\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "id": "收入台账",\n' +
+      '        "health": 96\n' +
+      '      }\n' +
+      '    ],\n' +
+      '    "spans": [\n' +
+      '      {\n' +
+      '        "name": "收入接入",\n' +
+      '        "start": 5,\n' +
+      '        "duration": 180,\n' +
+      '        "depth": 0\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "name": "销售管道",\n' +
+      '        "start": 9,\n' +
+      '        "duration": 42,\n' +
+      '        "depth": 1\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "name": "订单预订",\n' +
+      '        "start": 29,\n' +
+      '        "duration": 109,\n' +
+      '        "depth": 1\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "name": "收入台账",\n' +
+      '        "start": 122,\n' +
+      '        "duration": 43,\n' +
+      '        "depth": 1\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "name": "队列等待",\n' +
+      '        "start": 18,\n' +
+      '        "duration": 27,\n' +
+      '        "depth": 2\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "name": "扇出工作进程",\n' +
+      '        "start": 33,\n' +
+      '        "duration": 100,\n' +
+      '        "depth": 2\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "name": "提交",\n' +
+      '        "start": 147,\n' +
+      '        "duration": 29,\n' +
+      '        "depth": 2\n' +
+      '      }\n' +
+      '    ],\n' +
+      '    "dimensions": [\n' +
+      '      "准确率",\n' +
+      '      "速度",\n' +
+      '      "稳定性",\n' +
+      '      "效率",\n' +
+      '      "覆盖度",\n' +
+      '      "安全性"\n' +
+      '    ],\n' +
+      '    "series": [\n' +
+      '      {\n' +
+      '        "name": "阿特拉斯",\n' +
+      '        "color": "#22d3ee",\n' +
+      '        "values": [\n' +
+      '          97,\n' +
+      '          78,\n' +
+      '          97,\n' +
+      '          78,\n' +
+      '          97,\n' +
+      '          78\n' +
+      '        ]\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "name": "烬火",\n' +
+      '        "color": "#f59e0b",\n' +
+      '        "values": [\n' +
+      '          72,\n' +
+      '          91,\n' +
+      '          72,\n' +
+      '          91,\n' +
+      '          72,\n' +
+      '          91\n' +
+      '        ]\n' +
+      '      },\n' +
+      '      {\n' +
+      '        "name": "子午线",\n' +
+      '        "color": "#a78bfa",\n' +
+      '        "values": [\n' +
+      '          85,\n' +
+      '          66,\n' +
+      '          85,\n' +
+      '          66,\n' +
+      '          85,\n' +
+      '          66\n' +
+      '        ]\n' +
+      '      }\n' +
+      '    ],\n' +
+      '    "distributions": [\n' +
+      '      {\n' +
+      '        "name": "销售管道",\n' +
+      '        "samples": [\n' +
+      '          43,\n' +
+      '          19.9,\n' +
+      '          10.1,\n' +
+      '          22,\n' +
+      '          12.2,\n' +
+      '          24.099999999999998,\n' +
+      '          14.3,\n' +
+      '          26.2,\n' +
+      '          16.4,\n' +
+      '          28.299999999999997,\n' +
+      '          18.5,\n' +
+      '          8.7,\n' +
+      '          20.6,\n' +
+      '          45.8,\n' +
+      '          22.7,\n' +
+      '          12.899999999999999,\n' +
+      '          24.799999999999997,\n' +
+      '          15,\n' +
+      '          26.9,\n' +
+      '          17.1,\n' +
+      '          29,\n' +
+      '          19.2,\n' +
+      '          9.4,\n' +
+      '          21.299999999999997,\n' +
+      '          11.5,\n' +
+      '          23.4,\n' +
+      '          48.6,\n' +
+      '          25.5,\n' +
+      '          15.7,\n' +
+      '          27.599999999999998,\n' +
+      '          17.799999999999997,\n' +
+      '          8,\n' +
+      '          19.9,\n' +
+      '          10.1,\n' +
+      '          22,\n' +
+      '          12.2,\n' +
+      '          24.099999999999998,\n' +
+      '          14.3,\n' +
+      '          26.2,\n' +
+      '          51.4,\n' +
+      '          28.299999999999997,\n' +
+      '          18.5,\n' +
+      '          8.7,\n' +
+      '          20.6,\n' +
+      '          10.8,\n' +
+      '          22.7,\n' +
+      '          12.899999999999999,\n' +
+      '          24.799999999999997,\n' +
+      '          15,\n' +
+      '          26.9,\n' +
+      '          17.1,\n' +
+      '          29,\n' +
+      '          54.2,\n' +
+      '          9.4,\n' +
+      '          21.299999999999997,\n' +
+      '          11.5,\n' +
+      '          23.4,\n' +
+      '          '... 5538 more characters,
+    '  - attempting fill action',
+    '    - waiting for element to be visible, enabled and editable'
+  ],
+  name: 'TimeoutError'
+}
+
+    at file:///data/factory-workspaces/auto-20261222-metricdeck-unit-test-ci-repair/scripts/smoke_metricdeck_current_ci_recovery.mjs:182:15

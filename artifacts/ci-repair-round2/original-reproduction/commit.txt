@@ -1,0 +1,7 @@
+commit 4f6f508da6d37eb48ec9b3923f0ca21bc5ee2a52
+Author:     zhyzx35607 <zhyzx35607@users.noreply.github.com>
+AuthorDate: Thu Dec 17 08:47:57 2026 +0000
+Commit:     zhyzx35607 <zhyzx35607@users.noreply.github.com>
+CommitDate: Thu Dec 17 08:47:57 2026 +0000
+
+    feat(continuous_business_upgrades): [CI全绿修复与深度重规划] 修复看板周期对比实跑红灯

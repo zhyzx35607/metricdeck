@@ -1,0 +1,54 @@
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/metric-detail-period-comparison.spec.ts --timeout=120000
+
+[WebServer] (node:2131286) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:2131927) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 e2e/metric-detail-period-comparison.spec.ts:4:1 › 指标详情允许独立选择对比周期并提示本期无数据 (34.8s)
+
+
+  1) e2e/metric-detail-period-comparison.spec.ts:4:1 › 指标详情允许独立选择对比周期并提示本期无数据 ──────────────────────
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator: getByTestId('comparison-status')
+    Expected: "本期暂无数据，无法计算变化比例。"
+    Error: strict mode violation: getByTestId('comparison-status') resolved to 6 elements:
+        1) <p role="status" data-v-29b3c9cf="" class="is-unavailable" data-testid="comparison-status">…</p> aka getByTestId('dashboard-period-comparison-metric-metric-revenue').getByTestId('comparison-status')
+        2) <p role="status" data-v-29b3c9cf="" class="is-unavailable" data-testid="comparison-status">…</p> aka getByTestId('dashboard-period-comparison-metric-metric-orders').getByTestId('comparison-status')
+        3) <p role="status" data-v-29b3c9cf="" class="is-unavailable" data-testid="comparison-status">…</p> aka getByTestId('dashboard-period-comparison-metric-metric-visitors').getByTestId('comparison-status')
+        4) <p role="status" data-v-29b3c9cf="" class="is-unavailable" data-testid="comparison-status">…</p> aka getByTestId('dashboard-period-comparison-metric-metric-cost-per-order').getByTestId('comparison-status')
+        5) <p role="status" data-v-29b3c9cf="" class="is-unavailable" data-testid="comparison-status">…</p> aka getByTestId('dashboard-period-comparison-metric-metric-average-order-amount').getByTestId('comparison-status')
+        6) <p role="status" data-v-8b2c30cb="" class="metric-period-status" data-testid="comparison-status">本期暂无数据，无法计算变化比例。</p> aka getByTestId('metric-comparison-panel').getByTestId('comparison-status')
+
+    Call log:
+      - Expect "toHaveText" getByTestId('comparison-status') with timeout 5000ms
+      - waiting for getByTestId('comparison-status')
+
+
+      51 |   await expect(page.getByTestId('comparison-current-value')).toHaveText('暂无数据')
+      52 |   await expect(page.getByTestId('comparison-previous-value')).toHaveText('10 单')
+    > 53 |   await expect(page.getByTestId('comparison-status')).toHaveText('本期暂无数据，无法计算变化比例。')
+         |                                                       ^
+      54 |   await expect(page.getByTestId('comparison-current-coverage-days')).toHaveText('已记录 0 / 2 天')
+      55 |   await expect(page.getByTestId('comparison-current-coverage-values')).toHaveText('有效值 0 条 · 缺失值 0 条')
+      56 |   await expect(page.getByTestId('comparison-previous-period')).toHaveText('2026-02-01 至 2026-02-03')
+        at /tmp/metricdeck-original-ci-YTKPHGLk/e2e/metric-detail-period-comparison.spec.ts:53:55
+
+    Error Context: test-results/metric-detail-period-comparison-指标详情允许独立选择对比周期并提示本期无数据/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/metric-detail-period-comparison-指标详情允许独立选择对比周期并提示本期无数据/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/metric-detail-period-comparison-指标详情允许独立选择对比周期并提示本期无数据/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    e2e/metric-detail-period-comparison.spec.ts:4:1 › 指标详情允许独立选择对比周期并提示本期无数据 ───────────────────────
