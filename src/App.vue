@@ -167,6 +167,22 @@
                 {{ dashboardPeriodComparisonOpen ? '隐藏周期对比' : '看板周期对比' }}
               </button>
 
+              <div class="view-link-control">
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-testid="dashboard-analysis-snapshot-export"
+                  :disabled="!dashboardPeriodComparisonOpen || !dataset.kpis.length"
+                  :aria-describedby="dashboardAnalysisSnapshotHint ? 'dashboard-analysis-snapshot-hint' : undefined"
+                  @click="downloadDashboardAnalysisSnapshot"
+                >导出分析快照</button>
+                <span
+                  v-if="dashboardAnalysisSnapshotHint"
+                  id="dashboard-analysis-snapshot-hint"
+                  class="view-link-status"
+                >{{ dashboardAnalysisSnapshotHint }}</span>
+              </div>
+
               <button type="button" class="ctrl-btn" data-testid="dashboard-pdf-export-open" @click="openPdfExport">
                 导出 PDF 报告
               </button>
@@ -350,8 +366,12 @@
           </div>
 
           <DashboardPeriodComparison
+            ref="dashboardPeriodComparison"
             v-show="dashboardPeriodComparisonOpen && !isPresentationActive"
             :dashboard-id="String(dataset.id)"
+            :dashboard-title="dataset.title"
+            :filters="dashboardAnalysisSnapshotFilters"
+            :snapshot-visible="dashboardPeriodComparisonOpen && !isPresentationActive"
             :metrics="dataset.kpis"
             :current-range="activeDerivedDateRange"
             @update:current-range="updateDerivedDateRangeValue"
@@ -878,6 +898,10 @@ const dataset = ref<DashboardDataset>(withDerivedMetrics(restoreTrendGoal(restor
 const activeScenario = ref<ScenarioId>(scenarioIdFor(dataset.value))
 const activeDerivedDateRange = computed(() => derivedDateRanges.value[String(dataset.value.id)] ?? emptyDerivedDateRange)
 const dashboardPeriodComparisonOpen = ref(false)
+const dashboardPeriodComparison = ref<InstanceType<typeof DashboardPeriodComparison>>()
+const dashboardAnalysisSnapshotHint = computed(() => !dashboardPeriodComparisonOpen.value
+  ? '请先展开“看板周期对比”，再导出当前展示的结果。'
+  : !dataset.value.kpis.length ? '当前看板没有可比较的指标。' : '')
 const dashboardViewLinkMessage = ref('')
 const dashboardViewLinkBusy = ref(false)
 const hasDerivedDateRange = computed(() => Boolean(activeDerivedDateRange.value.startDate || activeDerivedDateRange.value.endDate))
@@ -983,6 +1007,25 @@ const businessEvents = computed<BusinessEventState>({
 })
 const selectedBusinessEvent = computed(() => businessEvents.value.events.find(event => event.id === selectedBusinessEventId.value) ?? null)
 const focusedBusinessEvent = computed(() => businessEvents.value.events.find(event => event.id === focusedBusinessEventId.value) ?? null)
+const dashboardAnalysisSnapshotFilters = computed(() => {
+  const { startDate, endDate } = activeDerivedDateRange.value
+  const focusedMetric = dataset.value.kpis.find(metric => metric.id === focusedTrendMetricId.value)
+  const event = focusedBusinessEvent.value
+  return [
+    {
+      label: '趋势日期范围',
+      value: startDate || endDate ? `${startDate || '不限'} 至 ${endDate || '不限'}` : '全部日期（未设置日期筛选）'
+    },
+    {
+      label: '趋势聚焦指标（仅影响趋势，不限制周期对比指标）',
+      value: focusedMetric?.label ?? '默认趋势指标'
+    },
+    {
+      label: '趋势业务事件（仅影响趋势，不限制周期对比指标）',
+      value: event ? `${event.title} · ${event.startDate} 至 ${event.endDate}` : '未定位业务事件'
+    }
+  ]
+})
 const businessEventMetrics = computed(() => [
   { label: dataset.value.trend.primaryLabel, unit: dataset.value.trend.primaryUnit, fallbackId: 'trend-primary' },
   { label: dataset.value.trend.secondaryLabel, unit: dataset.value.trend.secondaryUnit, fallbackId: 'trend-secondary' }
@@ -1375,6 +1418,11 @@ function updateDerivedDateRangeValue(range: DerivedDateRange): void {
   } catch {
     // The in-memory filter remains usable if browser storage is unavailable.
   }
+}
+
+function downloadDashboardAnalysisSnapshot(): void {
+  if (!dashboardPeriodComparisonOpen.value || isPresentationActive.value) return
+  dashboardPeriodComparison.value?.downloadAnalysisSnapshot()
 }
 
 function isShareableScenarioId(value: unknown): value is ScenarioId {
