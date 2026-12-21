@@ -17,13 +17,14 @@ const changeDriverTable = parseCsv([
   '2026-02-02,B,Online,30,3'
 ].join('\n'))
 
-function mountPeriodComparison(options: { aggregation?: 'sum' | 'count' | 'average'; useChangeDriverTable?: boolean } = {}) {
+function mountPeriodComparison(options: { aggregation?: 'sum' | 'count' | 'average'; useChangeDriverTable?: boolean; comparisonMeasureColumns?: string[] } = {}) {
   return mount(PeriodComparison, {
     props: {
       table: options.useChangeDriverTable ? changeDriverTable : table,
       sourceName: 'comparison.csv',
       initialDateColumn: 'date',
       initialMeasureColumn: 'revenue',
+      comparisonMeasureColumns: options.comparisonMeasureColumns,
       aggregation: options.aggregation ?? 'sum',
       defaultPeriod: options.useChangeDriverTable ? 2 : 1
     }
@@ -60,9 +61,40 @@ describe('周期比较状态提示', () => {
     await panel.get('[data-testid="period-previous-start"]').setValue('2026-01-01')
     await panel.get('[data-testid="period-previous-end"]').setValue('2026-01-01')
 
-    expect(panel.get('[data-testid="period-zero-baseline"]').text()).toContain('对照期总值为 0，变化百分比不适用')
+    expect(panel.get('[data-testid="period-zero-baseline"]').text()).toContain('对照期值为 0，变化百分比不适用')
     expect(panel.get('[data-testid="period-change"]').text()).toBe('+20')
     expect(panel.get('[data-testid="period-change-percent"]').text()).toBe('不适用（对照值为 0）')
+  })
+})
+
+describe('多指标周期比较', () => {
+  it('按勾选指标展示两期总值和变化', async () => {
+    const panel = mountPeriodComparison({ useChangeDriverTable: true, comparisonMeasureColumns: ['revenue', 'orders'] })
+    await setChangeDriverRanges(panel)
+
+    expect(panel.get('[data-testid="period-metric-comparison"]').text()).toContain('2 个指标')
+    expect(panel.get('[data-testid="period-metric-revenue"]').text()).toContain('55')
+    expect(panel.get('[data-testid="period-metric-revenue"]').text()).toContain('+25')
+    expect(panel.get('[data-testid="period-metric-orders"]').text()).toContain('5')
+    expect(panel.get('[data-testid="period-metric-orders"]').text()).toContain('+2')
+  })
+
+  it('只包含勾选指标，不把其他数值列加入比较', async () => {
+    const panel = mountPeriodComparison({ useChangeDriverTable: true, comparisonMeasureColumns: ['orders'] })
+    await setChangeDriverRanges(panel)
+
+    expect(panel.find('[data-testid="period-metric-orders"]').exists()).toBe(true)
+    expect(panel.find('[data-testid="period-metric-revenue"]').exists()).toBe(false)
+    expect(panel.get('[data-testid="period-metric-comparison"]').text()).toContain('1 个指标')
+  })
+
+  it('没有勾选指标时不回退到原有单指标', async () => {
+    const panel = mountPeriodComparison({ useChangeDriverTable: true, comparisonMeasureColumns: [] })
+    await setChangeDriverRanges(panel)
+
+    expect(panel.get('[data-testid="period-metric-comparison"]').text()).toContain('0 个指标')
+    expect(panel.get('[data-testid="period-metric-comparison"]').text()).toContain('请至少勾选一个数值指标')
+    expect(panel.get('[data-testid="period-export-csv"]').attributes('disabled')).toBeDefined()
   })
 })
 

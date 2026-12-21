@@ -30,6 +30,18 @@ export interface PeriodComparisonExportData {
   businessFilter?: string
 }
 
+export interface PeriodComparisonCsvRow {
+  metricLabel: string
+  currentRange: string
+  previousRange: string
+  currentTotal: number | null
+  previousTotal: number | null
+  change: number | null
+  changePercent: number | null
+  changeStatus: PeriodComparisonStatus
+  changePercentStatus: PeriodComparisonStatus
+}
+
 const numberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
 
 function escapeHtml(value: string): string {
@@ -40,6 +52,12 @@ function escapeHtml(value: string): string {
     '"': '&quot;',
     "'": '&#39;'
   })[character]!)
+}
+
+function csvCell(value: string | number): string {
+  const rawText = String(value)
+  const text = typeof value === 'string' && /^[\t\r=+\-@]/.test(rawText) ? `'${rawText}` : rawText
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
 function formatValue(value: number | null): string {
@@ -60,6 +78,29 @@ function formatPercent(value: number | null, status: PeriodComparisonStatus, bas
   return `${value > 0 ? '+' : ''}${numberFormat.format(value)}%`
 }
 
+/** 生成包含每个可见指标总值对比的 CSV。 */
+export function buildPeriodComparisonCsv(rows: PeriodComparisonCsvRow[]): string {
+  const csvRows: Array<Array<string | number>> = [
+    ['指标', '本期范围', '对照期范围', '本期值', '对照期值', '绝对变化', '变化百分比'],
+    ...rows.map(row => [
+      row.metricLabel,
+      row.currentRange,
+      row.previousRange,
+      row.currentTotal === null ? '无数据' : row.currentTotal,
+      row.previousTotal === null ? '无数据' : row.previousTotal,
+      row.change === null ? (row.changeStatus === 'not-comparable' ? '不可比较' : '无数据') : row.change,
+      row.changePercent === null
+        ? row.changePercentStatus === 'no-data'
+          ? '无数据'
+          : row.previousTotal === 0
+            ? '不适用（对照值为 0）'
+            : '不可比较'
+        : row.changePercent
+    ])
+  ]
+  return `\uFEFF${csvRows.map(row => row.map(csvCell).join(',')).join('\r\n')}`
+}
+
 function statusNote(data: PeriodComparisonExportData): string {
   if (data.changeStatus === 'no-data') {
     return '<p class="notice">本期和对照期均没有可计算的指标值，差额和变化百分比均无数据。</p>'
@@ -71,7 +112,7 @@ function statusNote(data: PeriodComparisonExportData): string {
     return '<p class="notice">对照期没有可计算的指标值，无法比较两期变化。</p>'
   }
   if (data.changePercentStatus === 'not-comparable') {
-    return '<p class="notice">对照期总值为 0，变化百分比不适用。</p>'
+    return '<p class="notice">对照期值为 0，变化百分比不适用。</p>'
   }
   return ''
 }
