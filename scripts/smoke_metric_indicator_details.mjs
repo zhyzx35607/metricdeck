@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,12 +9,14 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const workspace = fileURLToPath(new URL('..', import.meta.url))
-const artifactDirectory = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), 'metricdeck-indicator-details-'))
+const artifactDirectory = process.env.METRICDECK_SMOKE_ARTIFACT_DIR ?? await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), 'metricdeck-indicator-details-'))
+await mkdir(artifactDirectory, { recursive: true })
 const logPath = join(artifactDirectory, 'smoke.log')
 const csvPath = join(artifactDirectory, 'indicator-detail-sample.csv')
 const secondCsvPath = join(artifactDirectory, 'indicator-detail-second-filter.csv')
 const screenshotPath = join(artifactDirectory, 'indicator-detail-filtered.png')
 const secondScreenshotPath = join(artifactDirectory, 'indicator-detail-second-filter.png')
+const closedScreenshotPath = join(artifactDirectory, 'dashboard-state-after-close.png')
 const failureScreenshotPath = join(artifactDirectory, 'indicator-detail-failure.png')
 const logLines = []
 const browserErrors = []
@@ -33,9 +35,11 @@ function log(message) {
 log(`指标详情 CSV 烟测产物目录：${artifactDirectory}`)
 
 try {
+  await rm(failureScreenshotPath, { force: true })
   const port = await reservePort()
   const baseUrl = `http://127.0.0.1:${port}`
-  await installDependencies()
+  if (!await hasPlaywrightDependency()) await installDependencies()
+  else log('检测到现有 Playwright 依赖，跳过重复 npm ci。')
   const { chromium, expect } = await import('@playwright/test')
   server = startVite(port)
   log(`Vite 已启动，等待 ${baseUrl}`)
@@ -74,23 +78,22 @@ try {
   await expect(observations.locator('td:last-child')).toHaveText(['640,000 $', '720,000 $'])
   await expect(dialog.getByTestId('comparison-current-value')).toHaveText('440,000 $')
   await expect(dialog.getByTestId('comparison-previous-value')).toHaveText('280,000 $')
+  const firstObservedInputs = await readObservationInputs(observations)
+  assert.deepEqual(firstObservedInputs, [['2026-11-30', 640000], ['2026-12-14', 720000]])
 
   const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()])
   const filename = 'metricdeck-季度收入-2026-11-30_2026-12-14.csv'
   assert.equal(download.suggestedFilename(), filename, 'CSV 文件名应遵循当前日期筛选范围。')
   await download.saveAs(csvPath)
   const csv = await readFile(csvPath, 'utf8')
-  const expectedCsv = [
-    '\uFEFF日期,指标值',
-    '2026-11-30,640000',
-    '2026-12-14,720000'
-  ].join('\r\n')
+  const expectedCsv = observationsToCsv(firstObservedInputs)
   assert.equal(csv, expectedCsv, 'CSV 应导出筛选后的原始观测，而非周期对比计算值。')
   assert.ok(!csv.includes('440000'), 'CSV 不应将本期计算增量写成观测值。')
   assert.ok(!csv.includes('280000'), 'CSV 不应将上期计算结果写入当前筛选结果。')
 
   await page.screenshot({ path: screenshotPath, fullPage: true })
   log(`日期筛选：2026-11-30 至 2026-12-14；上期计算范围：2026-10-31 至 2026-10-31`)
+  log(`实际计算输入：${JSON.stringify(firstObservedInputs)}；CSV 与指标观测表一致。`)
   log(`对比计算：本期 ${await dialog.getByTestId('comparison-current-value').innerText()}；上期 ${await dialog.getByTestId('comparison-previous-value').innerText()}`)
 
   await startDate.fill('2026-10-01')
@@ -105,23 +108,22 @@ try {
   await expect(observations.locator('td:last-child')).toHaveText(['0 $', '280,000 $'])
   await expect(dialog.getByTestId('comparison-current-value')).toHaveText('280,000 $')
   await expect(dialog.getByTestId('comparison-previous-value')).toHaveText('0 $')
+  const secondObservedInputs = await readObservationInputs(observations)
+  assert.deepEqual(secondObservedInputs, [['2026-10-01', 0], ['2026-10-31', 280000]])
 
   const [secondDownload] = await Promise.all([page.waitForEvent('download'), exportButton.click()])
   const secondFilename = 'metricdeck-季度收入-2026-10-01_2026-10-31.csv'
   assert.equal(secondDownload.suggestedFilename(), secondFilename, '第二份 CSV 文件名应遵循第二组日期筛选范围。')
   await secondDownload.saveAs(secondCsvPath)
   const secondCsv = await readFile(secondCsvPath, 'utf8')
-  const expectedSecondCsv = [
-    '\uFEFF日期,指标值',
-    '2026-10-01,0',
-    '2026-10-31,280000'
-  ].join('\r\n')
+  const expectedSecondCsv = observationsToCsv(secondObservedInputs)
   assert.equal(secondCsv, expectedSecondCsv, '第二份 CSV 应只导出第二组日期筛选范围内的原始观测。')
   assert.ok(!secondCsv.includes('640000'), '第二份 CSV 不应残留第一组筛选中的观测。')
   assert.ok(!secondCsv.includes('720000'), '第二份 CSV 不应残留第一组筛选中的观测。')
 
   await page.screenshot({ path: secondScreenshotPath, fullPage: true })
   log(`第二组日期筛选：2026-10-01 至 2026-10-31；上期计算范围：2026-10-01 至 2026-10-01`)
+  log(`第二组实际计算输入：${JSON.stringify(secondObservedInputs)}；CSV 与指标观测表一致。`)
   log(`第二组对比计算：本期 ${await dialog.getByTestId('comparison-current-value').innerText()}；上期 ${await dialog.getByTestId('comparison-previous-value').innerText()}`)
 
   await dialog.getByTestId('metric-detail-close').click()
@@ -130,11 +132,12 @@ try {
   await expect(page.getByTestId('scenario-revenue-example')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('derived-date-start')).toHaveValue('2026-10-01')
   await expect(page.getByTestId('derived-date-end')).toHaveValue('2026-10-31')
+  await page.screenshot({ path: closedScreenshotPath, fullPage: true })
   log('关闭指标详情后仍保留收入与成本目标场景及看板日期范围：2026-10-01 至 2026-10-31')
 
   log(`下载文件：${filename}；${secondFilename}`)
   log(`CSV 样例：${JSON.stringify(csv)}；第二组：${JSON.stringify(secondCsv)}`)
-  log(`截图：${screenshotPath}；第二组：${secondScreenshotPath}`)
+  log(`截图：${screenshotPath}；第二组：${secondScreenshotPath}；关闭详情后：${closedScreenshotPath}`)
   assert.deepEqual(browserErrors, [], `浏览器运行期间出现错误：\n${browserErrors.join('\n')}`)
   log('指标详情 CSV 烟测通过。')
 } catch (error) {
@@ -224,6 +227,32 @@ async function installDependencies() {
       }
     })
   })
+}
+
+async function hasPlaywrightDependency() {
+  try {
+    await access(join(workspace, 'node_modules/@playwright/test/package.json'))
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function readObservationInputs(rows) {
+  const inputs = []
+  for (const row of await rows.all()) {
+    const cells = row.locator('td')
+    const date = (await cells.nth(0).innerText()).trim()
+    const displayedValue = (await cells.nth(1).innerText()).trim()
+    const value = Number(displayedValue.replace(/[^0-9.-]/g, ''))
+    assert.ok(date && Number.isFinite(value), `无法读取有效的观测输入：${date} / ${displayedValue}`)
+    inputs.push([date, value])
+  }
+  return inputs
+}
+
+function observationsToCsv(inputs) {
+  return ['\uFEFF日期,指标值', ...inputs.map(([date, value]) => `${date},${value}`)].join('\r\n')
 }
 
 async function reservePort() {

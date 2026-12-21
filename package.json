@@ -37,6 +37,7 @@
     "smoke:metric-target": "node scripts/smoke-metric-targets.mjs",
     "smoke:metric-targets": "npm run smoke:metric-target",
     "smoke:metric-detail-csv": "node scripts/smoke-metric-detail-csv.mjs",
+    "smoke:metric-indicator-details": "node scripts/smoke_metric_indicator_details.mjs",
     "smoke:chart-drilldown": "node scripts/smoke_chart_drilldown.mjs",
     "smoke:filtered-csv": "node scripts/smoke_filtered_csv_export.mjs",
     "smoke:filtered-detail-handoff": "node scripts/smoke-filtered-detail-handoff.mjs",

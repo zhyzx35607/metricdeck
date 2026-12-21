@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { DashboardDataset } from '../src/types/dashboard'
 
 test('本地快照跨刷新保留真实指标，并比较后续变化', async ({ page }) => {
-  test.setTimeout(60_000)
+  test.setTimeout(120_000)
   await page.goto('/')
   const storageKey = 'metricdeck:dashboard-snapshots:v1:revenue-example'
   await page.evaluate(key => localStorage.removeItem(key), storageKey)

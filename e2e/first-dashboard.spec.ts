@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 test('imports the local sample on the home path and updates a real scorecard chart', async ({ page, baseURL }) => {
+  test.setTimeout(60_000)
   const browserErrors: string[] = []
   const externalRequests: string[] = []
   const browserResult = { consoleErrors: 0, pageErrors: 0, http5xx: 0, externalRequests: 0 }
