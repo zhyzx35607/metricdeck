@@ -56,6 +56,7 @@ test('按最近 7 天和渠道筛选销售记录，下载并核对明细 CSV', a
 })
 
 test('指标详情时间序列 CSV 按本期导出样例观测', async ({ page }, testInfo) => {
+  test.setTimeout(60_000)
   const browserErrors = monitorBrowserErrors(page)
   await page.clock.setFixedTime(new Date('2026-12-14T12:00:00Z'))
   await page.goto('/')

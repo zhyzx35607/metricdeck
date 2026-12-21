@@ -22,6 +22,7 @@ assert.ok(
 )
 const screenshots = {
   values: resolve(artifactDirectory, 'dashboard-period-comparison-values.png'),
+  zeroBaseline: resolve(artifactDirectory, 'dashboard-period-comparison-zero-baseline.png'),
   noData: resolve(artifactDirectory, 'dashboard-period-comparison-no-data.png'),
   zeroVersusMissing: resolve(artifactDirectory, 'dashboard-period-comparison-zero-versus-missing.png'),
   dashboardFilter: resolve(artifactDirectory, 'dashboard-single-period-filter.png')
@@ -139,8 +140,9 @@ try {
     currentValue: 360000,
     previousValue: 0,
     difference: 360000,
-    percentUnavailable: true
+    percentUnavailable: '不适用（对照值为 0）'
   })
+  await page.screenshot({ path: screenshots.zeroBaseline, fullPage: true })
 
   await currentStart.fill('2026-10-02')
   await currentEnd.fill('2026-10-02')
@@ -161,7 +163,7 @@ try {
     currentUnavailable: true,
     previousValue: 0,
     differenceUnavailable: true,
-    percentUnavailable: true
+    percentUnavailable: '不可比较'
   })
   await page.screenshot({ path: screenshots.zeroVersusMissing, fullPage: true })
 
@@ -182,7 +184,7 @@ try {
     currentUnavailable: true,
     previousValue: 80000,
     differenceUnavailable: true,
-    percentUnavailable: true
+    percentUnavailable: '不可比较'
   })
   await page.screenshot({ path: screenshots.noData, fullPage: true })
 
@@ -210,14 +212,17 @@ try {
     '',
     '样例由收入看板预设生成；浏览器固定时间为 2026-12-14。季度累计快照为 2026-10-01=0、2026-10-31=280000、2026-11-30=640000、2026-12-14=720000。指标标注为“求和 · 累计指标”，每期值按“期内最新快照 − 期前最新快照”计算，不将累计快照逐条相加。',
     '',
-    '| 本期 | 对照期 | 人工计算本期 | 人工计算对照期 | 差额 | 变化率 |',
-    '| --- | --- | ---: | ---: | ---: | ---: |',
-    '| 2026-11-01..30 | 2026-10-01..31 | 640000−280000=360000 | 280000−0=280000 | +80000 | 80000÷280000×100=28.5714% |',
-    '| 2026-12-01..14 | 2026-11-17..30 | 720000−640000=80000 | 640000−280000=360000 | −280000 | −280000÷360000×100=−77.7778% |',
+    '| 情形 | 本期 / 对照期 | 人工预期 | 页面实际 | CSV 实际 |',
+    '| --- | --- | --- | --- | --- |',
+    '| 周期聚合 | 2026-11-01..30 / 2026-10-01..31 | 本期 640000−280000=360000；对照 280000−0=280000；差额 +80000；变化率 80000÷280000×100=28.5714% | 360,000 $ / 280,000 $ / +80,000 $ / +28.57% | 360000 / 280000 / 80000 / 28.57142857142857 |',
+    '| 周期聚合 | 2026-12-01..14 / 2026-11-17..30 | 本期 720000−640000=80000；对照 640000−280000=360000；差额 −280000；变化率 −280000÷360000×100=−77.7778% | 80,000 $ / 360,000 $ / −280,000 $ / −77.78% | 80000 / 360000 / -280000 / -77.77777777777779 |',
+    '| 数值零基数 | 2026-11-01..30 / 2026-10-01 | 本期 360000；对照期有真实观测且值为 0；差额 +360000；零分母变化率不可定义 | 360,000 $ / 0 $ / +360,000 $ / —，状态“上期数值为 0” | 360000 / 0 / 360000 / 不适用（对照值为 0） |',
+    '| 缺失与数值零 | 2026-10-02 / 2026-10-01 | 本期无观测；对照期有一条值为 0 的观测；差额、变化率不可比较 | 暂无数据 / 0 $ / — / —，状态“本期暂无数据” | 无数据 / 0 / 不可比较 / 不可比较 |',
+    '| 本期无数据 | 2026-12-15..16 / 2026-12-13..14 | 本期无观测；对照期累计增量 720000−640000=80000；差额、变化率不可比较 | 暂无数据 / 80,000 $ / — / — | 无数据 / 80000 / 不可比较 / 不可比较 |',
     '',
-    '2026-10-01 有一条值为 0 的观测，2026-10-02 没有观测。页面和 `revenue-missing-versus-zero.csv` 分别显示本期“暂无数据”/“无数据”与对照期 `0 $`/`0`，差额和变化率不可比较；这验证了缺失值不会被误当成数值零。',
+    '2026-10-01 有一条值为 0 的观测，2026-10-02 没有观测。页面和 `revenue-missing-versus-zero.csv` 分别显示本期“暂无数据”/“无数据”与对照期 `0 $`/`0`，所以缺失值不会被误当成数值零。零基数是另一种情况：本期和对照期都有数据，绝对变化可计算，但变化率因分母为 0 而不可定义。',
     '',
-    'CSV 文件均由真实浏览器下载事件保存，并逐项校验周期、金额、差额和变化率；页面值与对应 CSV 数值一致。'
+    'CSV 文件均由真实 Chromium 页面下载事件保存，并逐项断言周期、金额、差额和变化率；页面文本与对应 CSV 数值/状态逐项一致。截图 `dashboard-period-comparison-values.png`、`dashboard-period-comparison-zero-baseline.png`、`dashboard-period-comparison-zero-versus-missing.png` 和 `dashboard-period-comparison-no-data.png` 分别记录周期聚合、数值零基数、无观测对照数值零、整个本期无数据。'
   ].join('\n') + '\n')
   console.log(`[烟测] 看板周期对比截图、CSV 和运行日志：${artifactDirectory}`)
   console.log('[烟测] 页面聚合口径、人工核算结果及 CSV 的周期、金额、差额和变化率一致。')
@@ -371,7 +376,7 @@ async function downloadAndAssertComparisonCsv(page, button, artifactFilename, ex
     assertCsvNumber(revenue[5], expected.difference, '绝对变化')
   }
   if (expected.percentUnavailable) {
-    assert.match(revenue[6], /不适用|不可比较|无数据/)
+    assert.equal(revenue[6], expected.percentUnavailable)
   } else {
     assert.ok(Number.isFinite(Number(revenue[6])), `CSV 变化百分比不是数值：${revenue[6]}`)
     assert.ok(Math.abs(Number(revenue[6]) - expected.percent) < 0.01, `CSV 变化百分比不匹配：${revenue[6]}`)

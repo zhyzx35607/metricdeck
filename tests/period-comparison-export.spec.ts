@@ -161,8 +161,19 @@ describe('周期比较 CSV 导出', () => {
       changePercent: null,
       changeStatus: 'not-comparable',
       changePercentStatus: 'not-comparable'
+    }, {
+      metricLabel: '收入',
+      currentRange: '本期范围',
+      previousRange: '对照范围',
+      currentTotal: null,
+      previousTotal: 0,
+      change: null,
+      changePercent: null,
+      changeStatus: 'not-comparable',
+      changePercentStatus: 'not-comparable'
     }])
 
     expect(csv).toContain('成本,本期范围,对照范围,无数据,4,不可比较,不可比较')
+    expect(csv).toContain('收入,本期范围,对照范围,无数据,0,不可比较,不可比较')
   })
 })

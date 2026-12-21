@@ -121,8 +121,9 @@ node scripts/smoke_metric_period_compare.mjs
 
 截图、CSV 和 `browser.log` 写入系统临时目录下随机创建的 `metricdeck-dashboard-period-compare-*` 目录，终端会打印完整目录和日志路径。可通过 `METRICDECK_SMOKE_ARTIFACT_DIR` 指定证据目录，但该目录必须位于系统临时目录内。证据文件包括：
 
-- 截图：`dashboard-period-comparison-values.png`、`dashboard-period-comparison-no-data.png`、`dashboard-single-period-filter.png`。
-- CSV：`revenue-november.csv`、`revenue-december.csv`、`revenue-zero-baseline.csv`、`revenue-empty-current.csv`。
+- 截图：`dashboard-period-comparison-values.png`、`dashboard-period-comparison-zero-versus-missing.png`、`dashboard-period-comparison-no-data.png`、`dashboard-single-period-filter.png`。
+- CSV：`revenue-november.csv`、`revenue-december.csv`、`revenue-zero-baseline.csv`、`revenue-missing-versus-zero.csv`、`revenue-empty-current.csv`。
+- 人工核算：`manual-calculation.md`，记录累计快照口径、周期手算值，以及页面与 CSV 一致性。
 - 浏览器与 Vite preview 运行日志：`browser.log`。
 
 ## 指标上下限阈值

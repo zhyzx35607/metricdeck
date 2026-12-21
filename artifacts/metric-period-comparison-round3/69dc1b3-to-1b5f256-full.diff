@@ -1,0 +1,1001 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 07ce974..1c1f3c7 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -132,6 +132,20 @@ jobs:
+       - name: 验证周期比较样例、即时刷新与空数据提示
+         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/period-comparison.spec.ts
+ 
++      - name: 验证指标看板周期比较、CSV 导出与零值状态
++        env:
++          TMPDIR: ${{ runner.temp }}
++          METRICDECK_SMOKE_ARTIFACT_DIR: ${{ runner.temp }}/metricdeck-period-comparison
++        run: node scripts/smoke_metric_period_compare.mjs
++
++      - name: 保存指标看板周期比较截图、CSV 与浏览器结果
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: metric-period-comparison-smoke-evidence
++          path: ${{ runner.temp }}/metricdeck-period-comparison/
++          if-no-files-found: warn
++
+       - name: 验证指标详情自选周期比较
+         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts
+ 
+diff --git a/README.md b/README.md
+index 7d0449b..4eed49a 100644
+--- a/README.md
++++ b/README.md
+@@ -109,6 +109,22 @@ METRICDECK_SMOKE_ARTIFACT_DIR="${TMPDIR:-$(node -p 'require("node:os").tmpdir()'
+ 
+ `npm run smoke:dashboard-period-compare` 会先构建应用，再运行 `scripts/smoke_dashboard_period_comparison.mjs` 验证主仪表盘周期对比，最后运行 `scripts/smoke_dashboard_period_compare.mjs` 验证指标详情分享链接及日期恢复。主仪表盘烟测固定浏览器时钟，并在打开对比面板后明确选择 `2026-11-01` 至 `2026-11-30`，再核对上表的样例数值。当前 `.github/workflows/ci.yml` 尚未自动调用这两个烟测；现有周期相关 E2E 包括 `e2e/period-comparison.spec.ts` 和 `e2e/metric-detail-period-comparison.spec.ts`。本地烟测通过不代表 GitHub Actions 全部通过，仍需查看对应提交的实际 CI 结果。
+ 
++可单独运行主仪表盘周期对比导出烟测，验证周期数值、零基准和无数据状态、CSV 实际下载内容，以及关闭对比面板后再调整单周期筛选的联动。脚本不构建应用；先安装依赖并构建，再运行：
++
++```bash
++npm ci
++npm run build
++node scripts/smoke_metric_period_compare.mjs
++```
++
++脚本自行启动并关闭 Vite preview。需要可用的 Playwright Chromium；默认复用 Playwright 浏览器缓存，不会自动下载浏览器。首次准备环境可运行 `npx playwright install chromium`；也可设置 `PLAYWRIGHT_BROWSERS_PATH` 指向已有缓存，或设置 `METRICDECK_CHROMIUM_PATH` 指向已有 Chromium 可执行文件。
++
++截图、CSV 和 `browser.log` 写入系统临时目录下随机创建的 `metricdeck-dashboard-period-compare-*` 目录，终端会打印完整目录和日志路径。可通过 `METRICDECK_SMOKE_ARTIFACT_DIR` 指定证据目录，但该目录必须位于系统临时目录内。证据文件包括：
++
++- 截图：`dashboard-period-comparison-values.png`、`dashboard-period-comparison-no-data.png`、`dashboard-single-period-filter.png`。
++- CSV：`revenue-november.csv`、`revenue-december.csv`、`revenue-zero-baseline.csv`、`revenue-empty-current.csv`。
++- 浏览器与 Vite preview 运行日志：`browser.log`。
++
+ ## 指标上下限阈值
+ 
+ 在主仪表盘点击“配置阈值”，找到指标后点击“设置阈值”，可填写下限、上限或两者；已有规则可直接编辑，点击“删除”可移除该指标的阈值。设置和修改会立即生效，并保存在当前浏览器。低于下限或高于上限时，指标卡显示异常状态和原因，趋势图标记越界观测点；等于上下限时仍属于范围内。切换场景或调整当前筛选后，阈值状态、异常摘要和趋势提示会按当前结果更新。
+diff --git a/e2e/period-comparison.spec.ts b/e2e/period-comparison.spec.ts
+index e0487db..253b236 100644
+--- a/e2e/period-comparison.spec.ts
++++ b/e2e/period-comparison.spec.ts
+@@ -136,7 +136,7 @@ test('导入原创销售 CSV，比较两个周期、地区贡献及离线报告'
+   await expect(page.getByTestId('period-previous-total')).toHaveText(String(zeroBaseline))
+   await expect(page.getByTestId('period-change')).toHaveText(`+${refreshedChange}`)
+   await expect(page.getByTestId('period-change-percent')).toHaveText('不适用（对照值为 0）')
+-  await expect(page.getByTestId('period-zero-baseline')).toContainText('对照期总值为 0')
++  await expect(page.getByTestId('period-zero-baseline')).toContainText('对照期值为 0，变化百分比不适用')
+   await expect(page.getByTestId('period-group-华东').locator('td').nth(3)).toContainText('对照值为 0')
+   console.info(`[周期对比冒烟] 即时刷新 2026-03-01..07=${refreshedCurrentTotal}, 2026-02-22..28=${zeroBaseline}, 差值=+${refreshedChange}, 基准为零时百分比不适用`)
+ 
+diff --git a/scripts/smoke_metric_period_compare.mjs b/scripts/smoke_metric_period_compare.mjs
+new file mode 100644
+index 0000000..db6ea46
+--- /dev/null
++++ b/scripts/smoke_metric_period_compare.mjs
+@@ -0,0 +1,415 @@
++import assert from 'node:assert/strict'
++import { constants } from 'node:fs'
++import { access, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
++import { spawn } from 'node:child_process'
++import { once } from 'node:events'
++import { createServer } from 'node:net'
++import { tmpdir } from 'node:os'
++import { isAbsolute, relative, resolve, sep } from 'node:path'
++import { setTimeout as delay } from 'node:timers/promises'
++import { chromium, expect } from '@playwright/test'
++
++const workspace = process.cwd()
++const tempRoot = resolve(tmpdir())
++const requestedArtifactDirectory = process.env.METRICDECK_SMOKE_ARTIFACT_DIR
++const artifactDirectory = requestedArtifactDirectory
++  ? resolve(isAbsolute(requestedArtifactDirectory) ? requestedArtifactDirectory : tempRoot, requestedArtifactDirectory)
++  : await mkdtemp(resolve(tempRoot, 'metricdeck-dashboard-period-compare-'))
++const relativeArtifactPath = relative(tempRoot, artifactDirectory)
++assert.ok(
++  relativeArtifactPath === '' || (!relativeArtifactPath.startsWith(`..${sep}`) && relativeArtifactPath !== '..' && !isAbsolute(relativeArtifactPath)),
++  `烟测证据目录必须位于 TMPDIR (${tempRoot}) 内：${artifactDirectory}`
++)
++const screenshots = {
++  values: resolve(artifactDirectory, 'dashboard-period-comparison-values.png'),
++  noData: resolve(artifactDirectory, 'dashboard-period-comparison-no-data.png'),
++  zeroVersusMissing: resolve(artifactDirectory, 'dashboard-period-comparison-zero-versus-missing.png'),
++  dashboardFilter: resolve(artifactDirectory, 'dashboard-single-period-filter.png')
++}
++const runtimeErrors = []
++const previewOutput = []
++let browser
++let context
++let server
++let failure
++
++await mkdir(artifactDirectory, { recursive: true })
++
++try {
++  const port = await reservePort()
++  const baseUrl = `http://127.0.0.1:${port}`
++  server = startPreview(port)
++  await waitForServer(baseUrl, server)
++
++  browser = await launchBrowser()
++  context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1600, height: 1000 } })
++  monitorContext(context)
++  const page = await context.newPage()
++  await page.clock.install({ time: new Date('2026-12-14T12:00:00Z') })
++  await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 90_000 })
++  await page.getByTestId('scenario-revenue-example').click()
++  await waitForStoredDashboard(page, 'revenue-example')
++  const comparisonToggle = page.getByTestId('dashboard-period-comparison-toggle')
++  await expect(comparisonToggle).toBeVisible()
++  await comparisonToggle.click()
++
++  const comparison = page.getByTestId('dashboard-period-comparison')
++  const currentStart = comparison.getByTestId('dashboard-period-current-start')
++  const currentEnd = comparison.getByTestId('dashboard-period-current-end')
++  const previousStart = comparison.getByTestId('dashboard-period-previous-start')
++  const previousEnd = comparison.getByTestId('dashboard-period-previous-end')
++  const revenueRow = comparison.getByTestId('dashboard-period-comparison-metric-metric-revenue')
++  const exportButton = comparison.getByTestId('dashboard-period-comparison-export-csv')
++  const dashboardStart = page.getByTestId('derived-date-start')
++  const dashboardEnd = page.getByTestId('derived-date-end')
++
++  await expect(revenueRow).toContainText('求和 · $')
++  await expect(revenueRow).toContainText('累计指标')
++  await currentStart.fill('2026-11-01')
++  await currentEnd.fill('2026-11-30')
++  await expect(currentStart).toHaveValue('2026-11-01')
++  await expect(currentEnd).toHaveValue('2026-11-30')
++  await expect(previousStart).toHaveValue('2026-10-01')
++  await expect(previousEnd).toHaveValue('2026-10-31')
++  await expect(dashboardStart).toHaveValue('2026-11-01')
++  await expect(dashboardEnd).toHaveValue('2026-11-30')
++  await expectComparison(revenueRow, {
++    current: '360,000 $',
++    previous: '280,000 $',
++    difference: '+80,000 $',
++    percent: '+28.57%'
++  })
++  await expect(exportButton).toBeEnabled()
++
++  await downloadAndAssertComparisonCsv(page, exportButton, 'revenue-november.csv', {
++    currentStart: '2026-11-01',
++    currentEnd: '2026-11-30',
++    previousStart: '2026-10-01',
++    previousEnd: '2026-10-31',
++    currentValue: 360000,
++    previousValue: 280000,
++    difference: 80000,
++    percent: 28.57142857142857
++  })
++
++  await currentStart.fill('2026-12-01')
++  await currentEnd.fill('2026-12-14')
++  await expect(currentStart).toHaveValue('2026-12-01')
++  await expect(currentEnd).toHaveValue('2026-12-14')
++  await expect(previousStart).toHaveValue('2026-11-17')
++  await expect(previousEnd).toHaveValue('2026-11-30')
++  await expect(dashboardStart).toHaveValue('2026-12-01')
++  await expect(dashboardEnd).toHaveValue('2026-12-14')
++  await expectComparison(revenueRow, {
++    current: '80,000 $',
++    previous: '360,000 $',
++    difference: '−280,000 $',
++    percent: '−77.78%'
++  })
++  await downloadAndAssertComparisonCsv(page, exportButton, 'revenue-december.csv', {
++    currentStart: '2026-12-01',
++    currentEnd: '2026-12-14',
++    previousStart: '2026-11-17',
++    previousEnd: '2026-11-30',
++    currentValue: 80000,
++    previousValue: 360000,
++    difference: -280000,
++    percent: -77.77777777777779
++  })
++  await page.screenshot({ path: screenshots.values, fullPage: true })
++
++  await currentStart.fill('2026-11-01')
++  await currentEnd.fill('2026-11-30')
++  await previousStart.fill('2026-10-01')
++  await previousEnd.fill('2026-10-01')
++  await expect(previousStart).toHaveValue('2026-10-01')
++  await expect(previousEnd).toHaveValue('2026-10-01')
++  await expectComparison(revenueRow, {
++    current: '360,000 $',
++    previous: '0 $',
++    difference: '+360,000 $',
++    percent: '—'
++  })
++  await expect(revenueRow.getByTestId('comparison-status')).toContainText('上期数值为 0')
++  await downloadAndAssertComparisonCsv(page, exportButton, 'revenue-zero-baseline.csv', {
++    currentStart: '2026-11-01',
++    currentEnd: '2026-11-30',
++    previousStart: '2026-10-01',
++    previousEnd: '2026-10-01',
++    currentValue: 360000,
++    previousValue: 0,
++    difference: 360000,
++    percentUnavailable: true
++  })
++
++  await currentStart.fill('2026-10-02')
++  await currentEnd.fill('2026-10-02')
++  await expect(previousStart).toHaveValue('2026-10-01')
++  await expect(previousEnd).toHaveValue('2026-10-01')
++  await expectComparison(revenueRow, {
++    current: '暂无数据',
++    previous: '0 $',
++    difference: '—',
++    percent: '—'
++  })
++  await expect(revenueRow.getByTestId('comparison-status')).toContainText('本期暂无数据')
++  await downloadAndAssertComparisonCsv(page, exportButton, 'revenue-missing-versus-zero.csv', {
++    currentStart: '2026-10-02',
++    currentEnd: '2026-10-02',
++    previousStart: '2026-10-01',
++    previousEnd: '2026-10-01',
++    currentUnavailable: true,
++    previousValue: 0,
++    differenceUnavailable: true,
++    percentUnavailable: true
++  })
++  await page.screenshot({ path: screenshots.zeroVersusMissing, fullPage: true })
++
++  await currentStart.fill('2026-12-15')
++  await currentEnd.fill('2026-12-16')
++  await expect(currentStart).toHaveValue('2026-12-15')
++  await expect(currentEnd).toHaveValue('2026-12-16')
++  await expect(dashboardStart).toHaveValue('2026-12-15')
++  await expect(dashboardEnd).toHaveValue('2026-12-16')
++  await expect(revenueRow.getByTestId('current-value')).toHaveText('暂无数据')
++  await expect(revenueRow.getByTestId('comparison-status')).toContainText('本期暂无数据')
++  await expect(exportButton).toBeEnabled()
++  await downloadAndAssertComparisonCsv(page, exportButton, 'revenue-empty-current.csv', {
++    currentStart: '2026-12-15',
++    currentEnd: '2026-12-16',
++    previousStart: '2026-12-13',
++    previousEnd: '2026-12-14',
++    currentUnavailable: true,
++    previousValue: 80000,
++    differenceUnavailable: true,
++    percentUnavailable: true
++  })
++  await page.screenshot({ path: screenshots.noData, fullPage: true })
++
++  await comparisonToggle.click()
++  await expect(comparison).not.toBeVisible()
++  await expect(dashboardStart).toHaveValue('2026-12-15')
++  await expect(dashboardEnd).toHaveValue('2026-12-16')
++  await dashboardStart.fill('2026-11-01')
++  await dashboardEnd.fill('2026-11-30')
++  await comparisonToggle.click()
++  await expect(comparison).toBeVisible()
++  await expect(currentStart).toHaveValue('2026-11-01')
++  await expect(currentEnd).toHaveValue('2026-11-30')
++  await expectComparison(revenueRow, {
++    current: '360,000 $',
++    previous: '280,000 $',
++    difference: '+80,000 $',
++    percent: '+28.57%'
++  })
++  await page.screenshot({ path: screenshots.dashboardFilter, fullPage: true })
++
++  assert.deepEqual(runtimeErrors, [], `浏览器运行期间出现错误：\n${runtimeErrors.join('\n')}`)
++  await writeFile(resolve(artifactDirectory, 'manual-calculation.md'), [
++    '# 指标看板周期比较人工核算',
++    '',
++    '样例由收入看板预设生成；浏览器固定时间为 2026-12-14。季度累计快照为 2026-10-01=0、2026-10-31=280000、2026-11-30=640000、2026-12-14=720000。指标标注为“求和 · 累计指标”，每期值按“期内最新快照 − 期前最新快照”计算，不将累计快照逐条相加。',
++    '',
++    '| 本期 | 对照期 | 人工计算本期 | 人工计算对照期 | 差额 | 变化率 |',
++    '| --- | --- | ---: | ---: | ---: | ---: |',
++    '| 2026-11-01..30 | 2026-10-01..31 | 640000−280000=360000 | 280000−0=280000 | +80000 | 80000÷280000×100=28.5714% |',
++    '| 2026-12-01..14 | 2026-11-17..30 | 720000−640000=80000 | 640000−280000=360000 | −280000 | −280000÷360000×100=−77.7778% |',
++    '',
++    '2026-10-01 有一条值为 0 的观测，2026-10-02 没有观测。页面和 `revenue-missing-versus-zero.csv` 分别显示本期“暂无数据”/“无数据”与对照期 `0 $`/`0`，差额和变化率不可比较；这验证了缺失值不会被误当成数值零。',
++    '',
++    'CSV 文件均由真实浏览器下载事件保存，并逐项校验周期、金额、差额和变化率；页面值与对应 CSV 数值一致。'
++  ].join('\n') + '\n')
++  console.log(`[烟测] 看板周期对比截图、CSV 和运行日志：${artifactDirectory}`)
++  console.log('[烟测] 页面聚合口径、人工核算结果及 CSV 的周期、金额、差额和变化率一致。')
++  console.log('[烟测] 修改周期后重新下载、零基准、零值与无观测区间、无数据范围和单周期筛选联动通过。')
++} catch (error) {
++  failure = error
++  throw error
++} finally {
++  try {
++    await context?.close()
++  } finally {
++    try {
++      await browser?.close()
++    } finally {
++      try {
++        await stopPreview(server)
++      } finally {
++        const log = [
++          `Result: ${failure ? 'failed' : 'passed'}`,
++          ...(failure ? [`Failure: ${failure.stack ?? failure}`] : []),
++          'Browser/runtime errors:',
++          ...(runtimeErrors.length ? runtimeErrors : ['none']),
++          'Vite preview output:',
++          ...(previewOutput.length ? previewOutput.join('').trimEnd().split('\n') : ['none'])
++        ].join('\n')
++        await writeFile(resolve(artifactDirectory, 'browser.log'), `${log}\n`)
++        console.log(`[烟测] 日志：${resolve(artifactDirectory, 'browser.log')}`)
++      }
++    }
++  }
++}
++
++async function reservePort() {
++  const reservation = createServer()
++  reservation.listen(0, '127.0.0.1')
++  await once(reservation, 'listening')
++  const address = reservation.address()
++  assert.ok(address && typeof address === 'object', '无法预留 Vite preview 端口。')
++  await new Promise((resolvePort, reject) => reservation.close(error => error ? reject(error) : resolvePort()))
++  return address.port
++}
++
++function startPreview(port) {
++  const child = spawn(
++    process.execPath,
++    [resolve(workspace, 'node_modules/vite/bin/vite.js'), 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
++    { cwd: workspace, stdio: ['ignore', 'pipe', 'pipe'] }
++  )
++  child.on('error', error => { child.spawnError = error })
++  child.stdout.on('data', chunk => previewOutput.push(chunk.toString()))
++  child.stderr.on('data', chunk => previewOutput.push(chunk.toString()))
++  return child
++}
++
++async function stopPreview(child) {
++  if (!child) return
++  if (child.exitCode === null && child.signalCode === null) {
++    const exited = once(child, 'exit').then(() => true)
++    child.kill('SIGTERM')
++    if (!await Promise.race([exited, delay(2_000).then(() => false)])) {
++      child.kill('SIGKILL')
++      await exited
++    }
++  }
++}
++
++async function waitForServer(url, child) {
++  const deadline = Date.now() + 30_000
++  while (Date.now() < deadline) {
++    if (child.spawnError) throw new Error(`无法启动 Vite preview：${child.spawnError.message}`)
++    if (child.exitCode !== null || child.signalCode !== null) {
++      throw new Error(`Vite preview 提前退出：${previewOutput.join('').slice(-2_000)}`)
++    }
++    try {
++      const response = await fetch(url)
++      if (response.status >= 500) throw new Error(`Vite preview 返回 HTTP ${response.status}：${url}`)
++      if (response.ok) return
++    } catch (error) {
++      if (error.message.startsWith('Vite preview 返回')) throw error
++    }
++    await delay(250)
++  }
++  throw new Error(`MetricDeck preview 未能在 30 秒内启动：${url}\n${previewOutput.join('').slice(-2_000)}`)
++}
++
++async function launchBrowser() {
++  const executablePath = process.env.METRICDECK_CHROMIUM_PATH
++    ? resolve(workspace, process.env.METRICDECK_CHROMIUM_PATH)
++    : chromium.executablePath()
++  try {
++    await access(executablePath, constants.X_OK)
++  } catch {
++    throw new Error(`找不到可执行 Chromium：${executablePath}。设置 METRICDECK_CHROMIUM_PATH 指向已有浏览器，或设置 PLAYWRIGHT_BROWSERS_PATH 指向已有缓存。此烟测不会自动下载浏览器。`)
++  }
++  return chromium.launch({ headless: true, executablePath })
++}
++
++function monitorContext(browserContext) {
++  browserContext.on('page', page => {
++    page.on('console', message => {
++      if (message.type() === 'error') runtimeErrors.push(`console.error ${page.url()}: ${message.text()}`)
++    })
++    page.on('pageerror', error => runtimeErrors.push(`pageerror ${page.url()}: ${error.message}`))
++    page.on('response', response => {
++      if (response.status() >= 500) runtimeErrors.push(`HTTP ${response.status()} ${response.url()}`)
++    })
++  })
++}
++
++async function waitForStoredDashboard(page, scenarioId) {
++  await expect.poll(() => page.evaluate(() => {
++    const saved = JSON.parse(localStorage.getItem('metricdeck.business-event-dashboard.v1') ?? 'null')
++    return saved?.id ?? ''
++  }), { timeout: 10_000 }).toBe(scenarioId)
++}
++
++async function expectComparison(row, values) {
++  await expect(row.getByTestId('current-value')).toHaveText(values.current)
++  await expect(row.getByTestId('previous-value')).toHaveText(values.previous)
++  await expect(row.getByTestId('difference')).toHaveText(values.difference)
++  await expect(row.getByTestId('percent-change')).toHaveText(values.percent)
++}
++
++async function downloadAndAssertComparisonCsv(page, button, artifactFilename, expected) {
++  const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
++  assert.match(download.suggestedFilename(), /\.csv$/i, '看板周期对比必须下载 CSV 文件。')
++  const path = resolve(artifactDirectory, artifactFilename)
++  await download.saveAs(path)
++  const contents = (await readFile(path)).toString('utf8')
++  assert.ok(contents.startsWith('\uFEFF'), 'CSV 应包含 UTF-8 BOM，便于表格软件识别中文。')
++  const rows = parseCsv(contents.replace(/^\uFEFF/, ''))
++  assert.deepEqual(rows[0], ['指标', '本期范围', '对照期范围', '本期值', '对照期值', '绝对变化', '变化百分比'])
++  const revenue = rows.find(row => row[0] === '季度收入')
++  assert.ok(revenue, '导出的对比 CSV 应包含季度收入指标。')
++  assert.ok(revenue[1].includes(expected.currentStart) && revenue[1].includes(expected.currentEnd), `CSV 本期范围不匹配：${revenue[1]}`)
++  assert.ok(revenue[2].includes(expected.previousStart) && revenue[2].includes(expected.previousEnd), `CSV 对照期范围不匹配：${revenue[2]}`)
++
++  if (expected.currentUnavailable) {
++    assert.equal(revenue[3], '无数据')
++  } else {
++    assertCsvNumber(revenue[3], expected.currentValue, '本期值')
++  }
++  if (expected.previousValue === undefined) {
++    assert.equal(revenue[4], '无数据')
++  } else {
++    assertCsvNumber(revenue[4], expected.previousValue, '对照期值')
++  }
++  if (expected.differenceUnavailable) {
++    assert.equal(revenue[5], '不可比较')
++  } else {
++    assertCsvNumber(revenue[5], expected.difference, '绝对变化')
++  }
++  if (expected.percentUnavailable) {
++    assert.match(revenue[6], /不适用|不可比较|无数据/)
++  } else {
++    assert.ok(Number.isFinite(Number(revenue[6])), `CSV 变化百分比不是数值：${revenue[6]}`)
++    assert.ok(Math.abs(Number(revenue[6]) - expected.percent) < 0.01, `CSV 变化百分比不匹配：${revenue[6]}`)
++  }
++}
++
++function parseCsv(text) {
++  return text.split(/\r?\n/).filter(line => line.length > 0).map(parseCsvRow)
++}
++
++function parseCsvRow(line) {
++  const fields = []
++  let field = ''
++  let insideQuotes = false
++
++  for (let index = 0; index < line.length; index += 1) {
++    const character = line[index]
++    if (character === '"') {
++      if (insideQuotes && line[index + 1] === '"') {
++        field += '"'
++        index += 1
++      } else {
++        insideQuotes = !insideQuotes
++      }
++    } else if (character === ',' && !insideQuotes) {
++      fields.push(field)
++      field = ''
++    } else {
++      field += character
++    }
++  }
++
++  assert.equal(insideQuotes, false, 'CSV 包含未闭合的引号。')
++  fields.push(field)
++  return fields
++}
++
++function assertCsvNumber(value, expected, label) {
++  assert.ok(Number.isFinite(Number(value)), `CSV ${label}不是数值：${value}`)
++  assert.ok(Math.abs(Number(value) - expected) < 0.01, `CSV ${label}不匹配：${value}`)
++}
+diff --git a/src/features/csv-scorecards/CsvScorecards.vue b/src/features/csv-scorecards/CsvScorecards.vue
+index beb9faa..c2fe69a 100644
+--- a/src/features/csv-scorecards/CsvScorecards.vue
++++ b/src/features/csv-scorecards/CsvScorecards.vue
+@@ -259,6 +259,7 @@
+           :table="scorecardData!"
+           :business-filter="businessFilterLabel"
+           :source-name="fileName"
++          :comparison-measure-columns="selectedMeasures"
+           :initial-date-column="dateColumn"
+           :initial-measure-column="selectedMeasures[0] ?? measureColumns[0] ?? ''"
+           :aggregation="aggregation"
+diff --git a/src/features/period-comparison/DashboardPeriodComparison.vue b/src/features/period-comparison/DashboardPeriodComparison.vue
+index f427c35..088c748 100644
+--- a/src/features/period-comparison/DashboardPeriodComparison.vue
++++ b/src/features/period-comparison/DashboardPeriodComparison.vue
+@@ -10,6 +10,15 @@
+         <h2 id="dashboard-period-comparison-title">看板周期对比</h2>
+         <p>按各指标的聚合方式比较本期与上期。</p>
+       </div>
++      <button
++        type="button"
++        class="dashboard-period-comparison__export"
++        data-testid="dashboard-period-comparison-export-csv"
++        :disabled="!metricComparisons.length"
++        @click="downloadCsv"
++      >
++        下载 CSV
++      </button>
+     </header>
+ 
+     <div class="dashboard-period-comparison__periods" role="group" aria-label="周期日期">
+@@ -144,6 +153,7 @@ import {
+   compareMetricPeriods,
+   type MetricPeriodRange
+ } from './metric-comparison'
++import { buildPeriodComparisonCsv } from './export'
+ import {
+   formatMetricPeriodDifference,
+   formatMetricPeriodPercent,
+@@ -208,6 +218,52 @@ function resetPreviousRange(): void {
+   previousRangeOverrides.delete(props.dashboardId)
+ }
+ 
++function downloadCsv(): void {
++  if (!metricComparisons.value.length) return
++
++  const csv = buildPeriodComparisonCsv(metricComparisons.value.map(item => {
++    const { currentValue, previousValue, difference, percentChange } = item.comparison
++    const changeStatus = currentValue === null && previousValue === null
++      ? 'no-data'
++      : currentValue === null || previousValue === null
++        ? 'not-comparable'
++        : 'comparable'
++    const changePercentStatus = changeStatus === 'no-data'
++      ? 'no-data'
++      : difference === null || percentChange === null
++        ? 'not-comparable'
++        : 'comparable'
++
++    return {
++      metricLabel: item.metric.label,
++      currentRange: rangeLabel(props.currentRange),
++      previousRange: rangeLabel(previousRange.value),
++      currentTotal: currentValue,
++      previousTotal: previousValue,
++      change: difference,
++      changePercent: percentChange,
++      changeStatus,
++      changePercentStatus
++    }
++  }))
++  const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
++  const link = document.createElement('a')
++  link.href = blobUrl
++  link.download = `metricdeck-${safeFilename(props.dashboardId)}-周期比较.csv`
++  document.body.append(link)
++  link.click()
++  link.remove()
++  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
++}
++
++function rangeLabel(range: MetricPeriodRange | null): string {
++  return range ? `${range.startDate} 至 ${range.endDate}` : '未设置'
++}
++
++function safeFilename(value: string): string {
++  return value.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim() || 'dashboard'
++}
++
+ function aggregationLabel(metric: KpiMetric): string {
+   if (metric.aggregation === 'sum') return '求和'
+   if (metric.aggregation === 'count') return '计数'
+diff --git a/src/features/period-comparison/PeriodComparison.vue b/src/features/period-comparison/PeriodComparison.vue
+index e35b892..692ba95 100644
+--- a/src/features/period-comparison/PeriodComparison.vue
++++ b/src/features/period-comparison/PeriodComparison.vue
+@@ -52,6 +52,41 @@
+       两期时长不同（本期 {{ rangeDays(currentStart, currentEnd) }} 天、对照期 {{ rangeDays(previousStart, previousEnd) }} 天），结果按各自日期范围计算，请谨慎比较；可点击“上一等长周期”统一时长。
+     </p>
+     <template v-if="analysis">
++      <section class="table-panel multi-metric-panel" aria-label="勾选指标周期比较" data-testid="period-metric-comparison">
++        <div class="section-heading">
++          <div>
++            <p class="eyebrow">勾选指标 · {{ aggregationLabel }}</p>
++            <h3>{{ comparisonSummaries.length }} 个指标 · {{ rangeLabel(previousStart, previousEnd) }} → {{ rangeLabel(currentStart, currentEnd) }}</h3>
++          </div>
++          <button type="button" class="primary-button" data-testid="period-export-csv" :disabled="!comparisonSummaries.length" @click="downloadCsv">
++            下载比较 CSV
++          </button>
++        </div>
++        <p v-if="!comparisonSummaries.length" class="empty-state" role="status">请至少勾选一个数值指标以比较并导出。</p>
++        <div v-else class="table-scroll">
++          <table>
++            <thead>
++              <tr>
++                <th scope="col">指标</th>
++                <th scope="col">本期</th>
++                <th scope="col">对照期</th>
++                <th scope="col">绝对变化</th>
++                <th scope="col">变化百分比</th>
++              </tr>
++            </thead>
++            <tbody>
++              <tr v-for="item in comparisonSummaries" :key="item.metricLabel" :data-testid="`period-metric-${item.metricLabel}`">
++                <th scope="row">{{ item.metricLabel }}</th>
++                <td>{{ formatValue(item.currentTotal) }}</td>
++                <td>{{ formatValue(item.previousTotal) }}</td>
++                <td :class="changeClass(item.change)">{{ formatSigned(item.change, item.changeStatus) }}</td>
++                <td :class="changeClass(item.change)">{{ formatPercent(item.changePercent, item.changePercentStatus, item.previousTotal) }}</td>
++              </tr>
++            </tbody>
++          </table>
++        </div>
++      </section>
++
+       <section class="summary" aria-label="两期指标比较">
+         <div class="summary-stat">
+           <span>本期{{ aggregation === 'average' ? '均值' : '总值' }}</span>
+@@ -95,7 +130,7 @@
+         对照期没有可计算的指标值，无法比较两期变化。
+       </p>
+       <p v-else-if="analysis.changePercentStatus === 'not-comparable'" class="notice" data-testid="period-zero-baseline" role="status">
+-        对照期总值为 0，变化百分比不适用。
++        对照期值为 0，变化百分比不适用。
+       </p>
+ 
+       <section v-if="showChangeDrivers" class="change-drivers-panel" data-testid="period-change-drivers" aria-label="指标变化来源">
+@@ -258,7 +293,7 @@
+ import { computed, ref, watch } from 'vue'
+ import { dateColumns, dateValue, numericColumns, numericValue, type Aggregation, type CsvRecord, type CsvTable } from '../csv-scorecards/data'
+ import { comparePeriods, type PeriodComparisonGroupStatus, type PeriodComparisonSegment, type PeriodComparisonStatus } from './calculations'
+-import { buildPeriodComparisonHtml } from './export'
++import { buildPeriodComparisonCsv, buildPeriodComparisonHtml } from './export'
+ 
+ const props = withDefaults(defineProps<{
+   table: CsvTable
+@@ -266,6 +301,7 @@ const props = withDefaults(defineProps<{
+   businessFilter?: string
+   initialDateColumn?: string
+   initialMeasureColumn?: string
++  comparisonMeasureColumns?: string[]
+   aggregation: Aggregation
+   defaultPeriod: number
+ }>(), {
+@@ -280,6 +316,13 @@ const availableDateColumns = computed(() => dateColumns(props.table))
+ const numericMeasureColumns = computed(() => numericColumns(props.table).filter(column => column !== dateColumn.value))
+ const dateColumn = ref(availableDateColumns.value.includes(props.initialDateColumn) ? props.initialDateColumn : availableDateColumns.value[0] ?? '')
+ const measureColumn = ref(numericColumns(props.table).includes(props.initialMeasureColumn) ? props.initialMeasureColumn : numericColumns(props.table)[0] ?? '')
++const comparisonMeasureColumns = computed(() => {
++  const available = new Set(numericMeasureColumns.value)
++  if (props.comparisonMeasureColumns !== undefined) {
++    return [...new Set(props.comparisonMeasureColumns.filter(column => available.has(column)))]
++  }
++  return measureColumn.value && available.has(measureColumn.value) ? [measureColumn.value] : []
++})
+ const dimensionColumns = computed(() => props.table.headers.filter(column =>
+   column !== dateColumn.value && column !== measureColumn.value && !availableDateColumns.value.includes(column)
+ ))
+@@ -331,6 +374,21 @@ const analysis = computed(() => {
+     dimension.value || undefined
+   )
+ })
++const comparisonSummaries = computed(() => {
++  const ranges = selectedRanges.value
++  if (!ranges || !dateColumn.value) return []
++  return comparisonMeasureColumns.value.map(metricLabel => ({
++    metricLabel,
++    ...comparePeriods(
++      props.table.rows as CsvRecord[],
++      dateColumn.value,
++      metricLabel,
++      props.aggregation,
++      ranges.current,
++      ranges.previous
++    )
++  }))
++})
+ const increasingGroups = computed(() => (analysis.value?.groups ?? []).filter(item => item.change > 0))
+ const decreasingGroups = computed(() => (analysis.value?.groups ?? []).filter(item => item.change < 0))
+ const unchangedGroups = computed(() => (analysis.value?.groups ?? []).filter(item => item.change === 0))
+@@ -492,6 +550,29 @@ function downloadHtml(): void {
+   window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
+ }
+ 
++function downloadCsv(): void {
++  if (!comparisonSummaries.value.length) return
++  const csv = buildPeriodComparisonCsv(comparisonSummaries.value.map(item => ({
++    metricLabel: item.metricLabel,
++    currentRange: rangeLabel(currentStart.value, currentEnd.value),
++    previousRange: rangeLabel(previousStart.value, previousEnd.value),
++    currentTotal: item.currentTotal,
++    previousTotal: item.previousTotal,
++    change: item.change,
++    changePercent: item.changePercent,
++    changeStatus: item.changeStatus,
++    changePercentStatus: item.changePercentStatus
++  })))
++  const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
++  const link = document.createElement('a')
++  link.href = blobUrl
++  link.download = `${safeFilename(props.sourceName.replace(/\.csv$/i, ''))}-周期比较.csv`
++  document.body.append(link)
++  link.click()
++  link.remove()
++  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
++}
++
+ function safeFilename(value: string): string {
+   return value.replace(/[\\/:*?"<>|]/g, '-').trim() || '周期比较报告'
+ }
+@@ -538,6 +619,7 @@ function safeFilename(value: string): string {
+ .is-positive { color: #34d399; }.is-negative { color: #fb7185; }.is-neutral { color: var(--csv-soft); }
+ .notice { padding: 11px 13px; border-left: 3px solid #fbbf24; border-radius: 6px; background: rgba(251,191,36,.08); color: var(--csv-soft); font-size: 13px; }
+ .chart-panel,.table-panel { margin-top: 18px; padding: 18px; border: 1px solid var(--csv-border); border-radius: 12px; background: rgba(4, 12, 26, .45); }
++.multi-metric-panel { margin-top: 10px; }
+ .section-heading h3 { font-size: 16px; }
+ .chart-legend { display: flex; align-items: center; gap: 7px; color: var(--csv-muted); font-size: 11px; }
+ .chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }.legend-current { background: #22d3ee; }.legend-previous { background: #818cf8; }
+diff --git a/src/features/period-comparison/export.ts b/src/features/period-comparison/export.ts
+index fe92e6e..4c29de3 100644
+--- a/src/features/period-comparison/export.ts
++++ b/src/features/period-comparison/export.ts
+@@ -30,6 +30,18 @@ export interface PeriodComparisonExportData {
+   businessFilter?: string
+ }
+ 
++export interface PeriodComparisonCsvRow {
++  metricLabel: string
++  currentRange: string
++  previousRange: string
++  currentTotal: number | null
++  previousTotal: number | null
++  change: number | null
++  changePercent: number | null
++  changeStatus: PeriodComparisonStatus
++  changePercentStatus: PeriodComparisonStatus
++}
++
+ const numberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
+ 
+ function escapeHtml(value: string): string {
+@@ -42,6 +54,12 @@ function escapeHtml(value: string): string {
+   })[character]!)
+ }
+ 
++function csvCell(value: string | number): string {
++  const rawText = String(value)
++  const text = typeof value === 'string' && /^[\t\r=+\-@]/.test(rawText) ? `'${rawText}` : rawText
++  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
++}
++
+ function formatValue(value: number | null): string {
+   return value !== null && Number.isFinite(value) ? numberFormat.format(value) : '无数据'
+ }
+@@ -60,6 +78,29 @@ function formatPercent(value: number | null, status: PeriodComparisonStatus, bas
+   return `${value > 0 ? '+' : ''}${numberFormat.format(value)}%`
+ }
+ 
++/** 生成包含每个可见指标总值对比的 CSV。 */
++export function buildPeriodComparisonCsv(rows: PeriodComparisonCsvRow[]): string {
++  const csvRows: Array<Array<string | number>> = [
++    ['指标', '本期范围', '对照期范围', '本期值', '对照期值', '绝对变化', '变化百分比'],
++    ...rows.map(row => [
++      row.metricLabel,
++      row.currentRange,
++      row.previousRange,
++      row.currentTotal === null ? '无数据' : row.currentTotal,
++      row.previousTotal === null ? '无数据' : row.previousTotal,
++      row.change === null ? (row.changeStatus === 'not-comparable' ? '不可比较' : '无数据') : row.change,
++      row.changePercent === null
++        ? row.changePercentStatus === 'no-data'
++          ? '无数据'
++          : row.previousTotal === 0
++            ? '不适用（对照值为 0）'
++            : '不可比较'
++        : row.changePercent
++    ])
++  ]
++  return `\uFEFF${csvRows.map(row => row.map(csvCell).join(',')).join('\r\n')}`
++}
++
+ function statusNote(data: PeriodComparisonExportData): string {
+   if (data.changeStatus === 'no-data') {
+     return '<p class="notice">本期和对照期均没有可计算的指标值，差额和变化百分比均无数据。</p>'
+@@ -71,7 +112,7 @@ function statusNote(data: PeriodComparisonExportData): string {
+     return '<p class="notice">对照期没有可计算的指标值，无法比较两期变化。</p>'
+   }
+   if (data.changePercentStatus === 'not-comparable') {
+-    return '<p class="notice">对照期总值为 0，变化百分比不适用。</p>'
++    return '<p class="notice">对照期值为 0，变化百分比不适用。</p>'
+   }
+   return ''
+ }
+diff --git a/tests/dashboard-period-comparison.spec.ts b/tests/dashboard-period-comparison.spec.ts
+index 84cd2e5..c092c5b 100644
+--- a/tests/dashboard-period-comparison.spec.ts
++++ b/tests/dashboard-period-comparison.spec.ts
+@@ -1,5 +1,5 @@
+ import { mount } from '@vue/test-utils'
+-import { describe, expect, it } from 'vitest'
++import { afterEach, describe, expect, it, vi } from 'vitest'
+ import DashboardPeriodComparison from '../src/features/period-comparison/DashboardPeriodComparison.vue'
+ import type { KpiMetric } from '../src/types/dashboard'
+ 
+@@ -29,6 +29,20 @@ function expectPreviousRange(panel: ReturnType<typeof mountComparison>, startDat
+   expect(panel.get<HTMLInputElement>('[data-testid="dashboard-period-previous-end"]').element.value).toBe(endDate)
+ }
+ 
++function readBlob(blob: Blob): Promise<string> {
++  return new Promise((resolve, reject) => {
++    const reader = new FileReader()
++    reader.onload = () => resolve(String(reader.result))
++    reader.onerror = () => reject(reader.error)
++    reader.readAsText(blob)
++  })
++}
++
++afterEach(() => {
++  vi.restoreAllMocks()
++  vi.unstubAllGlobals()
++})
++
+ describe('看板周期对比', () => {
+   it('完整自然月默认对比前一自然月', () => {
+     const panel = mountComparison([revenue])
+@@ -144,6 +158,31 @@ describe('看板周期对比', () => {
+     expect(datedMissing.text()).toContain('缺失值 1 条')
+   })
+ 
++  it('导出当前比较结果和手动对照期，空指标时禁用导出', async () => {
++    const panel = mountComparison([revenue])
++    const createObjectUrl = vi.fn(() => 'blob:period-comparison')
++    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
++    vi.stubGlobal('URL', { createObjectURL: createObjectUrl, revokeObjectURL: vi.fn() })
++
++    await panel.get('[data-testid="dashboard-period-previous-start"]').setValue('2026-10-01')
++    await panel.get('[data-testid="dashboard-period-previous-end"]').setValue('2026-10-01')
++    const row = panel.get('[data-testid="dashboard-period-comparison-metric-revenue"]')
++    expect(row.get('[data-testid="current-value"]').text()).toBe('60')
++    expect(row.get('[data-testid="previous-value"]').text()).toBe('10')
++    expect(row.get('[data-testid="difference"]').text()).toBe('+50')
++    expect(row.get('[data-testid="percent-change"]').text()).toBe('+500%')
++
++    await panel.get('[data-testid="dashboard-period-comparison-export-csv"]').trigger('click')
++
++    expect(createObjectUrl).toHaveBeenCalledOnce()
++    const csv = await readBlob(createObjectUrl.mock.calls[0][0] as Blob)
++    expect(csv).toContain('revenue,2026-11-01 至 2026-11-30,2026-10-01 至 2026-10-01,60,10,50,500')
++    expect(anchorClick).toHaveBeenCalledOnce()
++
++    const emptyPanel = mountComparison([])
++    expect((emptyPanel.get<HTMLButtonElement>('[data-testid="dashboard-period-comparison-export-csv"]').element).disabled).toBe(true)
++  })
++
+   it('无效周期显示提示，修正后恢复自动上期及比较值', async () => {
+     const panel = mountComparison([revenue], { startDate: '2026-11-30', endDate: '2026-11-01' })
+     const row = panel.get('[data-testid="dashboard-period-comparison-metric-revenue"]')
+diff --git a/tests/period-comparison-component.spec.ts b/tests/period-comparison-component.spec.ts
+index 407dd11..488da84 100644
+--- a/tests/period-comparison-component.spec.ts
++++ b/tests/period-comparison-component.spec.ts
+@@ -17,13 +17,14 @@ const changeDriverTable = parseCsv([
+   '2026-02-02,B,Online,30,3'
+ ].join('\n'))
+ 
+-function mountPeriodComparison(options: { aggregation?: 'sum' | 'count' | 'average'; useChangeDriverTable?: boolean } = {}) {
++function mountPeriodComparison(options: { aggregation?: 'sum' | 'count' | 'average'; useChangeDriverTable?: boolean; comparisonMeasureColumns?: string[] } = {}) {
+   return mount(PeriodComparison, {
+     props: {
+       table: options.useChangeDriverTable ? changeDriverTable : table,
+       sourceName: 'comparison.csv',
+       initialDateColumn: 'date',
+       initialMeasureColumn: 'revenue',
++      comparisonMeasureColumns: options.comparisonMeasureColumns,
+       aggregation: options.aggregation ?? 'sum',
+       defaultPeriod: options.useChangeDriverTable ? 2 : 1
+     }
+@@ -60,12 +61,43 @@ describe('周期比较状态提示', () => {
+     await panel.get('[data-testid="period-previous-start"]').setValue('2026-01-01')
+     await panel.get('[data-testid="period-previous-end"]').setValue('2026-01-01')
+ 
+-    expect(panel.get('[data-testid="period-zero-baseline"]').text()).toContain('对照期总值为 0，变化百分比不适用')
++    expect(panel.get('[data-testid="period-zero-baseline"]').text()).toContain('对照期值为 0，变化百分比不适用')
+     expect(panel.get('[data-testid="period-change"]').text()).toBe('+20')
+     expect(panel.get('[data-testid="period-change-percent"]').text()).toBe('不适用（对照值为 0）')
+   })
+ })
+ 
++describe('多指标周期比较', () => {
++  it('按勾选指标展示两期总值和变化', async () => {
++    const panel = mountPeriodComparison({ useChangeDriverTable: true, comparisonMeasureColumns: ['revenue', 'orders'] })
++    await setChangeDriverRanges(panel)
++
++    expect(panel.get('[data-testid="period-metric-comparison"]').text()).toContain('2 个指标')
++    expect(panel.get('[data-testid="period-metric-revenue"]').text()).toContain('55')
++    expect(panel.get('[data-testid="period-metric-revenue"]').text()).toContain('+25')
++    expect(panel.get('[data-testid="period-metric-orders"]').text()).toContain('5')
++    expect(panel.get('[data-testid="period-metric-orders"]').text()).toContain('+2')
++  })
++
++  it('只包含勾选指标，不把其他数值列加入比较', async () => {
++    const panel = mountPeriodComparison({ useChangeDriverTable: true, comparisonMeasureColumns: ['orders'] })
++    await setChangeDriverRanges(panel)
++
++    expect(panel.find('[data-testid="period-metric-orders"]').exists()).toBe(true)
++    expect(panel.find('[data-testid="period-metric-revenue"]').exists()).toBe(false)
++    expect(panel.get('[data-testid="period-metric-comparison"]').text()).toContain('1 个指标')
++  })
++
++  it('没有勾选指标时不回退到原有单指标', async () => {
++    const panel = mountPeriodComparison({ useChangeDriverTable: true, comparisonMeasureColumns: [] })
++    await setChangeDriverRanges(panel)
++
++    expect(panel.get('[data-testid="period-metric-comparison"]').text()).toContain('0 个指标')
++    expect(panel.get('[data-testid="period-metric-comparison"]').text()).toContain('请至少勾选一个数值指标')
++    expect(panel.get('[data-testid="period-export-csv"]').attributes('disabled')).toBeDefined()
++  })
++})
++
+ describe('周期比较变化来源', () => {
+   it.each(['sum', 'count'] as const)('允许从%s指标进入变化来源', async (aggregation) => {
+     const panel = mountPeriodComparison({ aggregation, useChangeDriverTable: true })
+diff --git a/tests/period-comparison-export.spec.ts b/tests/period-comparison-export.spec.ts
+index 7baaa3a..d7b769a 100644
+--- a/tests/period-comparison-export.spec.ts
++++ b/tests/period-comparison-export.spec.ts
+@@ -1,5 +1,5 @@
+ import { describe, expect, it } from 'vitest'
+-import { buildPeriodComparisonHtml, type PeriodComparisonExportData } from '../src/features/period-comparison/export'
++import { buildPeriodComparisonCsv, buildPeriodComparisonHtml, type PeriodComparisonExportData } from '../src/features/period-comparison/export'
+ 
+ const comparableReport: PeriodComparisonExportData = {
+   title: '销售额',
+@@ -78,7 +78,7 @@ describe('周期比较离线报告状态', () => {
+       }]
+     })
+ 
+-    expect(html).toContain('对照期总值为 0，变化百分比不适用。')
++    expect(html).toContain('对照期值为 0，变化百分比不适用。')
+     expect(html).toContain('<p class="muted">不适用（对照值为 0）</p>')
+     expect(html).toContain('<td class="positive">+10</td>')
+     expect(html).toContain('<td>不适用（对照值为 0）</td>')
+@@ -118,3 +118,51 @@ describe('周期比较离线报告状态', () => {
+     expect(html).toContain('即使没有业务筛选，日期范围内也可能没有记录。')
+   })
+ })
++
++describe('周期比较 CSV 导出', () => {
++  it('导出可见指标的周期、变化值，并转义逗号、引号和公式字符串', () => {
++    const csv = buildPeriodComparisonCsv([{
++      metricLabel: '=销售额, "直营"',
++      currentRange: '2026-03-08 至 2026-03-14（7 天）',
++      previousRange: '2026-03-01 至 2026-03-07（7 天）',
++      currentTotal: 10,
++      previousTotal: 5,
++      change: 5,
++      changePercent: 100,
++      changeStatus: 'comparable',
++      changePercentStatus: 'comparable'
++    }, {
++      metricLabel: '订单',
++      currentRange: '2026-03-08 至 2026-03-14（7 天）',
++      previousRange: '2026-03-01 至 2026-03-07（7 天）',
++      currentTotal: 5,
++      previousTotal: 0,
++      change: 5,
++      changePercent: null,
++      changeStatus: 'comparable',
++      changePercentStatus: 'not-comparable'
++    }])
++
++    expect(csv).toContain('\uFEFF指标,本期范围,对照期范围,本期值,对照期值,绝对变化,变化百分比')
++    expect(csv).toContain('"\'=销售额, ""直营"""')
++    expect(csv).toContain('2026-03-08 至 2026-03-14（7 天）')
++    expect(csv).toContain('10,5,5,100')
++    expect(csv).toContain('5,0,5,不适用（对照值为 0）')
++  })
++
++  it('为缺失和不可比较数据导出对应状态', () => {
++    const csv = buildPeriodComparisonCsv([{
++      metricLabel: '成本',
++      currentRange: '本期范围',
++      previousRange: '对照范围',
++      currentTotal: null,
++      previousTotal: 4,
++      change: null,
++      changePercent: null,
++      changeStatus: 'not-comparable',
++      changePercentStatus: 'not-comparable'
++    }])
++
++    expect(csv).toContain('成本,本期范围,对照范围,无数据,4,不可比较,不可比较')
++  })
++})

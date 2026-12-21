@@ -92,7 +92,7 @@ export function buildPeriodComparisonCsv(rows: PeriodComparisonCsvRow[]): string
       row.changePercent === null
         ? row.changePercentStatus === 'no-data'
           ? '无数据'
-          : row.previousTotal === 0
+          : row.changeStatus !== 'not-comparable' && row.previousTotal === 0
             ? '不适用（对照值为 0）'
             : '不可比较'
         : row.changePercent
