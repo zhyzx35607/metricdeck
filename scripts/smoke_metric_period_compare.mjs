@@ -23,6 +23,7 @@ assert.ok(
 const screenshots = {
   values: resolve(artifactDirectory, 'dashboard-period-comparison-values.png'),
   noData: resolve(artifactDirectory, 'dashboard-period-comparison-no-data.png'),
+  zeroVersusMissing: resolve(artifactDirectory, 'dashboard-period-comparison-zero-versus-missing.png'),
   dashboardFilter: resolve(artifactDirectory, 'dashboard-single-period-filter.png')
 }
 const runtimeErrors = []
@@ -62,6 +63,8 @@ try {
   const dashboardStart = page.getByTestId('derived-date-start')
   const dashboardEnd = page.getByTestId('derived-date-end')
 
+  await expect(revenueRow).toContainText('求和 · $')
+  await expect(revenueRow).toContainText('累计指标')
   await currentStart.fill('2026-11-01')
   await currentEnd.fill('2026-11-30')
   await expect(currentStart).toHaveValue('2026-11-01')
@@ -139,6 +142,29 @@ try {
     percentUnavailable: true
   })
 
+  await currentStart.fill('2026-10-02')
+  await currentEnd.fill('2026-10-02')
+  await expect(previousStart).toHaveValue('2026-10-01')
+  await expect(previousEnd).toHaveValue('2026-10-01')
+  await expectComparison(revenueRow, {
+    current: '暂无数据',
+    previous: '0 $',
+    difference: '—',
+    percent: '—'
+  })
+  await expect(revenueRow.getByTestId('comparison-status')).toContainText('本期暂无数据')
+  await downloadAndAssertComparisonCsv(page, exportButton, 'revenue-missing-versus-zero.csv', {
+    currentStart: '2026-10-02',
+    currentEnd: '2026-10-02',
+    previousStart: '2026-10-01',
+    previousEnd: '2026-10-01',
+    currentUnavailable: true,
+    previousValue: 0,
+    differenceUnavailable: true,
+    percentUnavailable: true
+  })
+  await page.screenshot({ path: screenshots.zeroVersusMissing, fullPage: true })
+
   await currentStart.fill('2026-12-15')
   await currentEnd.fill('2026-12-16')
   await expect(currentStart).toHaveValue('2026-12-15')
@@ -179,9 +205,23 @@ try {
   await page.screenshot({ path: screenshots.dashboardFilter, fullPage: true })
 
   assert.deepEqual(runtimeErrors, [], `浏览器运行期间出现错误：\n${runtimeErrors.join('\n')}`)
+  await writeFile(resolve(artifactDirectory, 'manual-calculation.md'), [
+    '# 指标看板周期比较人工核算',
+    '',
+    '样例由收入看板预设生成；浏览器固定时间为 2026-12-14。季度累计快照为 2026-10-01=0、2026-10-31=280000、2026-11-30=640000、2026-12-14=720000。指标标注为“求和 · 累计指标”，每期值按“期内最新快照 − 期前最新快照”计算，不将累计快照逐条相加。',
+    '',
+    '| 本期 | 对照期 | 人工计算本期 | 人工计算对照期 | 差额 | 变化率 |',
+    '| --- | --- | ---: | ---: | ---: | ---: |',
+    '| 2026-11-01..30 | 2026-10-01..31 | 640000−280000=360000 | 280000−0=280000 | +80000 | 80000÷280000×100=28.5714% |',
+    '| 2026-12-01..14 | 2026-11-17..30 | 720000−640000=80000 | 640000−280000=360000 | −280000 | −280000÷360000×100=−77.7778% |',
+    '',
+    '2026-10-01 有一条值为 0 的观测，2026-10-02 没有观测。页面和 `revenue-missing-versus-zero.csv` 分别显示本期“暂无数据”/“无数据”与对照期 `0 $`/`0`，差额和变化率不可比较；这验证了缺失值不会被误当成数值零。',
+    '',
+    'CSV 文件均由真实浏览器下载事件保存，并逐项校验周期、金额、差额和变化率；页面值与对应 CSV 数值一致。'
+  ].join('\n') + '\n')
   console.log(`[烟测] 看板周期对比截图、CSV 和运行日志：${artifactDirectory}`)
-  console.log('[烟测] 本期/上期范围、指标值、差额和变化率与实际 CSV 内容一致。')
-  console.log('[烟测] 修改周期后重新下载、零基准、无数据范围和单周期筛选联动通过。')
+  console.log('[烟测] 页面聚合口径、人工核算结果及 CSV 的周期、金额、差额和变化率一致。')
+  console.log('[烟测] 修改周期后重新下载、零基准、零值与无观测区间、无数据范围和单周期筛选联动通过。')
 } catch (error) {
   failure = error
   throw error
@@ -292,6 +332,13 @@ async function waitForStoredDashboard(page, scenarioId) {
     const saved = JSON.parse(localStorage.getItem('metricdeck.business-event-dashboard.v1') ?? 'null')
     return saved?.id ?? ''
   }), { timeout: 10_000 }).toBe(scenarioId)
+}
+
+async function expectComparison(row, values) {
+  await expect(row.getByTestId('current-value')).toHaveText(values.current)
+  await expect(row.getByTestId('previous-value')).toHaveText(values.previous)
+  await expect(row.getByTestId('difference')).toHaveText(values.difference)
+  await expect(row.getByTestId('percent-change')).toHaveText(values.percent)
 }
 
 async function downloadAndAssertComparisonCsv(page, button, artifactFilename, expected) {

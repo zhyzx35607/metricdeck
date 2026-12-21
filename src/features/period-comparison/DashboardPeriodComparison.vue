@@ -10,6 +10,15 @@
         <h2 id="dashboard-period-comparison-title">看板周期对比</h2>
         <p>按各指标的聚合方式比较本期与上期。</p>
       </div>
+      <button
+        type="button"
+        class="dashboard-period-comparison__export"
+        data-testid="dashboard-period-comparison-export-csv"
+        :disabled="!metricComparisons.length"
+        @click="downloadCsv"
+      >
+        下载 CSV
+      </button>
     </header>
 
     <div class="dashboard-period-comparison__periods" role="group" aria-label="周期日期">
@@ -144,6 +153,7 @@ import {
   compareMetricPeriods,
   type MetricPeriodRange
 } from './metric-comparison'
+import { buildPeriodComparisonCsv } from './export'
 import {
   formatMetricPeriodDifference,
   formatMetricPeriodPercent,
@@ -206,6 +216,52 @@ function updatePreviousDate(field: keyof MetricPeriodRange, event: Event): void 
 
 function resetPreviousRange(): void {
   previousRangeOverrides.delete(props.dashboardId)
+}
+
+function downloadCsv(): void {
+  if (!metricComparisons.value.length) return
+
+  const csv = buildPeriodComparisonCsv(metricComparisons.value.map(item => {
+    const { currentValue, previousValue, difference, percentChange } = item.comparison
+    const changeStatus = currentValue === null && previousValue === null
+      ? 'no-data'
+      : currentValue === null || previousValue === null
+        ? 'not-comparable'
+        : 'comparable'
+    const changePercentStatus = changeStatus === 'no-data'
+      ? 'no-data'
+      : difference === null || percentChange === null
+        ? 'not-comparable'
+        : 'comparable'
+
+    return {
+      metricLabel: item.metric.label,
+      currentRange: rangeLabel(props.currentRange),
+      previousRange: rangeLabel(previousRange.value),
+      currentTotal: currentValue,
+      previousTotal: previousValue,
+      change: difference,
+      changePercent: percentChange,
+      changeStatus,
+      changePercentStatus
+    }
+  }))
+  const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = blobUrl
+  link.download = `metricdeck-${safeFilename(props.dashboardId)}-周期比较.csv`
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
+}
+
+function rangeLabel(range: MetricPeriodRange | null): string {
+  return range ? `${range.startDate} 至 ${range.endDate}` : '未设置'
+}
+
+function safeFilename(value: string): string {
+  return value.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim() || 'dashboard'
 }
 
 function aggregationLabel(metric: KpiMetric): string {
