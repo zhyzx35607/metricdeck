@@ -259,6 +259,7 @@
           :table="scorecardData!"
           :business-filter="businessFilterLabel"
           :source-name="fileName"
+          :comparison-measure-columns="selectedMeasures"
           :initial-date-column="dateColumn"
           :initial-measure-column="selectedMeasures[0] ?? measureColumns[0] ?? ''"
           :aggregation="aggregation"

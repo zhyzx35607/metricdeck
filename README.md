@@ -109,6 +109,23 @@ METRICDECK_SMOKE_ARTIFACT_DIR="${TMPDIR:-$(node -p 'require("node:os").tmpdir()'
 
 `npm run smoke:dashboard-period-compare` 会先构建应用，再运行 `scripts/smoke_dashboard_period_comparison.mjs` 验证主仪表盘周期对比，最后运行 `scripts/smoke_dashboard_period_compare.mjs` 验证指标详情分享链接及日期恢复。主仪表盘烟测固定浏览器时钟，并在打开对比面板后明确选择 `2026-11-01` 至 `2026-11-30`，再核对上表的样例数值。当前 `.github/workflows/ci.yml` 尚未自动调用这两个烟测；现有周期相关 E2E 包括 `e2e/period-comparison.spec.ts` 和 `e2e/metric-detail-period-comparison.spec.ts`。本地烟测通过不代表 GitHub Actions 全部通过，仍需查看对应提交的实际 CI 结果。
 
+可单独运行主仪表盘周期对比导出烟测，验证周期数值、零基准和无数据状态、CSV 实际下载内容，以及关闭对比面板后再调整单周期筛选的联动。脚本不构建应用；先安装依赖并构建，再运行：
+
+```bash
+npm ci
+npm run build
+node scripts/smoke_metric_period_compare.mjs
+```
+
+脚本自行启动并关闭 Vite preview。需要可用的 Playwright Chromium；默认复用 Playwright 浏览器缓存，不会自动下载浏览器。首次准备环境可运行 `npx playwright install chromium`；也可设置 `PLAYWRIGHT_BROWSERS_PATH` 指向已有缓存，或设置 `METRICDECK_CHROMIUM_PATH` 指向已有 Chromium 可执行文件。
+
+截图、CSV 和 `browser.log` 写入系统临时目录下随机创建的 `metricdeck-dashboard-period-compare-*` 目录，终端会打印完整目录和日志路径。可通过 `METRICDECK_SMOKE_ARTIFACT_DIR` 指定证据目录，但该目录必须位于系统临时目录内。证据文件包括：
+
+- 截图：`dashboard-period-comparison-values.png`、`dashboard-period-comparison-zero-versus-missing.png`、`dashboard-period-comparison-no-data.png`、`dashboard-single-period-filter.png`。
+- CSV：`revenue-november.csv`、`revenue-december.csv`、`revenue-zero-baseline.csv`、`revenue-missing-versus-zero.csv`、`revenue-empty-current.csv`。
+- 人工核算：`manual-calculation.md`，记录累计快照口径、周期手算值，以及页面与 CSV 一致性。
+- 浏览器与 Vite preview 运行日志：`browser.log`。
+
 ## 指标上下限阈值
 
 在主仪表盘点击“配置阈值”，找到指标后点击“设置阈值”，可填写下限、上限或两者；已有规则可直接编辑，点击“删除”可移除该指标的阈值。设置和修改会立即生效，并保存在当前浏览器。低于下限或高于上限时，指标卡显示异常状态和原因，趋势图标记越界观测点；等于上下限时仍属于范围内。切换场景或调整当前筛选后，阈值状态、异常摘要和趋势提示会按当前结果更新。

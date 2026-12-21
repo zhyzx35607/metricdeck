@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPeriodComparisonHtml, type PeriodComparisonExportData } from '../src/features/period-comparison/export'
+import { buildPeriodComparisonCsv, buildPeriodComparisonHtml, type PeriodComparisonExportData } from '../src/features/period-comparison/export'
 
 const comparableReport: PeriodComparisonExportData = {
   title: '销售额',
@@ -78,7 +78,7 @@ describe('周期比较离线报告状态', () => {
       }]
     })
 
-    expect(html).toContain('对照期总值为 0，变化百分比不适用。')
+    expect(html).toContain('对照期值为 0，变化百分比不适用。')
     expect(html).toContain('<p class="muted">不适用（对照值为 0）</p>')
     expect(html).toContain('<td class="positive">+10</td>')
     expect(html).toContain('<td>不适用（对照值为 0）</td>')
@@ -116,5 +116,64 @@ describe('周期比较离线报告状态', () => {
     expect(html).not.toContain('aria-label="数据覆盖情况"')
     expect(html).not.toContain('业务筛选：')
     expect(html).toContain('即使没有业务筛选，日期范围内也可能没有记录。')
+  })
+})
+
+describe('周期比较 CSV 导出', () => {
+  it('导出可见指标的周期、变化值，并转义逗号、引号和公式字符串', () => {
+    const csv = buildPeriodComparisonCsv([{
+      metricLabel: '=销售额, "直营"',
+      currentRange: '2026-03-08 至 2026-03-14（7 天）',
+      previousRange: '2026-03-01 至 2026-03-07（7 天）',
+      currentTotal: 10,
+      previousTotal: 5,
+      change: 5,
+      changePercent: 100,
+      changeStatus: 'comparable',
+      changePercentStatus: 'comparable'
+    }, {
+      metricLabel: '订单',
+      currentRange: '2026-03-08 至 2026-03-14（7 天）',
+      previousRange: '2026-03-01 至 2026-03-07（7 天）',
+      currentTotal: 5,
+      previousTotal: 0,
+      change: 5,
+      changePercent: null,
+      changeStatus: 'comparable',
+      changePercentStatus: 'not-comparable'
+    }])
+
+    expect(csv).toContain('\uFEFF指标,本期范围,对照期范围,本期值,对照期值,绝对变化,变化百分比')
+    expect(csv).toContain('"\'=销售额, ""直营"""')
+    expect(csv).toContain('2026-03-08 至 2026-03-14（7 天）')
+    expect(csv).toContain('10,5,5,100')
+    expect(csv).toContain('5,0,5,不适用（对照值为 0）')
+  })
+
+  it('为缺失和不可比较数据导出对应状态', () => {
+    const csv = buildPeriodComparisonCsv([{
+      metricLabel: '成本',
+      currentRange: '本期范围',
+      previousRange: '对照范围',
+      currentTotal: null,
+      previousTotal: 4,
+      change: null,
+      changePercent: null,
+      changeStatus: 'not-comparable',
+      changePercentStatus: 'not-comparable'
+    }, {
+      metricLabel: '收入',
+      currentRange: '本期范围',
+      previousRange: '对照范围',
+      currentTotal: null,
+      previousTotal: 0,
+      change: null,
+      changePercent: null,
+      changeStatus: 'not-comparable',
+      changePercentStatus: 'not-comparable'
+    }])
+
+    expect(csv).toContain('成本,本期范围,对照范围,无数据,4,不可比较,不可比较')
+    expect(csv).toContain('收入,本期范围,对照范围,无数据,0,不可比较,不可比较')
   })
 })

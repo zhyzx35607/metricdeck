@@ -1,0 +1,13 @@
+base=69dc1b376845ce1b288b36714f84a1dcbe43ff1b
+head=1b5f2561a12c1203e322051d4f44eb04c112ae02
+M	.github/workflows/ci.yml
+M	README.md
+M	e2e/period-comparison.spec.ts
+A	scripts/smoke_metric_period_compare.mjs
+M	src/features/csv-scorecards/CsvScorecards.vue
+M	src/features/period-comparison/DashboardPeriodComparison.vue
+M	src/features/period-comparison/PeriodComparison.vue
+M	src/features/period-comparison/export.ts
+M	tests/dashboard-period-comparison.spec.ts
+M	tests/period-comparison-component.spec.ts
+M	tests/period-comparison-export.spec.ts

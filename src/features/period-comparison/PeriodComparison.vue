@@ -52,6 +52,41 @@
       两期时长不同（本期 {{ rangeDays(currentStart, currentEnd) }} 天、对照期 {{ rangeDays(previousStart, previousEnd) }} 天），结果按各自日期范围计算，请谨慎比较；可点击“上一等长周期”统一时长。
     </p>
     <template v-if="analysis">
+      <section class="table-panel multi-metric-panel" aria-label="勾选指标周期比较" data-testid="period-metric-comparison">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">勾选指标 · {{ aggregationLabel }}</p>
+            <h3>{{ comparisonSummaries.length }} 个指标 · {{ rangeLabel(previousStart, previousEnd) }} → {{ rangeLabel(currentStart, currentEnd) }}</h3>
+          </div>
+          <button type="button" class="primary-button" data-testid="period-export-csv" :disabled="!comparisonSummaries.length" @click="downloadCsv">
+            下载比较 CSV
+          </button>
+        </div>
+        <p v-if="!comparisonSummaries.length" class="empty-state" role="status">请至少勾选一个数值指标以比较并导出。</p>
+        <div v-else class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">指标</th>
+                <th scope="col">本期</th>
+                <th scope="col">对照期</th>
+                <th scope="col">绝对变化</th>
+                <th scope="col">变化百分比</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in comparisonSummaries" :key="item.metricLabel" :data-testid="`period-metric-${item.metricLabel}`">
+                <th scope="row">{{ item.metricLabel }}</th>
+                <td>{{ formatValue(item.currentTotal) }}</td>
+                <td>{{ formatValue(item.previousTotal) }}</td>
+                <td :class="changeClass(item.change)">{{ formatSigned(item.change, item.changeStatus) }}</td>
+                <td :class="changeClass(item.change)">{{ formatPercent(item.changePercent, item.changePercentStatus, item.previousTotal) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section class="summary" aria-label="两期指标比较">
         <div class="summary-stat">
           <span>本期{{ aggregation === 'average' ? '均值' : '总值' }}</span>
@@ -95,7 +130,7 @@
         对照期没有可计算的指标值，无法比较两期变化。
       </p>
       <p v-else-if="analysis.changePercentStatus === 'not-comparable'" class="notice" data-testid="period-zero-baseline" role="status">
-        对照期总值为 0，变化百分比不适用。
+        对照期值为 0，变化百分比不适用。
       </p>
 
       <section v-if="showChangeDrivers" class="change-drivers-panel" data-testid="period-change-drivers" aria-label="指标变化来源">
@@ -258,7 +293,7 @@
 import { computed, ref, watch } from 'vue'
 import { dateColumns, dateValue, numericColumns, numericValue, type Aggregation, type CsvRecord, type CsvTable } from '../csv-scorecards/data'
 import { comparePeriods, type PeriodComparisonGroupStatus, type PeriodComparisonSegment, type PeriodComparisonStatus } from './calculations'
-import { buildPeriodComparisonHtml } from './export'
+import { buildPeriodComparisonCsv, buildPeriodComparisonHtml } from './export'
 
 const props = withDefaults(defineProps<{
   table: CsvTable
@@ -266,6 +301,7 @@ const props = withDefaults(defineProps<{
   businessFilter?: string
   initialDateColumn?: string
   initialMeasureColumn?: string
+  comparisonMeasureColumns?: string[]
   aggregation: Aggregation
   defaultPeriod: number
 }>(), {
@@ -280,6 +316,13 @@ const availableDateColumns = computed(() => dateColumns(props.table))
 const numericMeasureColumns = computed(() => numericColumns(props.table).filter(column => column !== dateColumn.value))
 const dateColumn = ref(availableDateColumns.value.includes(props.initialDateColumn) ? props.initialDateColumn : availableDateColumns.value[0] ?? '')
 const measureColumn = ref(numericColumns(props.table).includes(props.initialMeasureColumn) ? props.initialMeasureColumn : numericColumns(props.table)[0] ?? '')
+const comparisonMeasureColumns = computed(() => {
+  const available = new Set(numericMeasureColumns.value)
+  if (props.comparisonMeasureColumns !== undefined) {
+    return [...new Set(props.comparisonMeasureColumns.filter(column => available.has(column)))]
+  }
+  return measureColumn.value && available.has(measureColumn.value) ? [measureColumn.value] : []
+})
 const dimensionColumns = computed(() => props.table.headers.filter(column =>
   column !== dateColumn.value && column !== measureColumn.value && !availableDateColumns.value.includes(column)
 ))
@@ -330,6 +373,21 @@ const analysis = computed(() => {
     ranges.previous,
     dimension.value || undefined
   )
+})
+const comparisonSummaries = computed(() => {
+  const ranges = selectedRanges.value
+  if (!ranges || !dateColumn.value) return []
+  return comparisonMeasureColumns.value.map(metricLabel => ({
+    metricLabel,
+    ...comparePeriods(
+      props.table.rows as CsvRecord[],
+      dateColumn.value,
+      metricLabel,
+      props.aggregation,
+      ranges.current,
+      ranges.previous
+    )
+  }))
 })
 const increasingGroups = computed(() => (analysis.value?.groups ?? []).filter(item => item.change > 0))
 const decreasingGroups = computed(() => (analysis.value?.groups ?? []).filter(item => item.change < 0))
@@ -492,6 +550,29 @@ function downloadHtml(): void {
   window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
 }
 
+function downloadCsv(): void {
+  if (!comparisonSummaries.value.length) return
+  const csv = buildPeriodComparisonCsv(comparisonSummaries.value.map(item => ({
+    metricLabel: item.metricLabel,
+    currentRange: rangeLabel(currentStart.value, currentEnd.value),
+    previousRange: rangeLabel(previousStart.value, previousEnd.value),
+    currentTotal: item.currentTotal,
+    previousTotal: item.previousTotal,
+    change: item.change,
+    changePercent: item.changePercent,
+    changeStatus: item.changeStatus,
+    changePercentStatus: item.changePercentStatus
+  })))
+  const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = blobUrl
+  link.download = `${safeFilename(props.sourceName.replace(/\.csv$/i, ''))}-周期比较.csv`
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
+}
+
 function safeFilename(value: string): string {
   return value.replace(/[\\/:*?"<>|]/g, '-').trim() || '周期比较报告'
 }
@@ -538,6 +619,7 @@ function safeFilename(value: string): string {
 .is-positive { color: #34d399; }.is-negative { color: #fb7185; }.is-neutral { color: var(--csv-soft); }
 .notice { padding: 11px 13px; border-left: 3px solid #fbbf24; border-radius: 6px; background: rgba(251,191,36,.08); color: var(--csv-soft); font-size: 13px; }
 .chart-panel,.table-panel { margin-top: 18px; padding: 18px; border: 1px solid var(--csv-border); border-radius: 12px; background: rgba(4, 12, 26, .45); }
+.multi-metric-panel { margin-top: 10px; }
 .section-heading h3 { font-size: 16px; }
 .chart-legend { display: flex; align-items: center; gap: 7px; color: var(--csv-muted); font-size: 11px; }
 .chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }.legend-current { background: #22d3ee; }.legend-previous { background: #818cf8; }

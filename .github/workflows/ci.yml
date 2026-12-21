@@ -132,6 +132,20 @@ jobs:
       - name: 验证周期比较样例、即时刷新与空数据提示
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/period-comparison.spec.ts
 
+      - name: 验证指标看板周期比较、CSV 导出与零值状态
+        env:
+          TMPDIR: ${{ runner.temp }}
+          METRICDECK_SMOKE_ARTIFACT_DIR: ${{ runner.temp }}/metricdeck-period-comparison
+        run: node scripts/smoke_metric_period_compare.mjs
+
+      - name: 保存指标看板周期比较截图、CSV 与浏览器结果
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metric-period-comparison-smoke-evidence
+          path: ${{ runner.temp }}/metricdeck-period-comparison/
+          if-no-files-found: warn
+
       - name: 验证指标详情自选周期比较
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts
 

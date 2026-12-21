@@ -136,7 +136,7 @@ test('导入原创销售 CSV，比较两个周期、地区贡献及离线报告'
   await expect(page.getByTestId('period-previous-total')).toHaveText(String(zeroBaseline))
   await expect(page.getByTestId('period-change')).toHaveText(`+${refreshedChange}`)
   await expect(page.getByTestId('period-change-percent')).toHaveText('不适用（对照值为 0）')
-  await expect(page.getByTestId('period-zero-baseline')).toContainText('对照期总值为 0')
+  await expect(page.getByTestId('period-zero-baseline')).toContainText('对照期值为 0，变化百分比不适用')
   await expect(page.getByTestId('period-group-华东').locator('td').nth(3)).toContainText('对照值为 0')
   console.info(`[周期对比冒烟] 即时刷新 2026-03-01..07=${refreshedCurrentTotal}, 2026-02-22..28=${zeroBaseline}, 差值=+${refreshedChange}, 基准为零时百分比不适用`)
 

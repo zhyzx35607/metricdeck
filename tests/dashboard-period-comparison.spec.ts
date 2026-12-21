@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import DashboardPeriodComparison from '../src/features/period-comparison/DashboardPeriodComparison.vue'
 import type { KpiMetric } from '../src/types/dashboard'
 
@@ -28,6 +28,20 @@ function expectPreviousRange(panel: ReturnType<typeof mountComparison>, startDat
   expect(panel.get<HTMLInputElement>('[data-testid="dashboard-period-previous-start"]').element.value).toBe(startDate)
   expect(panel.get<HTMLInputElement>('[data-testid="dashboard-period-previous-end"]').element.value).toBe(endDate)
 }
+
+function readBlob(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsText(blob)
+  })
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 describe('看板周期对比', () => {
   it('完整自然月默认对比前一自然月', () => {
@@ -142,6 +156,31 @@ describe('看板周期对比', () => {
     expect(datedMissing.get('[data-testid="comparison-status"]').text()).not.toContain('日期观测')
     expect(datedMissing.text()).toContain('有效值 0 条')
     expect(datedMissing.text()).toContain('缺失值 1 条')
+  })
+
+  it('导出当前比较结果和手动对照期，空指标时禁用导出', async () => {
+    const panel = mountComparison([revenue])
+    const createObjectUrl = vi.fn(() => 'blob:period-comparison')
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    vi.stubGlobal('URL', { createObjectURL: createObjectUrl, revokeObjectURL: vi.fn() })
+
+    await panel.get('[data-testid="dashboard-period-previous-start"]').setValue('2026-10-01')
+    await panel.get('[data-testid="dashboard-period-previous-end"]').setValue('2026-10-01')
+    const row = panel.get('[data-testid="dashboard-period-comparison-metric-revenue"]')
+    expect(row.get('[data-testid="current-value"]').text()).toBe('60')
+    expect(row.get('[data-testid="previous-value"]').text()).toBe('10')
+    expect(row.get('[data-testid="difference"]').text()).toBe('+50')
+    expect(row.get('[data-testid="percent-change"]').text()).toBe('+500%')
+
+    await panel.get('[data-testid="dashboard-period-comparison-export-csv"]').trigger('click')
+
+    expect(createObjectUrl).toHaveBeenCalledOnce()
+    const csv = await readBlob(createObjectUrl.mock.calls[0][0] as Blob)
+    expect(csv).toContain('revenue,2026-11-01 至 2026-11-30,2026-10-01 至 2026-10-01,60,10,50,500')
+    expect(anchorClick).toHaveBeenCalledOnce()
+
+    const emptyPanel = mountComparison([])
+    expect((emptyPanel.get<HTMLButtonElement>('[data-testid="dashboard-period-comparison-export-csv"]').element).disabled).toBe(true)
   })
 
   it('无效周期显示提示，修正后恢复自动上期及比较值', async () => {
