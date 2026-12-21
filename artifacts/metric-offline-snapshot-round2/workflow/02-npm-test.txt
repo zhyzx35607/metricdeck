@@ -1,0 +1,118 @@
+
+> metricdeck@2.0.0 test
+> vitest run
+
+
+ RUN  v2.1.9 /data/factory-workspaces/auto-20261222-metricdeck-offline-analysis-snapshot
+
+ ✓ tests/period-comparison-metric-comparison.spec.ts (25 tests) 209ms
+ ✓ tests/period-comparison-calculations.spec.ts (10 tests) 312ms
+ ✓ tests/period-comparison-export.spec.ts (11 tests) 2711ms
+   ✓ 看板离线分析快照 > 原样保留显示文本、单位、小数、零值和缺失状态，不嵌入额外原始数据 1496ms
+   ✓ 看板离线分析快照 > 所有动态字段均转义为文本，完整文件只使用内嵌样式且没有脚本或外部资源 487ms
+ ✓ tests/dashboard-views.spec.ts (9 tests) 703ms
+   ✓ dashboard views > applies saved date, measure, aggregation, and period filters to CSV data 396ms
+ ✓ tests/dashboard-period-comparison.spec.ts (14 tests) 6986ms
+   ✓ 看板周期对比 > 完整自然月默认对比前一自然月 1468ms
+   ✓ 看板周期对比 > 正确推导闰月、跨年及非完整月的上期：{"startDate":"2026-11-01","endDate":"2026-11-29"} 383ms
+   ✓ 看板周期对比 > 自定义本期使用等长上期，本期变更后清除手动上期 690ms
+   ✓ 看板周期对比 > 按看板隔离手动上期，恢复自动上期不修改本期 397ms
+   ✓ 看板周期对比 > 导出当前比较结果和手动对照期，空指标时禁用导出 817ms
+   ✓ 看板周期对比 > 离线分析快照沿用筛选后的可见格式和手动对照期 1701ms
+   ✓ 看板周期对比 > 无效周期显示提示，修正后恢复自动上期及比较值 374ms
+   ✓ 看板周期对比 > 累计指标用每期开始前的最新快照计算增量 323ms
+ ✓ tests/metric-goals.spec.ts (15 tests) 193ms
+ ✓ tests/dashboard-sharing.spec.ts (8 tests) 218ms
+ ✓ tests/chart-goal-lines.spec.ts (7 tests) 2568ms
+   ✓ 趋势图目标线进度 > 指标卡展示最新有效趋势值、差额、零目标与暂无数据 933ms
+   ✓ 趋势图目标线进度 > 表单保存命名目标并在 SVG、零目标提示和无数据状态中使用 1566ms
+ ✓ tests/period-comparison-component.spec.ts (10 tests) 7598ms
+   ✓ 周期比较状态提示 > 区分仅本期有值与两期均无值 2203ms
+   ✓ 周期比较状态提示 > 对照期实际为零时说明变化百分比不适用 530ms
+   ✓ 多指标周期比较 > 按勾选指标展示两期总值和变化 559ms
+   ✓ 多指标周期比较 > 只包含勾选指标，不把其他数值列加入比较 419ms
+   ✓ 多指标周期比较 > 没有勾选指标时不回退到原有单指标 389ms
+   ✓ 周期比较变化来源 > 允许从sum指标进入变化来源 613ms
+   ✓ 周期比较变化来源 > 允许从count指标进入变化来源 474ms
+   ✓ 周期比较变化来源 > 支持从分组变化进入筛选明细并返回 1914ms
+ ✓ tests/metric-goal-panel.spec.ts (6 tests) 6998ms
+   ✓ 指标目标设置面板 > 尚未设置目标时明确标记建议值为待保存预览 5203ms
+   ✓ 指标目标设置面板 > 保存后接收父级确认，再显示保存成功与目标进度 744ms
+   ✓ 指标目标设置面板 > 用累计指标的本期增量建议周/月目标 496ms
+ ✓ tests/monthly-target-export.spec.ts (6 tests) 225ms
+ ✓ tests/studio-model.spec.ts (33 tests) 2196ms
+   ✓ schema and generation > accepts and preserves the finance preset 321ms
+ ✓ tests/formula-builder.spec.ts (7 tests) 190ms
+ ✓ tests/business-event-annotations.spec.ts (5 tests) 400ms
+   ✓ 业务事件标记 > 按事件日期定位窗口，并保留升序或倒序趋势中的相邻观测点 381ms
+ ✓ tests/indexed-trends.spec.ts (3 tests) 70ms
+ ❯ tests/csv-scorecards.spec.ts (6 tests | 1 failed) 10215ms
+   × 筛选明细 CSV 下载 > 按记分卡的地区和最近 7 天范围保留逐行明细，正确转义中文、逗号、引号和空值 6187ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ 筛选明细 CSV 下载 > 筛选后没有有效日期时提示用户且不触发下载 3634ms
+ ✓ tests/dashboard-snapshot.spec.ts (4 tests) 118ms
+ ✓ tests/dashboard-snapshot-history.spec.ts (2 tests) 396ms
+   ✓ dashboard snapshot history > stores new snapshots newest first, updates matching IDs, and deletes entries 305ms
+ ✓ tests/components.spec.ts (9 tests) 13899ms
+   ✓ MetricDeck visualization components > renders KpiTickerCard with formatted metric and inverse trend badge class 1303ms
+   ✓ MetricDeck visualization components > cancels a pending KPI animation when a date range temporarily has no value 887ms
+   ✓ MetricDeck visualization components > shows each saved week and month goal using the supplied as-of data 583ms
+   ✓ MetricDeck visualization components > renders DonutRoseChart sectors and toggles between Polar Rose and Ring Donut 495ms
+   ✓ MetricDeck visualization components > renders SparkTrendChart and displays crosshair tooltip on column hover 1724ms
+   ✓ MetricDeck visualization components > updates SpatialGridMap drilldown panel when user clicks a different block 878ms
+   ✓ MetricDeck visualization components > filters AlertFeedTicker events by severity tab 597ms
+   ✓ MetricDeck visualization components > updates the scorecard, chart region, and transition explanation when a threshold changes 7317ms
+ ✓ tests/metric-detail-csv.spec.ts (12 tests) 97ms
+ ✓ tests/dashboard-filter-presets.spec.ts (3 tests) 19ms
+ ✓ tests/geometry.spec.ts (11 tests) 104ms
+ ✓ tests/advanced-components.spec.ts (7 tests) 3464ms
+   ✓ native chart interactions > pins a routing link and dims unrelated Sankey links 1455ms
+   ✓ native chart interactions > limits overlays to five and announces a dimension via keyboard 433ms
+   ✓ native chart interactions > marks slow spans and changes the time window on zoom and pan 478ms
+   ✓ native chart interactions > replaces and removes cards and restores them through undo and redo 783ms
+ ✓ tests/advanced-geometry.spec.ts (30 tests) 89ms
+ ✓ tests/telemetry.spec.ts (10 tests) 392ms
+ ✓ tests/metric-targets.spec.ts (4 tests) 124ms
+ ✓ tests/trend-smoothing.spec.ts (3 tests) 64ms
+ ✓ tests/validator.spec.ts (6 tests) 1010ms
+   ✓ Dashboard JSON Schema validator & presets > preserves threshold bounds and legacy alert rules when restoring saved JSON 416ms
+ ✓ tests/monthly-target.spec.ts (4 tests) 77ms
+ ✓ tests/segment-change-calculations.spec.ts (2 tests) 88ms
+ ✓ tests/pivot-table.spec.ts (3 tests) 377ms
+ ✓ tests/dashboard-view-links.spec.ts (13 tests) 41080ms
+   ✓ main dashboard view links > applies shared filters before the first dashboard render 9795ms
+   ✓ main dashboard view links > restores scenario, dates, and focused metric over persisted state and after remount 9875ms
+   ✓ main dashboard view links > clears omitted filters when restoring over a saved smart-campus dashboard 3996ms
+   ✓ main dashboard view links > clears omitted filters when restoring over a saved revenue-example dashboard 1611ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=unknown 2734ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&scenario=smart-campus 1192ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&startDate=2026-02-30 1891ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&startDate=2026-10-31&startDate=2026-11-01 1894ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&startDate=2026-12-01&endDate=2026-10-01 2378ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&focusedTrendMetricId=unknown 898ms
+   ✓ main dashboard view links > falls back deterministically for ?scenario=revenue-example&focusedTrendMetricId=metric-visitors&focusedTrendMetricId=metric-visitors 1543ms
+   ✓ main dashboard view links > copies only the current view filters and omits filters after they are cleared 1977ms
+   ✓ main dashboard view links > restores a shared metric comparison over persisted date ranges 1291ms
+ ✓ tests/snapshot.spec.ts (3 tests) 1478ms
+   ✓ stage snapshots > serializes SVG marks and titles in design-space dimensions and omits editor controls 1375ms
+ ✓ tests/scale.spec.ts (6 tests) 10ms
+ ✓ tests/metric-alerts-thresholds.spec.ts (3 tests) 105ms
+ ✓ tests/dashboard-notes.spec.ts (1 test) 6ms
+ ✓ tests/chart-drilldown.spec.ts (1 test) 2203ms
+   ✓ 趋势图数据点钻取 > 点击、按 Enter 或 Space 打开数据点并原样 emit 趋势数据 2201ms
+ ✓ tests/metric-alerts-annotations.spec.ts (1 test) 10ms
+ ✓ tests/schema-goal-line.spec.ts (1 test) 17ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/csv-scorecards.spec.ts > 筛选明细 CSV 下载 > 按记分卡的地区和最近 7 天范围保留逐行明细，正确转义中文、逗号、引号和空值
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed | 38 passed (39)
+      Tests  1 failed | 313 passed (314)
+   Start at  14:25:58
+   Duration  154.32s (transform 138.69s, setup 0ms, collect 334.85s, tests 107.02s, environment 330.60s, prepare 59.40s)
+

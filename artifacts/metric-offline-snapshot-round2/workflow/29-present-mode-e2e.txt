@@ -1,0 +1,21 @@
+$ TMPDIR=/tmp METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-present-mode.spec.ts
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-present-mode.spec.ts
+
+[WebServer] (node:234366) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 2 tests using 2 workers
+
+(node:234637) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:234643) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 e2e/dashboard-present-mode.spec.ts:104:1 › 逐卡演示保留趋势图注释、业务事件和阈值异常 (8.1s)
+  ✓  1 e2e/dashboard-present-mode.spec.ts:4:1 › 主仪表盘逐卡演示保留筛选，全屏浏览并退出恢复编辑状态 (26.0s)
+
+  2 passed (37.5s)
+
+[exit 0]

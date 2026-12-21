@@ -1,0 +1,2 @@
+[烟测] 离线分析 HTML、页面截图、完整日志和结果：/data/factory-workspaces/auto-20261222-metricdeck-offline-analysis-snapshot/artifacts/metric-offline-snapshot-round2
+[烟测] 两组筛选、全部指标/备注、特殊名称转义、断网 file:// 阅读及零外部资源请求通过。

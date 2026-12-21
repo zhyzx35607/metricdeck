@@ -1,0 +1,4 @@
+
+> metricdeck@2.0.0 lint
+> eslint --quiet src tests e2e
+

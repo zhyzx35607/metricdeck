@@ -1,0 +1,8 @@
+$ TMPDIR=/tmp METRICDECK_SMOKE_ARTIFACT_DIR="$ROOT/saved-views" node scripts/smoke_metric_saved_views.mjs
+
+[smoke] No saved view: CSV scorecards remain the default before and after reload; the canvas only opens on request.
+[smoke] Saved named views passed: persisted independent metric/date/dimension filters, reloaded, switched, renamed, and deleted.
+[smoke] Clipboard share restored read-only in a fresh context; KPI/current-previous comparisons, chart paths, and every filtered CSV row match.
+[smoke] Browser console/page errors and HTTP 5xx: none. Artifacts: /saved-views
+
+[exit 0]
