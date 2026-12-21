@@ -939,6 +939,7 @@ export const SCENARIO_PRESETS: Record<ScenarioId, DashboardDataset> = {
       id: 'metric-revenue', label: '季度收入', value: 720000, unit: '$', aggregation: 'sum', decimals: 0,
       deltaPercent: 18.4, sparkline: [0, 65000, 132000, 280000, 368000, 455000, 640000, 720000],
       accent: '#34d399', cumulative: true,
+      detailContext: '演示数据（非真实财务数据）。累计口径：周期收入按区间内最新累计值减去区间前最近有效值计算；没有基线时按 0 计算。',
       observations: revenueObservations
     }, {
       id: 'metric-orders', label: '季度订单', value: 8000, unit: '单', aggregation: 'count', decimals: 0,

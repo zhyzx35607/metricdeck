@@ -439,6 +439,16 @@
           </div>
           <button type="button" aria-label="关闭指标详情" data-testid="metric-detail-close" @click="closeMetricDetail">×</button>
         </header>
+        <section class="metric-detail-summary" aria-label="指标当前范围摘要" data-testid="metric-detail-summary">
+          <div>
+            <span>当前范围值</span>
+            <strong data-testid="metric-detail-current-value">{{ formatMetricPeriodValue(metricPeriodComparison?.currentValue ?? null, selectedMetric) }}</strong>
+            <small data-testid="metric-detail-current-range">
+              {{ activeDerivedDateRange.startDate || '未设置' }} 至 {{ activeDerivedDateRange.endDate || '未设置' }}
+            </small>
+          </div>
+          <p v-if="selectedMetric.detailContext" data-testid="metric-detail-context">{{ selectedMetric.detailContext }}</p>
+        </section>
         <section class="metric-observations" aria-label="指标观测历史">
           <header class="metric-observations-header">
             <h3>历史观测</h3>
@@ -2285,24 +2295,8 @@ function escapeDashboardCsvField(value: string): string {
 
 async function openMetricDetail(metricId: string): Promise<void> {
   selectedMetricId.value = metricId
-  const metric = dataset.value.kpis.find(item => item.id === metricId)
-  const range = activeDerivedDateRange.value
-  if (metric && !range.startDate && !range.endDate) {
-    const latestDate = metric.observations
-      ?.map(({ date }) => date)
-      .filter(isValidDateInput)
-      .sort()
-      .at(-1)
-    if (latestDate) updateDerivedDateRangeValue(lastSevenDayRange(latestDate))
-  }
   await nextTick()
   if (metricDetailDialog.value && !metricDetailDialog.value.open) metricDetailDialog.value.showModal()
-}
-
-function lastSevenDayRange(endDate: string): DerivedDateRange {
-  const start = new Date(`${endDate}T00:00:00Z`)
-  start.setUTCDate(start.getUTCDate() - 6)
-  return { startDate: start.toISOString().slice(0, 10), endDate }
 }
 
 function formatMetricPeriodValue(value: number | null, metric: KpiMetric): string {
@@ -2948,6 +2942,11 @@ onBeforeUnmount(() => {
 .metric-detail-header h2 { margin:2px 0 0; font-size:18px; }
 .metric-detail-header button { border:0; background:transparent; color:var(--text-muted); font-size:24px; cursor:pointer; }
 .detail-eyebrow { margin:0; color:var(--text-muted); font:700 9px ui-monospace,monospace; letter-spacing:.1em; }
+.metric-detail-summary { display:grid; grid-template-columns:minmax(150px,.45fr) minmax(0,1fr); gap:12px; margin-bottom:12px; padding:12px 14px; border:1px solid var(--border-panel); border-radius:10px; background:var(--bg-subtle); }
+.metric-detail-summary > div { display:grid; gap:4px; }
+.metric-detail-summary span,.metric-detail-summary small { color:var(--text-muted); font-size:10px; }
+.metric-detail-summary strong { font-size:18px; font-variant-numeric:tabular-nums; }
+.metric-detail-summary p { align-self:center; margin:0; color:var(--text-secondary); font-size:11px; line-height:1.6; }
 .metric-observations { margin-bottom:12px; padding:12px 14px; border:1px solid var(--border-panel); border-radius:10px; background:var(--bg-subtle); }
 .metric-observations-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
 .metric-observations-header button { padding:6px 9px; border:1px solid var(--border-panel); border-radius:6px; background:var(--bg-panel); color:var(--text-primary); font:inherit; font-size:11px; cursor:pointer; }
@@ -3012,6 +3011,7 @@ dialog::backdrop { background: var(--drawer-backdrop); }
 @media (max-width: 680px) {
   .business-event-dialog { padding:14px; }
   .local-snapshot-dialog { padding:14px; }
+  .metric-detail-summary { grid-template-columns:1fr; }
   .business-event-location { align-items:flex-start; flex-direction:column; }
   .local-snapshot-details { grid-template-columns:1fr; }
 }

@@ -152,6 +152,11 @@ test('指标详情继承看板日期筛选并将导出同步到看板', async ({
   await page.screenshot({ path: testInfo.outputPath('filtered-detail-2026-11.png'), fullPage: true })
   await expectDownload('metricdeck-季度收入-2026-11-30_2026-11-30.csv', ['2026-11-30,640000'])
 
+  await dialog.getByTestId('metric-detail-close').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(dashboardStart).toHaveValue('2026-11-30')
+  await expect(dashboardEnd).toHaveValue('2026-11-30')
+
   async function expectDownload(filename: string, rows: string[]) {
     const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()])
     expect(download.suggestedFilename()).toBe(filename)

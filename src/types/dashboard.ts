@@ -22,6 +22,7 @@ export interface KpiMetric {
   cumulative?: boolean
   observations?: Array<{ date: string; value: number | null }>
   derivedDefinitionId?: string
+  detailContext?: string
 }
 
 export interface RoseSectorItem {

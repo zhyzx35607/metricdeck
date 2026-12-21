@@ -52,6 +52,25 @@ describe('metric detail time-series CSV', () => {
     ])
   })
 
+  it('exports cumulative observations as raw snapshots rather than period deltas', () => {
+    const metric = {
+      ...metricWithObservations([
+        { date: '2026-10-01', value: 0 },
+        { date: '2026-10-31', value: 280000 },
+        { date: '2026-11-30', value: 640000 }
+      ]),
+      cumulative: true
+    }
+
+    const result = buildMetricTimeSeriesCsv(metric, { startDate: '2026-10-31', endDate: '2026-11-30' })
+
+    expect(result).toEqual({
+      csv: '\uFEFF日期,指标值\r\n2026-10-31,280000\r\n2026-11-30,640000',
+      rowCount: 2,
+      emptyMessage: ''
+    })
+  })
+
   it('preserves missing and nonfinite values as blank cells', () => {
     const metric = metricWithObservations([
       { date: '2024-02-28', value: null },

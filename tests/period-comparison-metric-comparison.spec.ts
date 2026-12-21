@@ -61,6 +61,30 @@ describe('compareMetricPeriods', () => {
     expect(result.difference).toBe(-5)
   })
 
+  it('uses each range’s immediately preceding snapshot as its cumulative baseline', () => {
+    const observations: MetricPeriodObservation[] = [
+      { date: '2025-12-31', value: 100 },
+      { date: '2026-01-01', value: 110 },
+      { date: '2026-01-02', value: 125 },
+      { date: '2026-01-03', value: 140 },
+      { date: '2026-01-04', value: 150 },
+      { date: '2026-01-05', value: 180 },
+      { date: '2026-01-06', value: 200 }
+    ]
+
+    const result = compareMetricPeriods(observations, 'sum', true, '2026-01-05', '2026-01-06', {
+      startDate: '2026-01-01',
+      endDate: '2026-01-02'
+    })
+
+    expect(result.currentBaseline).toBe(150)
+    expect(result.currentValue).toBe(50)
+    expect(result.previousBaseline).toBe(100)
+    expect(result.previousValue).toBe(25)
+    expect(result.difference).toBe(25)
+    expect(result.percentChange).toBe(100)
+  })
+
   it('uses a custom previous range with a different duration and boundary', () => {
     const observations: MetricPeriodObservation[] = [
       { date: '2026-03-03', value: 10 },
