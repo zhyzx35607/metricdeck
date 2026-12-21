@@ -82,6 +82,19 @@ jobs:
       - name: 验证分享链接与筛选视图恢复
         run: node scripts/smoke_shareable_dashboard_view.mjs
 
+      - name: 验证命名视图保存、刷新恢复、切换与明细下载
+        env:
+          METRICDECK_SMOKE_ARTIFACT_DIR: ${{ runner.temp }}/metricdeck-saved-views
+        run: node scripts/smoke_metric_saved_views.mjs
+
+      - name: 保存命名视图烟测截图与下载结果
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metric-saved-views-smoke-evidence
+          path: ${{ runner.temp }}/metricdeck-saved-views/
+          if-no-files-found: warn
+
       - name: 验证本地指标快照保存与对比
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-local-snapshot.spec.ts --workers=1
 
