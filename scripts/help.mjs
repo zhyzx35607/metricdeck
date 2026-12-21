@@ -12,6 +12,7 @@ const commands = [
   ['npm run test:e2e -- e2e/monthly-targets.spec.ts', '验证月度目标、筛选、保存与离线导出'],
   ['npm run smoke:metric-target', '验证指标目标设置、进度及重启恢复'],
   ['npm run smoke:metric-detail-csv', '启动本地样例并核对指标详情日期筛选与 CSV 下载'],
+  ['npm run smoke:metricdeck-current-ci-recovery', '用本地脱敏样例验证筛选、指标/明细/下载一致性及离线快照'],
   ['npm run smoke:business-events', '验证从指标详情创建业务事件并在本地持久保存']
 ]
 
@@ -32,6 +33,9 @@ console.log([
   '  在主仪表盘指标卡点击“设置目标”或“查看目标”，调整详情中的“本期”开始与结束日期，再点击“导出时间序列 CSV”。',
   '  文件包含“日期”和“指标值”两列，按本期范围包含起止日期；修改“上期”不会改变导出内容。空范围会显示提示，不下载空文件。',
   '  运行 npm run smoke:metric-detail-csv 自动启动本地应用，核对页面观测记录与下载内容，并验证空结果提示。',
+  '',
+  '当前 CI 恢复烟测示例',
+  '  运行 npm run smoke:metricdeck-current-ci-recovery，使用本地脱敏样例验证筛选后指标、明细与下载结果一致，并检查离线快照。',
   '',
   '业务事件操作示例',
   '  启动后打开“CSV 指标分析”，导入 public/examples/business-events-sales.csv。',

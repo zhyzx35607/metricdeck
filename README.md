@@ -494,6 +494,7 @@ npm run smoke:metric-targets # 验证主仪表盘目标设置、进度及应用�
 npm run smoke:change-drivers # 验证变化来源拆解和分组明细
 npm run smoke:metric-detail-csv # 验证指标详情日期筛选和 CSV 导出
 npm run smoke:filtered-detail-handoff # 验证看板日期筛选传递、详情历史观测和两次 CSV 下载
+npm run smoke:metricdeck-current-ci-recovery # 验证预置收入场景的 KPI、指标详情、CSV 下载及离线快照一致性
 npm run smoke:chart-drilldown # 验证趋势点观测明细、筛选继承、关闭和无匹配提示
 node scripts/smoke_dashboard_csv_export.mjs # 验证初始 KPI 与派生指标筛选真实下载、完整行集合、空态提示且无下载、清除恢复
 node scripts/smoke_pdf_export_recovery.mjs # 验证 PDF 原生打印与另存为，并保存 PDF、截图和渲染图证据
