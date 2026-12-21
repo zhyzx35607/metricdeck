@@ -1,0 +1,19 @@
+=== 14-dashboard-filter-presets ===
+$ METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-filter-presets.spec.ts
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-filter-presets.spec.ts
+
+[WebServer] (node:2707812) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:2707867) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-filter-presets.spec.ts:4:1 › 创建、切换、重命名并删除仪表盘筛选预设 (9.8s)
+
+  1 passed (14.5s)
+
+STATUS: PASS

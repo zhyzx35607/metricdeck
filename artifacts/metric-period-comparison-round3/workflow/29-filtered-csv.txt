@@ -1,0 +1,25 @@
+=== 29-filtered-csv ===
+$ METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/filtered-csv.spec.ts
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/filtered-csv.spec.ts
+
+[WebServer] (node:2722625) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 3 tests using 3 workers
+
+(node:2722672) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2722665) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2722666) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 e2e/filtered-csv.spec.ts:17:1 › 按最近 7 天和渠道筛选销售记录，下载并核对明细 CSV (8.1s)
+  ✓  1 e2e/filtered-csv.spec.ts:122:1 › 指标详情继承看板日期筛选并将导出同步到看板 (10.5s)
+  ✓  3 e2e/filtered-csv.spec.ts:58:1 › 指标详情时间序列 CSV 按本期导出样例观测 (13.5s)
+
+  3 passed (18.1s)
+
+STATUS: PASS

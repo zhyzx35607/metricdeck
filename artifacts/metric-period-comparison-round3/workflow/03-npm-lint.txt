@@ -1,0 +1,9 @@
+=== 03-npm-lint ===
+$ npm run lint
+
+
+> metricdeck@2.0.0 lint
+> eslint --quiet src tests e2e
+
+
+STATUS: PASS

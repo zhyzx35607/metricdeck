@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { constants } from 'node:fs'
-import { access, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
@@ -28,26 +28,41 @@ const screenshots = {
   dashboardFilter: resolve(artifactDirectory, 'dashboard-single-period-filter.png')
 }
 const runtimeErrors = []
+const browserLogEntries = []
 const previewOutput = []
 let browser
 let context
 let server
 let failure
+let browserExecutablePath = ''
+let browserVersion = ''
 
 await mkdir(artifactDirectory, { recursive: true })
 
 try {
   const port = await reservePort()
   const baseUrl = `http://127.0.0.1:${port}`
+  recordBrowserLog('preview.start', { url: baseUrl, port })
   server = startPreview(port)
   await waitForServer(baseUrl, server)
 
   browser = await launchBrowser()
+  recordBrowserLog('browser.ready', {
+    engine: 'chromium',
+    executablePath: browserExecutablePath,
+    version: browserVersion,
+    node: process.version,
+    platform: process.platform,
+    arch: process.arch,
+    headless: true
+  })
   context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1600, height: 1000 } })
   monitorContext(context)
   const page = await context.newPage()
   await page.clock.install({ time: new Date('2026-12-14T12:00:00Z') })
+  recordBrowserLog('page.goto.start', { url: baseUrl })
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 90_000 })
+  recordBrowserLog('page.goto.complete', { url: page.url() })
   await page.getByTestId('scenario-revenue-example').click()
   await waitForStoredDashboard(page, 'revenue-example')
   const comparisonToggle = page.getByTestId('dashboard-period-comparison-toggle')
@@ -248,6 +263,13 @@ try {
         const log = [
           `Result: ${failure ? 'failed' : 'passed'}`,
           ...(failure ? [`Failure: ${failure.stack ?? failure}`] : []),
+          'Browser metadata:',
+          `Executable: ${browserExecutablePath || 'unavailable'}`,
+          `Version: ${browserVersion || 'unavailable'}`,
+          `Node: ${process.version}`,
+          `Platform: ${process.platform} ${process.arch}`,
+          'Browser events:',
+          ...(browserLogEntries.length ? browserLogEntries : ['none']),
           'Browser/runtime errors:',
           ...(runtimeErrors.length ? runtimeErrors : ['none']),
           'Vite preview output:',
@@ -317,22 +339,51 @@ async function launchBrowser() {
   const executablePath = process.env.METRICDECK_CHROMIUM_PATH
     ? resolve(workspace, process.env.METRICDECK_CHROMIUM_PATH)
     : chromium.executablePath()
+  browserExecutablePath = executablePath
   try {
     await access(executablePath, constants.X_OK)
   } catch {
     throw new Error(`找不到可执行 Chromium：${executablePath}。设置 METRICDECK_CHROMIUM_PATH 指向已有浏览器，或设置 PLAYWRIGHT_BROWSERS_PATH 指向已有缓存。此烟测不会自动下载浏览器。`)
   }
-  return chromium.launch({ headless: true, executablePath })
+  const launchedBrowser = await chromium.launch({ headless: true, executablePath })
+  browserVersion = launchedBrowser.version()
+  return launchedBrowser
 }
 
 function monitorContext(browserContext) {
   browserContext.on('page', page => {
+    recordBrowserLog('page.created', { url: page.url() })
+    page.on('framenavigated', frame => {
+      recordBrowserLog('navigation', { mainFrame: frame === page.mainFrame(), url: frame.url() })
+    })
     page.on('console', message => {
+      const location = message.location()
+      recordBrowserLog('console', {
+        level: message.type(),
+        url: page.url(),
+        text: message.text(),
+        location: location.url ? `${location.url}:${location.lineNumber}:${location.columnNumber}` : ''
+      })
       if (message.type() === 'error') runtimeErrors.push(`console.error ${page.url()}: ${message.text()}`)
     })
-    page.on('pageerror', error => runtimeErrors.push(`pageerror ${page.url()}: ${error.message}`))
+    page.on('pageerror', error => {
+      recordBrowserLog('pageerror', { url: page.url(), message: error.message, stack: error.stack ?? '' })
+      runtimeErrors.push(`pageerror ${page.url()}: ${error.message}`)
+    })
     page.on('response', response => {
-      if (response.status() >= 500) runtimeErrors.push(`HTTP ${response.status()} ${response.url()}`)
+      const status = response.status()
+      recordBrowserLog('response', { status, method: response.request().method(), url: response.url() })
+      if (status >= 500) runtimeErrors.push(`HTTP ${status} ${response.url()}`)
+    })
+    page.on('requestfailed', request => {
+      const requestFailure = request.failure()
+      const failureText = requestFailure?.errorText ?? 'unknown'
+      recordBrowserLog('requestfailed', {
+        method: request.method(),
+        url: request.url(),
+        errorText: failureText
+      })
+      runtimeErrors.push(`requestfailed ${request.method()} ${request.url()}: ${failureText}`)
     })
   })
 }
@@ -356,6 +407,12 @@ async function downloadAndAssertComparisonCsv(page, button, artifactFilename, ex
   assert.match(download.suggestedFilename(), /\.csv$/i, '看板周期对比必须下载 CSV 文件。')
   const path = resolve(artifactDirectory, artifactFilename)
   await download.saveAs(path)
+  const fileStat = await stat(path)
+  recordBrowserLog('download.saved', {
+    suggestedFilename: download.suggestedFilename(),
+    path,
+    bytes: fileStat.size
+  })
   const contents = (await readFile(path)).toString('utf8')
   assert.ok(contents.startsWith('\uFEFF'), 'CSV 应包含 UTF-8 BOM，便于表格软件识别中文。')
   const rows = parseCsv(contents.replace(/^\uFEFF/, ''))
@@ -386,6 +443,13 @@ async function downloadAndAssertComparisonCsv(page, button, artifactFilename, ex
     assert.ok(Number.isFinite(Number(revenue[6])), `CSV 变化百分比不是数值：${revenue[6]}`)
     assert.ok(Math.abs(Number(revenue[6]) - expected.percent) < 0.01, `CSV 变化百分比不匹配：${revenue[6]}`)
   }
+}
+
+function recordBrowserLog(event, details = {}) {
+  const detailText = Object.entries(details)
+    .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+    .join(' ')
+  browserLogEntries.push(`${new Date().toISOString()} ${event}${detailText ? ` ${detailText}` : ''}`)
 }
 
 function parseCsv(text) {

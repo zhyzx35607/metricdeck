@@ -1,0 +1,19 @@
+=== 18-dashboard-comparison ===
+$ METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-comparison.spec.ts
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-comparison.spec.ts
+
+[WebServer] (node:2711640) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:2711809) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-comparison.spec.ts:3:1 › 使用两个预置仪表盘比较真实指标趋势、切换日期范围并返回原仪表盘 (4.2s)
+
+  1 passed (8.7s)
+
+STATUS: PASS

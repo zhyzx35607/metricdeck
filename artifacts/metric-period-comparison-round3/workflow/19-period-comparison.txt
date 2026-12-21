@@ -1,0 +1,31 @@
+=== 19-period-comparison ===
+$ METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/period-comparison.spec.ts
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/period-comparison.spec.ts
+
+[WebServer] (node:2712450) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 4 tests using 4 workers
+
+(node:2712538) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2712525) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2712526) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2712532) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[周期对比冒烟] 2026-03-08..14=395, 2026-03-01..07=320, 差值=+75, 变化=+23.4%
+  ✓  4 e2e/period-comparison.spec.ts:306:1 › 跨月周期比较沿用业务筛选并只钻取筛选后的记录 (12.5s)
+[周期对比冒烟] 即时刷新 2026-03-01..07=320, 2026-02-22..28=0, 差值=+320, 基准为零时百分比不适用
+  ✓  3 e2e/period-comparison.spec.ts:261:1 › 周期比较继承已选业务筛选 (17.1s)
+[周期对比冒烟] 两个空区间均显示无数据，并明确提示无法计算差额和变化百分比
+  ✓  2 e2e/period-comparison.spec.ts:45:1 › 导入原创销售 CSV，比较两个周期、地区贡献及离线报告 (17.9s)
+  ✓  1 e2e/period-comparison.spec.ts:170:1 › 周期比较拆解变化来源、钻取分组明细并保留选择 (19.3s)
+
+  4 passed (24.3s)
+
+STATUS: PASS

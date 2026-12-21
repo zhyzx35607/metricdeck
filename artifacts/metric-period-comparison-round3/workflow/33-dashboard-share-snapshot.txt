@@ -1,0 +1,19 @@
+=== 33-dashboard-share-snapshot ===
+$ npm run test:e2e -- e2e/dashboard-share-snapshot.spec.ts
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-share-snapshot.spec.ts
+
+[WebServer] (node:2742365) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:2742490) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-share-snapshot.spec.ts:19:1 › 真实指标可创建、复制、只读访问并撤销分享链接 (19.8s)
+
+  1 passed (24.8s)
+
+STATUS: PASS
