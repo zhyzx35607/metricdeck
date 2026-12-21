@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { constants } from 'node:fs'
-import { access, mkdir, mkdtemp, readFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -51,7 +51,19 @@ try {
   await sourcePage.getByTestId('csv-period').selectOption(east.period)
   await sourcePage.getByTestId('monthly-target-dimension').selectOption('地区')
   await sourcePage.getByTestId('monthly-target-region').selectOption(east.region)
+  await expect(sourcePage.getByTestId('dashboard-views')).toHaveCount(0)
+  await expect(sourcePage.getByTestId('csv-kpi-销售额')).toBeVisible()
+  await expect(sourcePage.getByTestId('csv-kpi-销售额').locator('.metric-value')).toHaveText('650')
+  await sourcePage.reload({ waitUntil: 'domcontentloaded' })
+  await sourcePage.getByTestId('csv-scorecards-open').click()
+  await assertFilters(sourcePage, east)
+  await expect(sourcePage.getByTestId('dashboard-views')).toHaveCount(0)
+  await expect(sourcePage.getByTestId('csv-kpi-销售额').locator('.metric-value')).toHaveText('650')
+  assert.equal(await sourcePage.evaluate(() => localStorage.getItem('metricdeck.dashboard-views.active.v1')), null)
+  await sourcePage.screenshot({ path: join(artifactDirectory, 'no-saved-view-after-reload.png'), fullPage: true })
   await sourcePage.getByTestId('dashboard-view-open').click()
+  await expect(sourcePage.getByTestId('dashboard-views').locator('h2')).toHaveText('仪表盘画布')
+  await expect(sourcePage.locator('.saved-view')).toHaveCount(0)
   await saveView(sourcePage, east.name)
   const eastPaths = await assertView(sourcePage.getByTestId('dashboard-views'), east)
 
@@ -65,7 +77,7 @@ try {
   const initialIds = await sourcePage.evaluate(key => JSON.parse(localStorage.getItem(key)).map(view => view.id), storageKey)
   assert.equal(new Set(initialIds).size, 2, '两个命名视图应具有独立标识。')
 
-  await reopenViews(sourcePage, [south, east], south, 'south-restored-after-reload.csv')
+  assert.deepEqual(await reopenViews(sourcePage, [south, east], south, 'south-restored-after-reload.csv'), southPaths)
   await selectView(sourcePage, east)
   assert.deepEqual(await assertView(sourcePage.getByTestId('dashboard-views'), east), eastPaths)
   await downloadDetails(sourcePage, east, 'east-filtered-details.csv')
@@ -101,17 +113,27 @@ try {
   assert.equal(await recipientPage.evaluate(key => localStorage.getItem(key), storageKey), null, '接收者不应依赖来源设备的已保存视图。')
   await recipientPage.reload({ waitUntil: 'domcontentloaded' })
   assert.deepEqual(await assertView(recipientPage.getByTestId('shared-dashboard-view'), renamedSouth, { shared: true }), southPaths)
+  await recipientPage.screenshot({ path: join(artifactDirectory, 'clipboard-link-restored.png'), fullPage: true })
 
   await sourcePage.getByRole('button', { name: `删除 ${east.name}`, exact: true }).click()
   await expect(savedView(sourcePage, east.name)).toHaveCount(0)
   await assertStoredViews(sourcePage, [renamedSouth])
-  await reopenViews(sourcePage, [renamedSouth], renamedSouth, 'renamed-south-restored-after-reload.csv')
+  assert.deepEqual(await reopenViews(sourcePage, [renamedSouth], renamedSouth, 'renamed-south-restored-after-reload.csv'), southPaths)
   await expect(sourcePage.locator('.saved-view')).toHaveCount(1)
   await selectView(sourcePage, renamedSouth)
   assert.deepEqual(await assertView(sourcePage.getByTestId('dashboard-views'), renamedSouth), southPaths)
   assert.deepEqual(await sourcePage.evaluate(key => JSON.parse(localStorage.getItem(key)).map(view => view.id), storageKey), [initialIds[0]], '重命名和重新加载不应更改视图标识。')
   await sourcePage.screenshot({ path: join(artifactDirectory, 'saved-view-restored.png'), fullPage: true })
   assert.deepEqual(runtimeErrors, [], `浏览器运行期间出现错误：\n${runtimeErrors.join('\n')}`)
+  await writeFile(join(artifactDirectory, 'browser-result.json'), `${JSON.stringify({
+    status: 'passed',
+    noSavedView: { beforeReload: 'CSV scorecards, no canvas', afterReload: 'CSV scorecards, no canvas', activeView: null },
+    east: { ...east, chartPaths: eastPaths },
+    south: { ...renamedSouth, chartPaths: southPaths },
+    checks: ['save', 'rename', 'delete', 'reload active view', 'switch views', 'clipboard link in fresh context', 'reload shared link', 'exact CSV contents'],
+    runtimeErrors
+  }, null, 2)}\n`)
+  console.log('[smoke] No saved view: CSV scorecards remain the default before and after reload; the canvas only opens on request.')
   console.log('[smoke] Saved named views passed: persisted independent metric/date/dimension filters, reloaded, switched, renamed, and deleted.')
   console.log('[smoke] Clipboard share restored read-only in a fresh context; KPI/current-previous comparisons, chart paths, and every filtered CSV row match.')
   console.log(`[smoke] Browser console/page errors and HTTP 5xx: none. Artifacts: ${artifactDirectory}`)
@@ -145,17 +167,24 @@ async function reopenViews(page, views, activeView, archiveName) {
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByTestId('csv-scorecards-open').click()
   await expect(page.getByTestId('csv-file-name')).toContainText('region-month-sales.csv')
+  await assertFilters(page, activeView)
+  await expect(page.getByTestId('dashboard-views')).toHaveCount(0)
   await page.getByTestId('dashboard-view-open').click()
   await assertStoredViews(page, views)
   await expect(savedView(page, activeView.name).locator('.saved-view-select')).toHaveAttribute('aria-pressed', 'true')
-  await assertView(page.getByTestId('dashboard-views'), activeView)
+  const paths = await assertView(page.getByTestId('dashboard-views'), activeView)
   await downloadDetails(page, activeView, archiveName)
+  return paths
 }
 
 async function selectView(page, view) {
   const button = savedView(page, view.name).locator('.saved-view-select')
   await button.click()
   await expect(button).toHaveAttribute('aria-pressed', 'true')
+  await assertFilters(page, view)
+}
+
+async function assertFilters(page, view) {
   await expect(page.getByTestId('csv-date-column')).toHaveValue('月份')
   await expect(page.getByTestId('csv-period')).toHaveValue(view.period)
   await expect(page.getByTestId('monthly-target-dimension')).toHaveValue('地区')

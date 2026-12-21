@@ -1,0 +1,14 @@
+name: Verify checked-out revision
+startedAt: 2026-12-21T12:34:33.922633+00:00
+env: {"EXPECTED_SHA": "88a185376cae9c160a0e84a922cecc0cf8604809"}
+command:
+set -euo pipefail
+actual_sha="$(git rev-parse HEAD)"
+if [[ "$actual_sha" != "$EXPECTED_SHA" ]]; then
+  echo "::error::Expected checkout $EXPECTED_SHA, got $actual_sha"
+  exit 1
+fi
+
+--- stdout/stderr ---
+
+--- exitCode: 0; durationSeconds: 0.1 ---

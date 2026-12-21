@@ -1,0 +1,7 @@
+name: Install dependencies
+startedAt: 2026-12-21T12:34:34.026026+00:00
+env: {}
+command:
+npm ci
+--- stdout/stderr ---
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
