@@ -1,0 +1,19 @@
+=== 17-dashboard-notes ===
+$ METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/dashboard-notes.spec.ts
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-notes.spec.ts
+
+[WebServer] (node:2710844) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:2710994) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/dashboard-notes.spec.ts:3:1 › 主仪表盘可在演示结束后保存会议备注并在重载后查看历史 (3.9s)
+
+  1 passed (8.0s)
+
+STATUS: PASS

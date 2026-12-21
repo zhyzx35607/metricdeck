@@ -1,0 +1,49 @@
+=== 30-formula-builder ===
+$ npm run test:e2e -- e2e/formula-builder.spec.ts
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/formula-builder.spec.ts
+
+[WebServer] (node:2723938) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:2723992) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 e2e/formula-builder.spec.ts:3:1 › creates, previews, saves, places, and reloads a derived revenue metric (1.0m)
+
+
+  1) e2e/formula-builder.spec.ts:3:1 › creates, previews, saves, places, and reloads a derived revenue metric 
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for getByTestId('formula-metric-metric-orders')
+
+
+      14 |   await page.getByTestId('formula-operator-divide').click()
+      15 |   await page.getByTestId('formula-metric-search').fill('季度订单')
+    > 16 |   await page.getByTestId('formula-metric-metric-orders').click()
+         |                                                          ^
+      17 |   await expect(page.getByTestId('formula-expression')).toHaveValue('{metric-revenue} / {metric-orders}')
+      18 |   await page.getByTestId('formula-format').selectOption('currency')
+      19 |   await expect(page.getByTestId('formula-preview-value')).toContainText('90')
+        at /data/factory-workspaces/auto-20261221-metricdeck-period-smoke-root-repair/e2e/formula-builder.spec.ts:16:58
+
+    Error Context: test-results/formula-builder-creates-pr-eee99-ds-a-derived-revenue-metric/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/formula-builder-creates-pr-eee99-ds-a-derived-revenue-metric/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/formula-builder-creates-pr-eee99-ds-a-derived-revenue-metric/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    e2e/formula-builder.spec.ts:3:1 › creates, previews, saves, places, and reloads a derived revenue metric 
+
+STATUS: FAIL (1)

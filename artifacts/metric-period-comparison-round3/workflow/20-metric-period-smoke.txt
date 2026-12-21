@@ -1,0 +1,9 @@
+=== 20-metric-period-smoke ===
+$ TMPDIR=/tmp/metricdeck-ci-round3-1797841694 METRICDECK_SMOKE_ARTIFACT_DIR=/tmp/metricdeck-ci-round3-1797841694/metricdeck-period-comparison node scripts/smoke_metric_period_compare.mjs
+
+[烟测] 看板周期对比截图、CSV 和运行日志：/tmp/metricdeck-ci-round3-1797841694/metricdeck-period-comparison
+[烟测] 页面聚合口径、人工核算结果及 CSV 的周期、金额、差额和变化率一致。
+[烟测] 修改周期后重新下载、零基准、零值与无观测区间、无数据范围和单周期筛选联动通过。
+[烟测] 日志：/tmp/metricdeck-ci-round3-1797841694/metricdeck-period-comparison/browser.log
+
+STATUS: PASS

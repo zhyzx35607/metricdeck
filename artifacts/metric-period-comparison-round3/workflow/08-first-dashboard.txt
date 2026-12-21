@@ -1,0 +1,28 @@
+=== 08-first-dashboard ===
+$ METRICDECK_SMOKE_ARTIFACT_DIR=/tmp/metricdeck-ci-round3-1797841694/metricdeck-first-dashboard npm run smoke:first-dashboard
+
+
+> metricdeck@2.0.0 smoke:first-dashboard
+> node scripts/smoke-first-dashboard.mjs
+
+[首次看板烟测] 启动真实 Vite 应用，端口 40137。
+[首次看板烟测] 脱敏截图目录：/tmp/metricdeck-ci-round3-1797841694/metricdeck-first-dashboard
+
+  VITE v6.4.6  ready in 937 ms
+
+  ➜  Local:   http://127.0.0.1:40137/
+
+Running 1 test using 1 worker
+
+(node:2700561) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[首次看板烟测] 210 行；默认30天 monthly_revenue 求和=28,393；切换7天=6,794.4；真实 SVG 路径与7个原始点已断言。
+[首次看板烟测] console.error、pageerror、HTTP 5xx、外部请求均为0；截图仅含仓库合成样例。
+  ✓  1 e2e/first-dashboard.spec.ts:5:1 › imports the local sample on the home path and updates a real scorecard chart (8.1s)
+
+  1 passed (10.5s)
+[首次看板烟测] PASS；实际首页导入、指标计算、周期切换与图表断言全部通过。
+[首次看板烟测] 截图：/tmp/metricdeck-ci-round3-1797841694/metricdeck-first-dashboard/first-dashboard-default-30-days.png
+[首次看板烟测] 截图：/tmp/metricdeck-ci-round3-1797841694/metricdeck-first-dashboard/first-dashboard-filtered-7-days.png
+
+STATUS: PASS

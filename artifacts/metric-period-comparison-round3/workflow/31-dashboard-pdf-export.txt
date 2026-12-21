@@ -1,0 +1,25 @@
+=== 31-dashboard-pdf-export ===
+$ npm run test:e2e -- e2e/dashboard-pdf-export.spec.ts
+
+
+> metricdeck@2.0.0 test:e2e
+> playwright test e2e/dashboard-pdf-export.spec.ts
+
+[WebServer] (node:2737584) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:2737786) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+验证通过：常规 page.pdf 回归。
+已验证：图表选择、日期范围、提醒筛选、报告文字、页数与矢量趋势曲线；运行时错误为零。
+网页截图：/data/factory-workspaces/auto-20261221-metricdeck-period-smoke-root-repair/test-results/dashboard-pdf-export-从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印-PDF/报告导出前.png
+PDF 文件：/data/factory-workspaces/auto-20261221-metricdeck-period-smoke-root-repair/test-results/dashboard-pdf-export-从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印-PDF/示例园区能源指标报告.pdf
+PDF 页数：2；字节数：674735；SHA-256：9dedb8a8b1fd6843ff2ea23d266750db5ef1143130329007e4f399c529f7c91a
+矢量图证据：/data/factory-workspaces/auto-20261221-metricdeck-period-smoke-root-repair/test-results/dashboard-pdf-export-从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印-PDF/报告图表矢量
+  ✓  1 e2e/dashboard-pdf-export.spec.ts:117:1 › 从工作台创建仪表盘，应用日期与提醒筛选，导出所选图表的打印 PDF (28.6s)
+
+  1 passed (34.5s)
+
+STATUS: PASS

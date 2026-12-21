@@ -1,0 +1,10 @@
+=== 09-shareable-view ===
+$ node scripts/smoke_shareable_dashboard_view.mjs
+
+[smoke] Vite started: pid=2701178 port=36525
+[smoke] Shareable dashboard view passed: clipboard URL restores scenario, date range, and focused metric despite conflicting local state; invalid and duplicate query parameters fall back safely.
+[smoke] Source page state/storage remained unchanged; browser console/page errors and HTTP 5xx: none.
+[smoke] Vite exit: code=143 signal=null
+[smoke] Vite stopped: code=143 signal=null
+
+STATUS: PASS

@@ -126,6 +126,30 @@ node scripts/smoke_metric_period_compare.mjs
 - 人工核算：`manual-calculation.md`，记录累计快照口径、周期手算值，以及页面与 CSV 一致性。
 - 浏览器与 Vite preview 运行日志：`browser.log`。
 
+按 CI 复验周期切换和空数据状态时，先构建生产版本，再运行指标详情周期比较 E2E：
+
+```bash
+npm run build
+METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts
+```
+
+测试会先比较有数据的本期与上期，再修改日期验证空数据提示。若 `comparison-status` 定位器匹配多个节点，应限定在 `metric-comparison-panel` 内；仪表盘比较面板即使隐藏也仍可能保留在 DOM 中。该路径使用 Playwright 的条件等待，不需要固定延时。
+
+### 周期比较复验记录（Round 3）
+
+三个周期比较烟测的覆盖边界不同，不能互相替代：
+
+- `scripts/smoke_dashboard_period_comparison.mjs` 是主仪表盘宽覆盖，检查求和、计数、均值、累计增量、派生趋势、日期双向联动、手动上期、恢复自动上期、跨月、场景切换、零基数、单侧无数据和两侧无数据，以及原有 KPI/趋势；它只产出页面截图，不下载周期比较 CSV。
+- `scripts/smoke_metric_period_compare.mjs` 是 `.github/workflows/ci.yml` 直接调用的高信号下载烟测，检查收入行先选 `2026-11-01..30` 再改为 `2026-12-01..14` 后的数值与自动对照期刷新、零基数、缺失与数值零、本期无数据和单周期筛选联动，并真实下载、解析和断言 5 个 CSV。CI 使用的原命令是：
+  `TMPDIR=${runner.temp} METRICDECK_SMOKE_ARTIFACT_DIR=${runner.temp}/metricdeck-period-comparison node scripts/smoke_metric_period_compare.mjs`。
+- `scripts/smoke_dashboard_period_compare.mjs` 只验证指标详情分享链接在全新浏览器上下文恢复本期/对照期日期和值；它不下载 CSV。前两个脚本和这个分享脚本由 `npm run smoke:dashboard-period-compare` 串联，但该 npm 脚本并非 CI 直接步骤。
+
+Round 3 的首个有效失败来自 CI 运行 `50013773950`：详情测试页面级 `getByTestId('comparison-status')` 同时匹配 6 个状态节点，触发 Playwright strict mode violation；这是定位器作用域错误，不是指标计算错误或刷新失败。修复后断言限定到 `metric-comparison-panel`，现有断言、检查范围和工作流保持不变。长工作目录导致的 Chromium `SingletonSocket` 路径过长是独立的本地浏览器环境问题；使用 CI 的短 `${runner.temp}` 条件后，当前版本成功通过，无需额外业务代码修改。辅助主仪表盘烟测若在场景切换后期待周期恢复，属于辅助脚本的恢复假设差异，不是 CI 直接命令的失败。
+
+复验中页面与下载逐项一致：初始 `2026-11-01..30 / 2026-10-01..31` 为 `360,000 $ / 280,000 $ / +80,000 $ / +28.57%`；再次改期为 `2026-12-01..14 / 2026-11-17..30` 后刷新为 `80,000 $ / 360,000 $ / −280,000 $ / −77.78%`。一侧无数据时（本期 `2026-12-15..16`、对照 `2026-12-13..14`）页面为“暂无数据 / 80,000 $ / — / —”，CSV 为“无数据 / 80000 / 不可比较 / 不可比较”；两侧无数据时（主仪表盘辅助烟测的 `2027-02-01..28 / 2027-01-01..31`）页面两期均为“暂无数据”，差额和变化比例为 `—`。零基数 `2026-11-01..30 / 2026-10-01` 显示 `360,000 $ / 0 $ / +360,000 $ / —` 并提示“上期数值为 0”，与缺失区间明确区分。
+
+完整截图、5 个下载文件、人工核算表及浏览器/Vite 运行日志见 [`artifacts/metric-period-comparison-round3/`](./artifacts/metric-period-comparison-round3/)。其中 `browser.log` 记录 Chromium `159.0.8154.6`、导航、全部 HTTP response、下载路径/字节数以及 console、pageerror、requestfailed 监控；结果为 `Result: passed`，无浏览器运行错误、HTTP 5xx 或失败请求。
+
 ## 指标上下限阈值
 
 在主仪表盘点击“配置阈值”，找到指标后点击“设置阈值”，可填写下限、上限或两者；已有规则可直接编辑，点击“删除”可移除该指标的阈值。设置和修改会立即生效，并保存在当前浏览器。低于下限或高于上限时，指标卡显示异常状态和原因，趋势图标记越界观测点；等于上下限时仍属于范围内。切换场景或调整当前筛选后，阈值状态、异常摘要和趋势提示会按当前结果更新。
@@ -314,7 +338,7 @@ npm run smoke:business-events
 npm run test:e2e -- e2e/period-comparison.spec.ts
 ```
 
-运行前请安装项目依赖，并确保 Playwright Chromium 可用；也可设置 `METRICDECK_CHROMIUM_PATH` 指向已有浏览器。
+该 E2E 使用真实浏览器导入上面的 CSV 样例，核对并排周期数值、地区拆解、HTML 报告和边界提示；它与下方的指标详情烟测不是同一条路径。运行前请安装项目依赖，并确保 Playwright Chromium 可用；也可设置 `METRICDECK_CHROMIUM_PATH` 指向已有浏览器。
 
 也可运行专用烟测，构建应用后启动 Vite preview，并检查真实指标详情页中的两期查询、差额、变化比例、覆盖统计、缺失值说明和上期为零提示：
 
