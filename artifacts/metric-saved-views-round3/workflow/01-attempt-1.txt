@@ -1,0 +1,13 @@
+name: Validate pull request head SHA
+startedAt: 2026-12-21T12:34:33.905437+00:00
+env: {"PR_HEAD_SHA": "88a185376cae9c160a0e84a922cecc0cf8604809"}
+command:
+set -euo pipefail
+if [[ ! "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "::error::Pull request head SHA is missing or invalid"
+  exit 1
+fi
+
+--- stdout/stderr ---
+
+--- exitCode: 0; durationSeconds: 0.02 ---

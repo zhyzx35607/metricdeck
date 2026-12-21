@@ -1,0 +1,28 @@
+[
+  {
+    "index": 1,
+    "attempt": 1,
+    "name": "Validate pull request head SHA",
+    "command": "set -euo pipefail\nif [[ ! \"$PR_HEAD_SHA\" =~ ^[0-9a-f]{40}$ ]]; then\n  echo \"::error::Pull request head SHA is missing or invalid\"\n  exit 1\nfi\n",
+    "env": {
+      "PR_HEAD_SHA": "88a185376cae9c160a0e84a922cecc0cf8604809"
+    },
+    "startedAt": "2026-12-21T12:34:33.905437+00:00",
+    "durationSeconds": 0.02,
+    "exitCode": 0,
+    "log": "workflow/01-attempt-1.txt"
+  },
+  {
+    "index": 2,
+    "attempt": 1,
+    "name": "Verify checked-out revision",
+    "command": "set -euo pipefail\nactual_sha=\"$(git rev-parse HEAD)\"\nif [[ \"$actual_sha\" != \"$EXPECTED_SHA\" ]]; then\n  echo \"::error::Expected checkout $EXPECTED_SHA, got $actual_sha\"\n  exit 1\nfi\n",
+    "env": {
+      "EXPECTED_SHA": "88a185376cae9c160a0e84a922cecc0cf8604809"
+    },
+    "startedAt": "2026-12-21T12:34:33.922633+00:00",
+    "durationSeconds": 0.1,
+    "exitCode": 0,
+    "log": "workflow/02-attempt-1.txt"
+  }
+]

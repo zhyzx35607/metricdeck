@@ -610,6 +610,7 @@ const metricGoals = ref<MetricGoal[]>(loadMetricGoals())
 const targetDialog = ref<HTMLDialogElement>()
 const selectedTargetColumn = ref('')
 const viewStorageKey = 'metricdeck.dashboard-views.v1'
+const activeViewStorageKey = 'metricdeck.dashboard-views.active.v1'
 interface DashboardPresentationSnapshot {
   activeViewId: string | null
   filters: DashboardFilters
@@ -951,7 +952,7 @@ function saveMonthlyTargetValue(): void {
   }
 }
 
-function importCsv(text: string, name: string): void {
+function importCsv(text: string, name: string, preserveActiveView = false): void {
   const parsed = parseCsv(text)
   table.value = parsed
   segmentChangeMetric.value = ''
@@ -970,6 +971,7 @@ function importCsv(text: string, name: string): void {
   monthlyTargetStatus.value = ''
   errorMessage.value = ''
   activeViewId.value = null
+  if (!preserveActiveView) persistViews()
   draftCards.value = []
   draftAnnotations.value = []
   businessEvents.value = { events: [], hidden: false }
@@ -1216,6 +1218,8 @@ function persistViews(): void {
   if (suppressPresentationPersistence.value) return
   try {
     localStorage.setItem(viewStorageKey, JSON.stringify(savedViews.value))
+    if (activeViewId.value) localStorage.setItem(activeViewStorageKey, activeViewId.value)
+    else localStorage.removeItem(activeViewStorageKey)
   } catch {
     saveStatus.value = '无法在本地保存仪表盘视图。'
   }
@@ -1249,6 +1253,7 @@ function selectView(id: string): void {
   selectedEventId.value = null
   locatedEventId.value = null
   setFilters(view.filters)
+  persistViews()
 }
 
 function renameView(id: string, name: string): void {
@@ -1585,7 +1590,7 @@ async function restoreDashboard(): Promise<void> {
       monthlyTargetInput?: string
     }
     if (settings.version !== 1 || typeof settings.csvText !== 'string') return
-    importCsv(settings.csvText, settings.fileName ?? 'saved-dashboard.csv')
+    importCsv(settings.csvText, settings.fileName ?? 'saved-dashboard.csv', true)
     if (table.value?.headers.includes(settings.dateColumn ?? '')) dateColumn.value = settings.dateColumn!
     const availableMeasures = measureColumns.value
     selectedMeasures.value = (settings.selectedMeasures ?? []).filter((column) => availableMeasures.includes(column))
@@ -1604,6 +1609,15 @@ async function restoreDashboard(): Promise<void> {
     activeFilterPresetId.value = filterPresets.value.some(preset => preset.id === settings.activeFilterPresetId)
       ? settings.activeFilterPresetId ?? null
       : null
+    if (!readOnlyShare.value) {
+      const savedActiveViewId = localStorage.getItem(activeViewStorageKey)
+      if (savedActiveViewId && savedViews.value.some(view => view.id === savedActiveViewId)) {
+        selectView(savedActiveViewId)
+      } else if (savedActiveViewId) {
+        activeViewId.value = null
+        persistViews()
+      }
+    }
     saveStatus.value = '已从此设备恢复。'
   } catch {
     saveStatus.value = '无法读取已保存的仪表盘。'

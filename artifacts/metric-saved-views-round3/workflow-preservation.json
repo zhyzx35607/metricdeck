@@ -1,0 +1,13 @@
+{
+  "baseline": "c6384a3",
+  "checkedOutHead": "88a185376cae9c160a0e84a922cecc0cf8604809",
+  "originalStepsUnchangedAndOrdered": true,
+  "originalRunBlocks": 33,
+  "currentRunBlocks": 34,
+  "addedSteps": [
+    "保存命名视图烟测截图与下载结果",
+    "验证命名视图保存、刷新恢复、切换与明细下载"
+  ],
+  "deployPagesUnchanged": true,
+  "testsE2EPackageLockAndPlaywrightConfigUnchanged": true
+}
