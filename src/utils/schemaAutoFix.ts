@@ -10,7 +10,7 @@ const limits: Record<string,number> = {
   flows:120, edges:120, dimensions:12, series:5, values:12, spans:150, nodes:80,
   distributions:12, samples:512, gauges:6, sparkline:100
 }
-const optional = ['decimals','inverseTrend','accent','cumulative','observations','aggregation','description','status','acknowledged','metricId','chartId','metricThresholds','annotations','goalLine']
+const optional = ['decimals','inverseTrend','accent','cumulative','observations','aggregation','description','status','acknowledged','metricId','chartId','metricThresholds','annotations','goalLine','detailContext']
 const percent = new Set(['utilization','health','threshold','value'])
 const defaults: Record<string, unknown> = {
   decimals:0, inverseTrend:false, accent:palette[0], cumulative:false, description:'',
@@ -47,12 +47,13 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
           ['direction','warning','critical','warningAfterMissing','criticalAfterMissing','lowerBound','upperBound'].includes(key))
         const fieldPath = path ? `${path}.${key}` : key
         if (optionalField && supplied[key] === undefined) continue
-        result[key] = merge(template,supplied[key],fieldPath)
+        const merged = merge(template,supplied[key],fieldPath)
+        if (merged !== undefined) result[key] = merged
       }
       for (const key of [...optional, ...(thresholdRule ? ['lowerBound','upperBound'] : [])]) {
         if (Object.hasOwn(seed,key) || supplied[key] === undefined) continue
         const fieldPath = path ? `${path}.${key}` : key
-        const allowed = (parts[0] === 'kpis' && parts.length === 1 && ['decimals','inverseTrend','accent','cumulative','observations','aggregation'].includes(key)) ||
+        const allowed = (parts[0] === 'kpis' && parts.length === 1 && ['decimals','inverseTrend','accent','cumulative','observations','aggregation','detailContext'].includes(key)) ||
           (field === 'trend' && key === 'goalLine') ||
           (field === 'roseSectors' && key === 'description') ||
           (field === 'subMetrics' && key === 'status') ||
@@ -107,6 +108,17 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
             recordChange(fieldPath, 'Restored an invalid metric aggregation')
             result[key] = 'sum'
           }
+        } else if (allowed && key === 'detailContext') {
+          if (typeof supplied[key] === 'string' && supplied[key].trim()) {
+            const detailContext = supplied[key].trim()
+            if (detailContext.length <= 500) result[key] = detailContext
+            else {
+              recordChange(fieldPath, 'Trimmed metric detail context to 500 characters')
+              result[key] = detailContext.slice(0, 500)
+            }
+          } else {
+            recordChange(fieldPath, 'Removed an invalid metric detail context')
+          }
         } else if (allowed && ['lowerBound','upperBound'].includes(key)) {
           if (typeof supplied[key] === 'number' && Number.isFinite(supplied[key])) result[key] = supplied[key]
           else recordChange(fieldPath, 'Removed an invalid metric threshold bound')
@@ -128,6 +140,16 @@ export function repairDashboard(input: unknown, scenario: ScenarioId = 'smart-ca
       return n
     }
     if (typeof seed === 'string') {
+      if (field === 'detailContext') {
+        if (typeof value === 'string' && value.trim()) {
+          const detailContext = value.trim()
+          if (detailContext.length <= 500) return detailContext
+          recordChange(path,'Trimmed metric detail context to 500 characters')
+          return detailContext.slice(0,500)
+        }
+        recordChange(path,'Removed an invalid metric detail context')
+        return undefined
+      }
       if (field === 'color' || field === 'accent') {
         if (typeof value === 'string' && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value)) return value
         const index = Number(path.match(/\[(\d+)\]/)?.[1] ?? 0), color = palette[index % palette.length]!
