@@ -173,7 +173,12 @@ try {
   await expect(currentEnd).toHaveValue('2026-12-16')
   await expect(dashboardStart).toHaveValue('2026-12-15')
   await expect(dashboardEnd).toHaveValue('2026-12-16')
-  await expect(revenueRow.getByTestId('current-value')).toHaveText('暂无数据')
+  await expectComparison(revenueRow, {
+    current: '暂无数据',
+    previous: '80,000 $',
+    difference: '—',
+    percent: '—'
+  })
   await expect(revenueRow.getByTestId('comparison-status')).toContainText('本期暂无数据')
   await expect(exportButton).toBeEnabled()
   await downloadAndAssertComparisonCsv(page, exportButton, 'revenue-empty-current.csv', {

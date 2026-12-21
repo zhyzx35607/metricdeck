@@ -126,6 +126,15 @@ node scripts/smoke_metric_period_compare.mjs
 - 人工核算：`manual-calculation.md`，记录累计快照口径、周期手算值，以及页面与 CSV 一致性。
 - 浏览器与 Vite preview 运行日志：`browser.log`。
 
+按 CI 复验周期切换和空数据状态时，先构建生产版本，再运行指标详情周期比较 E2E：
+
+```bash
+npm run build
+METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/metric-detail-period-comparison.spec.ts
+```
+
+测试会先比较有数据的本期与上期，再修改日期验证空数据提示。若 `comparison-status` 定位器匹配多个节点，应限定在 `metric-comparison-panel` 内；仪表盘比较面板即使隐藏也仍可能保留在 DOM 中。该路径使用 Playwright 的条件等待，不需要固定延时。
+
 ## 指标上下限阈值
 
 在主仪表盘点击“配置阈值”，找到指标后点击“设置阈值”，可填写下限、上限或两者；已有规则可直接编辑，点击“删除”可移除该指标的阈值。设置和修改会立即生效，并保存在当前浏览器。低于下限或高于上限时，指标卡显示异常状态和原因，趋势图标记越界观测点；等于上下限时仍属于范围内。切换场景或调整当前筛选后，阈值状态、异常摘要和趋势提示会按当前结果更新。
@@ -314,7 +323,7 @@ npm run smoke:business-events
 npm run test:e2e -- e2e/period-comparison.spec.ts
 ```
 
-运行前请安装项目依赖，并确保 Playwright Chromium 可用；也可设置 `METRICDECK_CHROMIUM_PATH` 指向已有浏览器。
+该 E2E 使用真实浏览器导入上面的 CSV 样例，核对并排周期数值、地区拆解、HTML 报告和边界提示；它与下方的指标详情烟测不是同一条路径。运行前请安装项目依赖，并确保 Playwright Chromium 可用；也可设置 `METRICDECK_CHROMIUM_PATH` 指向已有浏览器。
 
 也可运行专用烟测，构建应用后启动 Vite preview，并检查真实指标详情页中的两期查询、差额、变化比例、覆盖统计、缺失值说明和上期为零提示：
 
