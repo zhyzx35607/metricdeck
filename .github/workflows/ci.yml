@@ -158,6 +158,11 @@ jobs:
       - name: 验证周期比较样例、即时刷新与空数据提示
         run: METRICDECK_TEST_PREVIEW=1 npm run test:e2e -- e2e/period-comparison.spec.ts
 
+      - name: 验证合成指标样例与正式界面的双区间比较结果
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: npx tsx scripts/smoke_metricdeck_period_compare.ts
+
       - name: 验证指标看板周期比较、CSV 导出与零值状态
         env:
           TMPDIR: ${{ runner.temp }}
