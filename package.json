@@ -42,6 +42,7 @@
     "smoke:filtered-detail-handoff": "node scripts/smoke-filtered-detail-handoff.mjs",
     "smoke:change-drivers": "node scripts/smoke-change-drivers.mjs",
     "smoke:compare-periods": "npm run build && node scripts/smoke_period_comparison.mjs",
+    "smoke:period-comparison": "npm run build && node scripts/smoke_metric_period_compare.mjs",
     "smoke:date-period-comparison": "node scripts/smoke_date_period_comparison.mjs --bootstrap",
     "smoke:dashboard-period-compare": "npm run build && node scripts/smoke_dashboard_period_comparison.mjs && node scripts/smoke_dashboard_period_compare.mjs",
     "smoke:first-dashboard": "node scripts/smoke-first-dashboard.mjs"

@@ -145,17 +145,15 @@ METRICDECK_SMOKE_ARTIFACT_DIR="${TMPDIR:-$(node -p 'require("node:os").tmpdir()'
 - `comparison-values.png`：本期改为 `2026-12-01` 至 `2026-12-14`、自动上期为 `2026-11-17` 至 `2026-11-30` 后截图，而不是上表的初始状态。收入为 `80,000 $` 对 `360,000 $`、差额 `−280,000 $`、变化比例 `−77.78%`；原收入 KPI 为 `720,000`，派生卡为 `90.00 $`。
 - `comparison-no-data.png`：本期 `2027-02-01` 至 `2027-02-28`、上期 `2027-01-01` 至 `2027-01-31`，两期均显示“暂无数据”，差额和变化比例为 `—`，并显示无数据原因。
 
-`npm run smoke:dashboard-period-compare` 会先构建应用，再运行 `scripts/smoke_dashboard_period_comparison.mjs` 验证主仪表盘周期对比，最后运行 `scripts/smoke_dashboard_period_compare.mjs` 验证指标详情分享链接及日期恢复。主仪表盘烟测固定浏览器时钟，并在打开对比面板后明确选择 `2026-11-01` 至 `2026-11-30`，再核对上表的样例数值。当前 `.github/workflows/ci.yml` 尚未自动调用这两个烟测；现有周期相关 E2E 包括 `e2e/period-comparison.spec.ts` 和 `e2e/metric-detail-period-comparison.spec.ts`。本地烟测通过不代表 GitHub Actions 全部通过，仍需查看对应提交的实际 CI 结果。
+`npm run smoke:dashboard-period-compare` 会先构建应用，再运行 `scripts/smoke_dashboard_period_comparison.mjs` 验证主仪表盘周期对比，最后运行 `scripts/smoke_dashboard_period_compare.mjs` 验证指标详情分享链接及日期恢复。主仪表盘烟测固定浏览器时钟，并在打开对比面板后明确选择 `2026-11-01` 至 `2026-11-30`，再核对上表的样例数值。`.github/workflows/ci.yml` 会运行 CSV 并排周期比较 E2E、指标看板周期比较及 CSV 导出烟测，以及指标详情周期比较 E2E；它不会运行此命令中的两项烟测。本地烟测通过不代表 GitHub Actions 全部通过，仍需查看对应提交的实际 CI 结果。
 
-可单独运行主仪表盘周期对比导出烟测，验证周期数值、零基准和无数据状态、CSV 实际下载内容，以及关闭对比面板后再调整单周期筛选的联动。脚本不构建应用；先安装依赖并构建，再运行：
+推荐运行以下命令进行周期比较端到端验证：
 
 ```bash
-npm ci
-npm run build
-node scripts/smoke_metric_period_compare.mjs
+npm run smoke:period-comparison
 ```
 
-脚本自行启动并关闭 Vite preview。需要可用的 Playwright Chromium；默认复用 Playwright 浏览器缓存，不会自动下载浏览器。首次准备环境可运行 `npx playwright install chromium`；也可设置 `PLAYWRIGHT_BROWSERS_PATH` 指向已有缓存，或设置 `METRICDECK_CHROMIUM_PATH` 指向已有 Chromium 可执行文件。
+该命令先构建应用，再运行 `scripts/smoke_metric_period_compare.mjs`。烟测固定浏览器日期，在内置收入看板中检查本期与主仪表盘日期范围的联动、两期数值和变化比例，以及 CSV 实际下载内容；还会核对上期为零、本期无观测和无数据时的提示，并验证关闭对比面板后修改日期、重新打开时结果恢复。脚本自行启动并关闭 Vite preview。需要可用的 Playwright Chromium；默认复用 Playwright 浏览器缓存，不会自动下载浏览器。首次准备环境可运行 `npx playwright install chromium`；也可设置 `PLAYWRIGHT_BROWSERS_PATH` 指向已有缓存，或设置 `METRICDECK_CHROMIUM_PATH` 指向已有 Chromium 可执行文件。
 
 截图、CSV 和 `browser.log` 写入系统临时目录下随机创建的 `metricdeck-dashboard-period-compare-*` 目录，终端会打印完整目录和日志路径。可通过 `METRICDECK_SMOKE_ARTIFACT_DIR` 指定证据目录，但该目录必须位于系统临时目录内。证据文件包括：
 
