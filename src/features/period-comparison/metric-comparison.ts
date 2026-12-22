@@ -1,4 +1,5 @@
 import type { KpiMetric } from '../../types/dashboard'
+import { compareMetricValues } from './calculations'
 
 export type MetricPeriodAggregation = NonNullable<KpiMetric['aggregation']>
 
@@ -77,12 +78,7 @@ export function compareMetricPeriods(
 
   const current = calculateRangeValue(observations, aggregation, cumulative ?? false, parsedStart, parsedEnd)
   const previous = calculateRangeValue(observations, aggregation, cumulative ?? false, parsedPreviousStart, parsedPreviousEnd)
-  const difference = current.value === null || previous.value === null
-    ? null
-    : current.value - previous.value
-  const percentChange = difference === null || previous.value === 0
-    ? null
-    : (difference / Math.abs(previous.value)) * 100
+  const comparison = compareMetricValues(current.value, previous.value)
   let unavailableReason: string | null = null
   if (current.value === null && previous.value === null) {
     unavailableReason = '本期和上期均暂无数据，无法计算差额或变化比例。'
@@ -105,8 +101,8 @@ export function compareMetricPeriods(
     previousBaseline: previous.baseline,
     currentBaselineAssumedZero: current.baselineAssumedZero,
     previousBaselineAssumedZero: previous.baselineAssumedZero,
-    difference,
-    percentChange,
+    difference: comparison.change,
+    percentChange: comparison.changePercent,
     unavailableReason
   }
 }
