@@ -171,5 +171,30 @@ describe('main dashboard view links', () => {
     expect((wrapper.get('[data-testid="comparison-current-end"]').element as HTMLInputElement).value).toBe('2026-12-01')
     expect((wrapper.get('[data-testid="comparison-previous-start"]').element as HTMLInputElement).value).toBe('2026-10-01')
     expect((wrapper.get('[data-testid="comparison-previous-end"]').element as HTMLInputElement).value).toBe('2026-10-31')
+    const comparisonPanel = wrapper.get('[data-testid="metric-comparison-panel"]')
+    expect(comparisonPanel.get('[data-testid="comparison-current-value"]').text()).toBe('360,000 $')
+    expect(comparisonPanel.get('[data-testid="comparison-previous-value"]').text()).toBe('280,000 $')
+    expect(comparisonPanel.get('[data-testid="comparison-difference"]').text()).toBe('+80,000 $')
+    expect(comparisonPanel.get('[data-testid="comparison-change"]').text()).toBe('+28.57%')
+  })
+
+  it('restores a shared metric comparison with an unavailable previous period', async () => {
+    const showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.open = true
+    })
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: showModal })
+
+    const wrapper = await mountDashboard(
+      '?scenario=revenue-example&startDate=2026-11-01&endDate=2026-12-01&comparisonMetricId=metric-cost-per-order&comparisonStartDate=2026-10-01&comparisonEndDate=2026-10-31'
+    )
+    await flushPromises()
+
+    expect(showModal).toHaveBeenCalledOnce()
+    const comparisonPanel = wrapper.get('[data-testid="metric-comparison-panel"]')
+    expect(comparisonPanel.get('[data-testid="comparison-current-value"]').text()).toBe('15.80 $ / 单')
+    expect(comparisonPanel.get('[data-testid="comparison-previous-value"]').text()).toBe('暂无数据')
+    expect(comparisonPanel.get('[data-testid="comparison-difference"]').text()).toBe('—')
+    expect(comparisonPanel.get('[data-testid="comparison-change"]').text()).toBe('—')
+    expect(comparisonPanel.get('[data-testid="comparison-status"]').text()).toBe('上期暂无数据，无法计算变化比例。')
   })
 })
